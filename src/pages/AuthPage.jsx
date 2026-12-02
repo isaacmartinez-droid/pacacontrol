@@ -61,16 +61,16 @@ function AuthPage() {
   }
 
   return (
-    <main className="min-h-dvh bg-cs-panel text-cs-ink sm:grid sm:place-items-center sm:bg-cs-canvas sm:p-6">
-      {/* Teléfono: cabecera azul compacta arriba y el formulario en una hoja blanca.
+    <main className="min-h-dvh bg-cs-surface text-cs-ink sm:grid sm:place-items-center sm:bg-cs-canvas sm:p-6">
+      {/* Teléfono y tablet: solo logo y formulario.
           Computadora: formulario a la izquierda y beneficios a la derecha. */}
-      <div className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col overflow-hidden sm:min-h-0 sm:rounded-[2rem] sm:bg-cs-surface sm:shadow-cs-card lg:grid lg:min-h-[40rem] lg:grid-cols-2">
-        <section className="relative z-10 -mt-7 flex flex-1 flex-col rounded-t-[2rem] bg-cs-surface px-5 pb-10 pt-8 sm:px-10 sm:pb-12 lg:mt-0 lg:rounded-none lg:px-16 lg:py-12">
+      <div className="mx-auto w-full max-w-6xl overflow-hidden sm:max-w-xl sm:rounded-[2rem] sm:bg-cs-surface sm:shadow-cs-card lg:grid lg:min-h-[40rem] lg:max-w-6xl lg:grid-cols-2">
+        <section className="flex flex-col px-5 py-10 sm:px-10 sm:py-12 lg:px-16">
           <h1 className="sr-only">ControlShop</h1>
 
           <div className="w-full max-w-sm sm:mx-auto lg:my-auto">
             {/* La imagen trae margen transparente: se compensa para alinear con el formulario. */}
-            <BrandWordmark surface="light" className="-ml-4 mb-10 hidden h-14 w-auto max-w-[16rem] lg:block" />
+            <BrandWordmark surface="light" className="-ml-4 mb-10 h-14 w-auto max-w-[16rem]" />
             {!isConfigured ? (
               <p className="rounded-2xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">
                 Falta configurar la clave publicable de Supabase en <code>.env.local</code>. Guarda el archivo y reinicia Vite.
@@ -129,20 +129,13 @@ function AuthPage() {
           </div>
         </section>
 
-        <aside aria-labelledby="auth-benefits-title" className="relative order-first flex flex-col justify-center overflow-hidden bg-cs-panel px-5 pb-12 pt-6 text-white sm:px-10 lg:order-none lg:px-14 lg:py-10">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 hidden size-72 rotate-45 rounded-[3rem] bg-white/[0.04] lg:block" />
-          <div className="relative w-full max-w-sm sm:mx-auto lg:max-w-md">
-            <BrandWordmark surface="dark" className="-ml-3 mb-5 h-11 w-auto max-w-[13rem] lg:hidden" />
-            <p className="hidden text-xs font-bold uppercase tracking-[0.06em] text-cs-on-panel-muted lg:block">Con ControlShop</p>
-            <h2 id="auth-benefits-title" className="text-xl font-extrabold leading-tight tracking-tight lg:mt-2 lg:text-2xl">Lleva tu negocio en un solo lugar</h2>
-            <ul className="mt-4 grid grid-cols-2 gap-2 lg:hidden">
-              {benefits.map(({ icon: Icon, short }) => (
-                <li key={short} className="flex min-h-11 items-center gap-2 rounded-2xl bg-white/[0.08] px-3 py-2 text-[13px] font-bold leading-4">
-                  <Icon aria-hidden="true" className="shrink-0 text-cs-on-panel-muted" size={17} />{short}
-                </li>
-              ))}
-            </ul>
-            <ul className="mt-8 hidden divide-y divide-white/10 lg:block">
+        {/* Solo en computadora: en teléfono y tablet no se muestra. */}
+        <aside aria-labelledby="auth-benefits-title" className="relative hidden flex-col justify-center overflow-hidden bg-cs-panel px-14 py-10 text-white lg:flex">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-72 rotate-45 rounded-[3rem] bg-white/[0.04]" />
+          <div className="relative w-full max-w-md">
+            <p className="text-xs font-bold uppercase tracking-[0.06em] text-cs-on-panel-muted">Con ControlShop</p>
+            <h2 id="auth-benefits-title" className="mt-2 text-2xl font-extrabold leading-tight tracking-tight">Lleva tu negocio en un solo lugar</h2>
+            <ul className="mt-8 divide-y divide-white/10">
               {benefits.map(({ icon: Icon, title, text }) => (
                 <li key={title} className="flex items-start gap-4 py-4 first:pt-0 last:pb-0">
                   <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/10 text-white ring-1 ring-white/10"><Icon aria-hidden="true" size={20} /></span>
@@ -153,7 +146,7 @@ function AuthPage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-8 hidden text-[13px] leading-5 text-cs-on-panel-muted lg:block">Funciona en el navegador del teléfono y de la computadora.</p>
+            <p className="mt-8 text-[13px] leading-5 text-cs-on-panel-muted">Funciona en el navegador del teléfono y de la computadora.</p>
           </div>
         </aside>
       </div>
@@ -163,10 +156,10 @@ function AuthPage() {
 
 // Solo funciones que la app ya ofrece hoy; nada que todavía no exista.
 const benefits = [
-  { icon: ReceiptText, short: 'Ventas y saldos', title: 'Ventas, abonos y saldos', text: 'Registra cada venta y lo que te debe cada cliente.' },
-  { icon: Boxes, short: 'Inventario', title: 'Inventario al día', text: 'Mira qué te queda por categoría y recibe avisos cuando algo se acaba.' },
-  { icon: TrendingUp, short: 'Ganancia', title: 'Inversión y ganancia', text: 'Conoce cuánto invertiste en cada compra, cuánto has recuperado y tu ganancia estimada.' },
-  { icon: Wallet, short: 'Gastos y caja', title: 'Gastos y caja', text: 'Anota tus gastos y compara el efectivo esperado con el que contaste.' },
+  { icon: ReceiptText, title: 'Ventas, abonos y saldos', text: 'Registra cada venta y lo que te debe cada cliente.' },
+  { icon: Boxes, title: 'Inventario al día', text: 'Mira qué te queda por categoría y recibe avisos cuando algo se acaba.' },
+  { icon: TrendingUp, title: 'Inversión y ganancia', text: 'Conoce cuánto invertiste en cada compra, cuánto has recuperado y tu ganancia estimada.' },
+  { icon: Wallet, title: 'Gastos y caja', text: 'Anota tus gastos y compara el efectivo esperado con el que contaste.' },
 ]
 
 function buildUsername(firstName, lastName) {
