@@ -10,7 +10,7 @@ if (/^[A-Za-z]:[\\/]/.test(rawRoute)) {
   process.exit(1)
 }
 const route = '/' + rawRoute.replace(/^\/+/, '')
-const sizes = [['telefono-chico', 360, 640], ['telefono', 390, 844], ['tablet', 768, 1024], ['computadora', 1366, 860]]
+const sizes = [['telefono-chico', 360, 640], ['telefono', 390, 844], ['tablet', 768, 1024], ['laptop', 1180, 820], ['computadora', 1366, 860]]
 const executablePath = [
   process.env.PACA_BROWSER_PATH,
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',

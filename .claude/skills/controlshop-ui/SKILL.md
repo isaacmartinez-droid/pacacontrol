@@ -72,7 +72,7 @@ No digas que un cambio visual está listo sin hacer esto:
    node .claude/skills/controlshop-ui/scripts/capturar.mjs ruta <carpeta-salida> [http://127.0.0.1:5174]
    ```
 
-   La ruta va sin barra inicial (`acceder`, no `/acceder`). Captura 360×640, 390×844, 768×1024 y 1366×860 e imprime por tamaño:
+   La ruta va sin barra inicial (`acceder`, no `/acceder`). Captura 360×640, 390×844, 768×1024, 1180×820 (laptop: menú lateral reducido a íconos, de 1024 a 1279 px) y 1366×860 e imprime por tamaño:
    desplazamiento horizontal, márgenes izquierdo y derecho del contenido
    principal y si cabe en la primera pantalla. Para pantallas que requieren
    sesión, usa la simulación de `tests/business-ui.smoke.mjs` o
