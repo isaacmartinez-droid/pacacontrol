@@ -47,7 +47,7 @@ function BottomNavigation() {
   const { left, right } = getBottomItems(getBusinessTerms(data.businessProfile).purchasePlural)
 
   // Durante la venta o la edición de un pedido la pantalla tiene su propia barra fija con el total y el botón de registrar.
-  if (pathname === '/ventas/nueva' || /^\/ventas\/[^/]+\/editar$/.test(pathname)) return null
+  if (/^\/(ventas|pacas)\/(nueva|[^/]+\/editar)$/.test(pathname)) return null
 
   return (
     <nav aria-label="Navegación principal" className="bottom-navigation fixed inset-x-3 z-50 lg:hidden">

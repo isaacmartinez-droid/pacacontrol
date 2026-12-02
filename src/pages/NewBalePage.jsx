@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BadgeDollarSign, CircleCheck, PackageCheck, PackagePlus, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, CircleCheck, LoaderCircle, Plus, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
+import { Card, Field, MoneyField, StickySubmit, SummaryRow } from '../components/sales/SaleFormParts'
 import { formatCurrency } from '../utils/currency'
 import { usePacaData } from '../context/PacaDataContext'
 import { recordedCategories } from '../utils/recordedPreferences'
@@ -180,77 +181,131 @@ function NewBalePage() {
     }
   }
 
-  if (registeredBale) return <Confirmation bale={registeredBale} terms={terms} onAgain={() => { setRegisteredBale(null); setForm(initialForm(data.settings)) }} />
+  if (registeredBale) return <Confirmation bale={registeredBale} terms={terms} onAgain={() => { setRegisteredBale(null); setForm(initialForm(data.settings)); setSettingsApplied(false) }} />
 
-  return <div>
-    <PageHeader eyebrow="Nueva inversión" title={`Registrar ${terms.purchaseSingularLower}`} description="Registra costos, categorías y cantidades para calcular precios recomendados." backTo="/pacas" />
-    <div className="page-content py-6 md:py-8">
-      <form className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(19rem,0.65fr)] lg:gap-8" onSubmit={submit}>
-        <div className="space-y-5">
-          <section className="rounded-3xl bg-white p-5 shadow-soft ring-1 ring-slate-100 sm:p-6">
-            <div className="flex items-start gap-3"><span className="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-700"><PackagePlus size={21} /></span><div><h2 className="text-lg font-extrabold text-slate-900">Datos de la compra</h2><p className="mt-1 text-sm text-slate-500">Incluye todos los costos para calcular el costo real.</p></div></div>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <Field label="Fecha de compra"><input type="date" required value={form.purchaseDate} onChange={(event) => update('purchaseDate', event.target.value)} className="sale-input" /></Field>
-              <Money label="Costo de compra" required value={form.purchaseCost} onChange={(event) => update('purchaseCost', event.target.value)} />
-              <Money label="Transporte" value={form.transportCost} onChange={(event) => update('transportCost', event.target.value)} />
-              <Money label={`Ganancia deseada para ${terms.purchaseSingularLower}`} required value={form.targetProfitAmount} onChange={(event) => update('targetProfitAmount', event.target.value)} />
-              <p className="self-end pb-3 text-xs leading-5 text-slate-500">El sistema reparte este monto entre todo el inventario vendible para recomendar el precio unitario.</p>
-            </div>
-            <div className="mt-5 rounded-2xl border border-slate-200 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><h3 className="font-extrabold text-slate-900">Otros gastos de la compra</h3><p className="mt-1 text-xs text-slate-500">Registra qué se pagó y cuánto. El total se calcula automáticamente.</p></div>
-                <button type="button" onClick={addOtherExpense} className="inline-flex min-h-10 items-center gap-1 rounded-xl bg-brand-50 px-3 text-xs font-extrabold text-brand-800"><Plus size={16} />Agregar otro gasto</button>
+  return (
+    <div className="min-h-full bg-cs-canvas text-cs-ink">
+      <PageHeader title={`Registrar ${terms.purchaseSingularLower}`} backTo="/pacas" />
+      <div className="page-content pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3 lg:pb-8">
+        <form className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,22rem)] lg:gap-6" onSubmit={submit}>
+          <div className="min-w-0 space-y-4">
+            <Card title="¿Cuánto te costó?">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Fecha de compra"><input type="date" required value={form.purchaseDate} onChange={(event) => update('purchaseDate', event.target.value)} className="auth-input" /></Field>
+                <MoneyField label="Costo de compra" required value={form.purchaseCost} onChange={(value) => update('purchaseCost', value)} />
+                <MoneyField label="Transporte" value={form.transportCost} onChange={(value) => update('transportCost', value)} />
               </div>
-              {form.otherExpenseItems.length === 0 ? <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-500">No hay otros gastos en esta compra.</p> : <div className="mt-4 space-y-3">{form.otherExpenseItems.map((item, index) => <div key={item.id} className="grid items-end gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
-                <Field label={`Concepto de otro gasto ${index + 1}`}><input maxLength="160" value={item.concept} onChange={(event) => updateOtherExpense(item.id, 'concept', event.target.value)} placeholder="Ej. Empaque o carga" className="sale-input" /></Field>
-                <Money label={`Monto de otro gasto ${index + 1}`} value={item.amount} onChange={(event) => updateOtherExpense(item.id, 'amount', event.target.value)} required />
-                <button type="button" onClick={() => removeOtherExpense(item.id)} aria-label={`Quitar otro gasto ${index + 1}`} className="mb-1 grid size-11 place-items-center rounded-xl text-coral-600 hover:bg-red-50"><Trash2 size={18} /></button>
-              </div>)}</div>}
-              <p className="mt-4 text-right text-sm font-extrabold text-brand-900">Total de otros gastos: {formatCurrency(totals.otherExpenses)}</p>
-            </div>
-          </section>
-
-          <section className="rounded-3xl bg-white p-5 shadow-soft ring-1 ring-slate-100 sm:p-6">
-            <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">Clasificación del inventario</h2><p className="mt-1 text-sm text-slate-500">Escribe tus categorías o reutiliza las que ya registraste. Cada una puede tener un nivel de precio diferente.</p></div><button type="button" onClick={addEntry} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl bg-brand-50 px-3 text-xs font-extrabold text-brand-800"><Plus size={16} />Agregar más</button></div>
-            <datalist id="categories">{recordedCategories(data).map((category) => <option key={category.id} value={category.name} />)}</datalist>
-            <div className="mt-5 space-y-4">{form.entries.map((entry, index) => {
-              const recommendedPrice = recommendationFor(entry)
-              return <div key={entry.id} className="rounded-2xl border border-slate-200 p-4">
-                <div className="mb-3 flex justify-between"><b className="text-sm text-slate-700">Categoría {index + 1}</b>{form.entries.length > 1 && <button type="button" onClick={() => removeEntry(entry.id)} className="text-coral-600" aria-label="Quitar categoría"><Trash2 size={18} /></button>}</div>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <Field label="Nombre"><input list="categories" placeholder="Escribe una categoría" value={entry.name} onChange={(event) => updateEntry(entry.id, 'name', event.target.value)} className="sale-input" /></Field>
-                  <Field label={terms.inventoryUnitPlural}><input type="number" min="1" value={entry.quantity} onChange={(event) => updateEntry(entry.id, 'quantity', event.target.value)} className="sale-input" /></Field>
-                  <Field label="Dañadas"><input type="number" min="0" max={Number(entry.quantity) || undefined} value={entry.damagedPieces} onChange={(event) => updateEntry(entry.id, 'damagedPieces', event.target.value)} className="sale-input" /></Field>
+              <div className="mt-4 rounded-2xl bg-cs-sunken p-3 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold">Otros gastos de la compra</h3>
+                  <button type="button" onClick={addOtherExpense} className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-cs-surface px-3 text-[13px] font-bold text-cs-accent ring-1 ring-cs-line"><Plus aria-hidden="true" size={15} />Agregar otro gasto</button>
                 </div>
-                {Number(entry.damagedPieces) > 0 && <div className="mt-3"><Field label="Motivo del daño"><input placeholder="Ej. Manchas" value={entry.damageReason} onChange={(event) => updateEntry(entry.id, 'damageReason', event.target.value)} className="sale-input" /></Field></div>}
-                <div className="mt-3 grid items-end gap-3 sm:grid-cols-2">
-                  <Field label="Nivel de precio"><select value={entry.priceLevel} onChange={(event) => updateEntry(entry.id, 'priceLevel', event.target.value)} className="sale-input">{pricingLevels.map((level) => <option key={level.id} value={level.id}>{level.label}</option>)}</select></Field>
-                  {entry.priceLevel === 'custom' ? <Money label="Precio recomendado personalizado" required value={entry.customRecommendedPrice} onChange={(event) => updateEntry(entry.id, 'customRecommendedPrice', event.target.value)} /> : <div className="rounded-2xl bg-brand-50 p-4"><p className="text-xs font-bold text-brand-700">Precio recomendado</p><p className="mt-1 text-2xl font-extrabold text-brand-950">{recommendedPrice ? formatCurrency(recommendedPrice) : '—'}</p></div>}
-                </div>
-                {entry.priceLevel === 'custom' && Number(entry.customRecommendedPrice) > 0 && Number(entry.customRecommendedPrice) < totals.costPerPiece && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700">Este precio personalizado está debajo del costo real y produciría pérdida.</p>}
+                {form.otherExpenseItems.length === 0 ? <p className="mt-2 text-[13px] text-cs-muted">Empaque, carga, comisión… Agrega solo lo que pagaste.</p> : (
+                  <div className="mt-3 space-y-3">
+                    {form.otherExpenseItems.map((item, index) => (
+                      <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_11rem_auto]">
+                        <div className="col-span-2 sm:col-span-1"><Field label={`Concepto de otro gasto ${index + 1}`}><input maxLength="160" value={item.concept} onChange={(event) => updateOtherExpense(item.id, 'concept', event.target.value)} placeholder="Ej. Empaque o carga" className="auth-input" /></Field></div>
+                        <MoneyField label={`Monto de otro gasto ${index + 1}`} required value={item.amount} onChange={(value) => updateOtherExpense(item.id, 'amount', value)} />
+                        <button type="button" onClick={() => removeOtherExpense(item.id)} aria-label={`Quitar otro gasto ${index + 1}`} className="summary-card mb-1 grid size-11 place-items-center rounded-full text-cs-danger hover:bg-cs-danger-soft"><Trash2 aria-hidden="true" size={18} /></button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {totals.otherExpenses > 0 && <p className="mt-3 text-right text-[13px] text-cs-muted">Total de otros gastos <b className="text-cs-ink tabular-nums">{formatCurrency(totals.otherExpenses)}</b></p>}
               </div>
-            })}</div>
-          </section>
-        </div>
+            </Card>
 
-        <aside className="rounded-3xl bg-brand-950 p-5 text-white shadow-lg shadow-brand-950/15 lg:sticky lg:top-8 sm:p-6">
-          <div className="flex items-center gap-3"><span className="grid size-11 place-items-center rounded-2xl bg-white/10"><BadgeDollarSign size={21} /></span><b>Resumen de inversión</b></div>
-          <dl className="mt-6 space-y-4 border-y border-white/10 py-5 text-sm"><Row label="Categorías" value={form.entries.length} /><Row label={`${terms.inventoryUnitPlural} recibidos`} value={totals.receivedPieces} /><Row label="Con daños" value={totals.damagedPieces} /><Row label="Disponibles" value={totals.sellablePieces} /><Row label={`Costo mínimo por ${terms.inventoryUnitSingularLower}`} value={totals.sellablePieces ? formatCurrency(totals.costPerPiece) : '—'} /><Row label="Ganancia objetivo" value={formatCurrency(totals.targetProfitAmount)} /><Row label="Precio base recomendado" value={totals.baseRecommendedPrice ? formatCurrency(totals.baseRecommendedPrice) : '—'} /><Row label="Venta proyectada" value={formatCurrency(projectedRevenue)} /><Row label="Ganancia estimada en córdobas" value={formatCurrency(projectedProfit)} /></dl>
-          <p className="mt-5 text-3xl font-extrabold">{formatCurrency(totals.totalInvestment)}</p>
-          {formError && <p role="alert" className="mt-4 rounded-xl bg-coral-500/15 p-3 text-sm font-semibold">{formError}</p>}
-          <button type="submit" disabled={isSaving || isLoading} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-extrabold text-brand-950 disabled:opacity-60"><PackageCheck size={19} />{isSaving ? 'Guardando…' : `Registrar ${terms.purchaseSingularLower}`}</button>
-        </aside>
-      </form>
+            <Card title="¿Qué venía?" action={<button type="button" onClick={addEntry} className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-cs-accent-soft px-3.5 text-[13px] font-bold text-cs-on-accent-soft hover:bg-[#c8ebe9]"><Plus aria-hidden="true" size={16} strokeWidth={2.6} />Otra categoría</button>}>
+              <datalist id="categories">{recordedCategories(data).map((category) => <option key={category.id} value={category.name} />)}</datalist>
+              <div className="space-y-3">
+                {form.entries.map((entry, index) => {
+                  const recommendedPrice = recommendationFor(entry)
+                  return (
+                    <article key={entry.id} className={`space-y-3 ${form.entries.length > 1 ? 'rounded-3xl bg-cs-sunken/60 p-3 sm:p-4' : ''}`}>
+                      {form.entries.length > 1 && <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-extrabold">Categoría {index + 1}</h3><button type="button" onClick={() => removeEntry(entry.id)} className="summary-card grid size-11 place-items-center rounded-full text-cs-danger hover:bg-cs-danger-soft" aria-label={`Quitar categoría ${index + 1}`}><Trash2 aria-hidden="true" size={18} /></button></div>}
+                      <Field label="Nombre"><input list="categories" placeholder="Ej. Pantalones" value={entry.name} onChange={(event) => updateEntry(entry.id, 'name', event.target.value)} className="auth-input" /></Field>
+                      <div className="grid grid-cols-2 gap-3">
+                        <Field label={terms.inventoryUnitPlural}><input type="number" min="1" inputMode="numeric" value={entry.quantity} onChange={(event) => updateEntry(entry.id, 'quantity', event.target.value)} className="auth-input text-[17px] font-extrabold" /></Field>
+                        <Field label="Dañadas"><input type="number" min="0" inputMode="numeric" max={Number(entry.quantity) || undefined} value={entry.damagedPieces} onChange={(event) => updateEntry(entry.id, 'damagedPieces', event.target.value)} className="auth-input text-[17px] font-extrabold" /></Field>
+                      </div>
+                      {Number(entry.damagedPieces) > 0 && <Field label="Motivo del daño"><input placeholder="Ej. Manchas" value={entry.damageReason} onChange={(event) => updateEntry(entry.id, 'damageReason', event.target.value)} className="auth-input" /></Field>}
+                      <div className="grid items-end gap-3 sm:grid-cols-2">
+                        <Field label="Nivel de precio"><select value={entry.priceLevel} onChange={(event) => updateEntry(entry.id, 'priceLevel', event.target.value)} className="auth-input">{pricingLevels.map((level) => <option key={level.id} value={level.id}>{level.label}</option>)}</select></Field>
+                        {entry.priceLevel === 'custom'
+                          ? <MoneyField label="Precio recomendado personalizado" required value={entry.customRecommendedPrice} onChange={(value) => updateEntry(entry.id, 'customRecommendedPrice', value)} />
+                          : <p className="flex min-h-[3.25rem] items-center justify-between gap-3 rounded-2xl bg-cs-accent-soft px-4"><span className="text-[13px] font-semibold text-cs-on-accent-soft">Precio recomendado</span><b className="text-xl tabular-nums text-cs-on-accent-soft">{recommendedPrice ? formatCurrency(recommendedPrice) : '—'}</b></p>}
+                      </div>
+                      {entry.priceLevel === 'custom' && Number(entry.customRecommendedPrice) > 0 && Number(entry.customRecommendedPrice) < totals.costPerPiece && <p className="rounded-2xl bg-cs-danger-soft p-3 text-sm font-semibold text-cs-danger">Este precio está debajo del costo real y produciría pérdida.</p>}
+                    </article>
+                  )
+                })}
+              </div>
+            </Card>
+
+            <Card title="¿Cuánto quieres ganar?">
+              <MoneyField label={`Ganancia deseada para ${terms.purchaseSingularLower}`} required value={form.targetProfitAmount} onChange={(value) => update('targetProfitAmount', value)} />
+              <p className="mt-2 text-[13px] leading-5 text-cs-muted">Se reparte entre las {terms.inventoryUnitPluralLower} que se pueden vender para calcular el precio recomendado.</p>
+            </Card>
+          </div>
+
+          <aside className="rounded-3xl bg-cs-surface p-5 shadow-cs-card lg:sticky lg:top-6">
+            <h2 className="text-[17px] font-bold">Resumen</h2>
+            <div className="mt-3 rounded-2xl bg-cs-panel p-4 text-white">
+              <p className="text-xs font-bold uppercase tracking-[0.06em] text-cs-on-panel-muted">Inversión total</p>
+              <p className="mt-1 text-[2rem] font-extrabold leading-9 tabular-nums">{formatCurrency(totals.totalInvestment)}</p>
+              <p className="mt-1 text-[13px] text-cs-on-panel-muted">{totals.sellablePieces} {totals.sellablePieces === 1 ? terms.inventoryUnitSingularLower : terms.inventoryUnitPluralLower} para vender{totals.damagedPieces > 0 ? ` · ${totals.damagedPieces} dañadas` : ''}</p>
+            </div>
+            <dl className="mt-3 space-y-2 text-[15px]">
+              <SummaryRow label={`Costo por ${terms.inventoryUnitSingularLower}`} value={totals.sellablePieces ? formatCurrency(totals.costPerPiece) : '—'} />
+              <SummaryRow label="Precio base recomendado" value={totals.baseRecommendedPrice ? formatCurrency(totals.baseRecommendedPrice) : '—'} />
+              <SummaryRow label="Ganancia si vendes todo" value={`${projectedProfit < 0 ? '−' : ''}${formatCurrency(Math.abs(projectedProfit))}`} danger={projectedProfit < 0} />
+            </dl>
+            <details className="group mt-2">
+              <summary className="summary-card flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl text-[13px] font-bold text-cs-accent"><ChevronDown aria-hidden="true" className="transition group-open:rotate-180" size={16} />Ver desglose</summary>
+              <dl className="space-y-1.5 pb-1 text-[13px] text-cs-muted">
+                <SummaryRow small label="Categorías" value={form.entries.length} />
+                <SummaryRow small label={`${terms.inventoryUnitPlural} recibidas`} value={totals.receivedPieces} />
+                <SummaryRow small label="Con daños" value={totals.damagedPieces} />
+                <SummaryRow small label="Ganancia deseada" value={formatCurrency(totals.targetProfitAmount)} />
+                <SummaryRow small label="Venta proyectada" value={formatCurrency(projectedRevenue)} />
+              </dl>
+            </details>
+            {formError && <p role="alert" className="mt-3 rounded-2xl bg-cs-danger-soft p-3 text-sm font-semibold text-cs-danger">{formError}</p>}
+            <StickySubmit totalLabel="Inversión" total={formatCurrency(totals.totalInvestment)}>
+              <button type="submit" disabled={isSaving || isLoading} className="auth-primary ml-auto inline-flex min-h-[3.25rem] flex-1 items-center justify-center gap-2 rounded-2xl bg-cs-accent px-5 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover disabled:opacity-60 lg:w-full">
+                {isSaving && <LoaderCircle aria-hidden="true" className="animate-spin" size={18} />}{isSaving ? 'Guardando…' : `Registrar ${terms.purchaseSingularLower}`}
+              </button>
+            </StickySubmit>
+          </aside>
+        </form>
+      </div>
     </div>
-  </div>
+  )
 }
 
-const Field = ({ label, children }) => <label className="block text-sm font-bold text-slate-700"><span className="mb-2 block">{label}</span>{children}</label>
-const Money = ({ label, value, onChange, required }) => <Field label={label}><div className="relative"><span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">C$</span><input type="number" min="0" step="0.01" required={required} value={value} onChange={onChange} className="sale-input sale-input--currency" /></div></Field>
-const Row = ({ label, value }) => <div className="flex justify-between gap-3"><dt className="text-brand-200">{label}</dt><dd className="text-right font-bold">{value}</dd></div>
-
 function Confirmation({ bale, onAgain, terms }) {
-  return <div className="page-content py-6"><section className="mx-auto max-w-2xl rounded-3xl bg-white p-8 text-center shadow-soft"><span className="mx-auto grid size-14 place-items-center rounded-2xl bg-emerald-50 text-emerald-700"><CircleCheck size={28} /></span><p className="mt-4 font-bold text-emerald-700">Registro completado</p><h2 className="mt-1 text-2xl font-extrabold">{bale.code}</h2><p className="mt-3 text-slate-600">{bale.receivedPieces} {terms.inventoryUnitPluralLower} distribuidos en: {bale.categoryNames.join(', ')}.</p><p className="mt-2 font-bold">Disponibles: {bale.sellablePieces} · Inversión: {formatCurrency(bale.totalInvestment)}</p><p className="mt-2 text-sm text-brand-800">Precio base recomendado: <b>{formatCurrency(bale.baseRecommendedPrice)}</b></p><div className="mt-6 flex justify-center gap-3"><button onClick={onAgain} className="rounded-xl bg-brand-950 px-5 py-3 font-bold text-white">Registrar otra</button><Link to="/pacas" className="rounded-xl border px-5 py-3 font-bold">Ver {terms.purchasePluralLower}</Link></div></section></div>
+  return (
+    <div className="min-h-full bg-cs-canvas text-cs-ink">
+      <PageHeader title={`Registrar ${terms.purchaseSingularLower}`} backTo="/pacas" />
+      <div className="page-content py-4">
+        <section className="mx-auto max-w-xl rounded-3xl bg-cs-surface p-5 text-center shadow-cs-card sm:p-7">
+          <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-cs-success-soft text-cs-success"><CircleCheck aria-hidden="true" size={28} /></span>
+          <p className="mt-4 text-sm font-bold text-cs-success">Registro completado</p>
+          <h2 className="mt-1 text-2xl font-extrabold">{bale.code}</h2>
+          <p className="mt-2 text-[15px] text-cs-muted">{bale.receivedPieces} {terms.inventoryUnitPluralLower} en: {bale.categoryNames.join(', ')}.</p>
+          <dl className="mt-5 grid grid-cols-2 gap-2 text-left">
+            <div className="rounded-2xl bg-cs-sunken p-3"><dt className="text-xs text-cs-muted">Inversión</dt><dd className="mt-0.5 text-lg font-extrabold tabular-nums">{formatCurrency(bale.totalInvestment)}</dd></div>
+            <div className="rounded-2xl bg-cs-sunken p-3"><dt className="text-xs text-cs-muted">Para vender</dt><dd className="mt-0.5 text-lg font-extrabold tabular-nums">{bale.sellablePieces}</dd></div>
+            <div className="col-span-2 rounded-2xl bg-cs-accent-soft p-3"><dt className="text-xs text-cs-on-accent-soft">Precio base recomendado</dt><dd className="mt-0.5 text-lg font-extrabold tabular-nums text-cs-on-accent-soft">{formatCurrency(bale.baseRecommendedPrice)}</dd></div>
+          </dl>
+          <div className="mt-6 grid gap-2 sm:grid-cols-2">
+            <button type="button" onClick={onAgain} className="auth-primary min-h-[3.25rem] rounded-2xl bg-cs-accent px-5 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover">Registrar otra</button>
+            <Link to="/pacas" className="summary-card inline-flex min-h-[3.25rem] items-center justify-center rounded-2xl px-5 text-[15px] font-bold text-cs-accent ring-1 ring-cs-line hover:bg-cs-accent-soft">Ver {terms.purchasePluralLower}</Link>
+          </div>
+        </section>
+      </div>
+    </div>
+  )
 }
 
 export default NewBalePage
