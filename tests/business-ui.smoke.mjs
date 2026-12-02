@@ -255,6 +255,22 @@ try {
   assert.equal(await page.getByText('Otro cliente', { exact: true }).count(), 0)
   console.log('OK: inicio por preguntas sin filtro de período; la paca en venta es la más antigua y Ver sus pedidos filtra.')
 
+  // Pedidos: filtros por lo que falta hacer y búsqueda por cliente.
+  await page.goto(origin + '/ventas')
+  await page.getByRole('button', { name: /^Entregados\s*2$/ }).waitFor()
+  await page.getByRole('button', { name: /^Por cobrar\s*0$/ }).click()
+  await page.getByText('No hay pedidos por cobrar.', { exact: true }).waitFor()
+  await page.waitForURL('**/ventas?estado=cobrar')
+  await page.getByRole('button', { name: /^Todos\s*2$/ }).click()
+  await page.getByPlaceholder('Buscar cliente').fill('otro')
+  await page.getByText('Otro cliente', { exact: true }).waitFor()
+  assert.equal(await page.getByText('Clienta de prueba', { exact: true }).count(), 0)
+  await page.getByPlaceholder('Buscar cliente').fill('')
+  await page.getByText('Clienta de prueba', { exact: true }).waitFor()
+  assert.equal(await page.getByText('Pagado', { exact: true }).count(), 2)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
+  console.log('OK: pedidos se filtran por cobrar, entregar o entregados, con contadores, y se buscan por cliente.')
+
   bales[1].available_pieces = 0
   await page.goto(origin)
   const banners = page.getByRole('complementary', { name: 'Avisos en pantalla' })
