@@ -116,7 +116,7 @@ function DashboardPage() {
           })}
         </div>
 
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,0.85fr)] xl:items-start">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)] lg:items-start xl:gap-6">
           <div className="space-y-5">
             <section aria-labelledby="hero-title" className="rounded-3xl bg-cs-panel p-5 text-white sm:p-6">
               <div className="flex items-center justify-between gap-3">
