@@ -255,3 +255,13 @@ button {
 @media (min-width: 64rem) {
   .auth-backdrop { background: var(--color-cs-canvas); }
 }
+
+/* Activación de cuenta: el fondo oscuro se mantiene también en computadora. */
+@media (min-width: 64rem) {
+  .auth-backdrop.auth-backdrop-always {
+    background-color: #071736;
+    background-image:
+      radial-gradient(120% 60% at 50% 0%, rgba(10, 119, 120, 0.28) 0%, rgba(10, 119, 120, 0) 60%),
+      linear-gradient(165deg, #0b1f4d 0%, #071736 55%, #030b1c 100%);
+  }
+}
