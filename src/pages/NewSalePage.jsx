@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ChevronDown, CircleCheck, LoaderCircle, Minus, PackageX, Plus, Store, Trash2, Truck } from 'lucide-react'
+import { AlertTriangle, ChevronDown, CircleCheck, LoaderCircle, PackageX, Plus, Store, Trash2, Truck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import EmptyState from '../components/common/EmptyState'
 import PageHeader from '../components/common/PageHeader'
@@ -8,6 +8,7 @@ import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms, inventoryQuantityLabel } from '../utils/businessProfile'
 import { summarizePriceLines } from '../utils/pricing'
 import { pickOldestInventory } from '../utils/baleFinancials'
+import { Card, Field, MoneyField, QuantityStepper, Segmented, StickySubmit, SummaryRow } from '../components/sales/SaleFormParts'
 
 export const paymentMethods = [
   { id: 'cash', label: 'Efectivo' },
@@ -140,10 +141,6 @@ function NewSalePage() {
     setFormError('')
   }
 
-  function stepQuantity(itemId, line, delta) {
-    updatePriceLine(itemId, line.id, 'quantity', Math.max(1, (Number(line.quantity) || 0) + delta))
-  }
-
   function addItem() {
     setForm((current) => ({ ...current, items: [...current.items, itemForCategory(categories[0]?.id ?? '', { id: crypto.randomUUID() })] }))
   }
@@ -257,15 +254,7 @@ function NewSalePage() {
                             return (
                               <div key={line.id} className={`rounded-2xl p-3 ${warning ? belowCost ? 'bg-cs-danger-soft' : 'bg-amber-50' : 'bg-cs-sunken'}`}>
                                 <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
-                                  {/* La etiqueta apunta al campo por id: los botones − y + quedan fuera de ella. */}
-                                  <div>
-                                    <label htmlFor={`quantity-${line.id}`} className="block text-[13px] font-semibold text-cs-muted">Cantidad {lineIndex + 1}</label>
-                                    <div className="mt-1.5 flex h-[3.25rem] items-center rounded-2xl bg-cs-surface ring-1 ring-cs-line-strong focus-within:ring-2 focus-within:ring-cs-focus">
-                                      <button type="button" onClick={() => stepQuantity(item.id, line, -1)} aria-label={`Restar uno a cantidad ${lineIndex + 1}`} className="summary-card grid h-full w-10 shrink-0 place-items-center rounded-l-2xl text-cs-ink"><Minus aria-hidden="true" size={16} /></button>
-                                      <input id={`quantity-${line.id}`} type="number" min="1" inputMode="numeric" value={line.quantity} onChange={(event) => updatePriceLine(item.id, line.id, 'quantity', event.target.value)} className="w-full min-w-0 bg-transparent text-center text-[17px] font-extrabold text-cs-ink outline-none" />
-                                      <button type="button" onClick={() => stepQuantity(item.id, line, 1)} aria-label={`Sumar uno a cantidad ${lineIndex + 1}`} className="summary-card grid h-full w-10 shrink-0 place-items-center rounded-r-2xl text-cs-ink"><Plus aria-hidden="true" size={16} /></button>
-                                    </div>
-                                  </div>
+                                  <QuantityStepper id={`quantity-${line.id}`} label={`Cantidad ${lineIndex + 1}`} value={line.quantity} onChange={(value) => updatePriceLine(item.id, line.id, 'quantity', value)} />
                                   <MoneyField label={`Precio por ${terms.inventoryUnitSingularLower}`} value={line.unitPrice} min="1" onChange={(value) => updatePriceLine(item.id, line.id, 'unitPrice', value)} />
                                   {item.priceLines.length > 1 ? <button type="button" onClick={() => removePriceLine(item.id, line.id)} className="summary-card mb-1 grid size-11 place-items-center rounded-full text-cs-danger hover:bg-cs-danger-soft" aria-label="Quitar precio"><Trash2 aria-hidden="true" size={17} /></button> : <span />}
                                 </div>
@@ -315,31 +304,27 @@ function NewSalePage() {
                 <p className="mt-1 text-[13px] text-cs-on-panel-muted">{quantity} {inventoryQuantityLabel(quantity, terms)} · {customerName}</p>
               </div>
               <dl className="mt-3 space-y-2 text-[15px]">
-                <Row label="Paga ahora" value={formatCurrency(firstPayment)} />
-                <Row label="Queda debiendo" value={formatCurrency(balance)} strong={balance > 0} />
-                <Row label="Ganancia estimada" value={`${estimatedProfit < 0 ? '−' : ''}${formatCurrency(Math.abs(estimatedProfit))}`} danger={estimatedProfit < 0} />
+                <SummaryRow label="Paga ahora" value={formatCurrency(firstPayment)} />
+                <SummaryRow label="Queda debiendo" value={formatCurrency(balance)} strong={balance > 0} />
+                <SummaryRow label="Ganancia estimada" value={`${estimatedProfit < 0 ? '−' : ''}${formatCurrency(Math.abs(estimatedProfit))}`} danger={estimatedProfit < 0} />
               </dl>
               <details className="group mt-2">
                 <summary className="summary-card flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl text-[13px] font-bold text-cs-accent"><ChevronDown aria-hidden="true" className="transition group-open:rotate-180" size={16} />Ver desglose</summary>
                 <dl className="space-y-1.5 pb-1 text-[13px] text-cs-muted">
-                  <Row label="Artículos" value={calculatedItems.length} small />
-                  <Row label="Productos" value={formatCurrency(merchandiseTotal)} small />
-                  <Row label="Cobro de delivery" value={formatCurrency(deliveryCharge)} small />
-                  <Row label="Costo de productos" value={formatCurrency(merchandiseCost)} small />
-                  <Row label="Costo de delivery" value={formatCurrency(deliveryCost)} small />
+                  <SummaryRow label="Artículos" value={calculatedItems.length} small />
+                  <SummaryRow label="Productos" value={formatCurrency(merchandiseTotal)} small />
+                  <SummaryRow label="Cobro de delivery" value={formatCurrency(deliveryCharge)} small />
+                  <SummaryRow label="Costo de productos" value={formatCurrency(merchandiseCost)} small />
+                  <SummaryRow label="Costo de delivery" value={formatCurrency(deliveryCost)} small />
                 </dl>
               </details>
               {data.settings.warnBelowRecommended && hasPriceWarning && <p className="mt-2 text-[13px] font-semibold text-amber-800">Revisa los precios marcados antes de registrar.</p>}
               {formError && <p role="alert" className="mt-3 rounded-2xl bg-cs-danger-soft p-3 text-sm font-semibold text-cs-danger">{formError}</p>}
-              {/* Teléfono: barra fija abajo con el total. Computadora: botón dentro del resumen. */}
-              <div className="fixed inset-x-0 bottom-0 z-40 border-t border-cs-line bg-cs-surface/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:static lg:mt-4 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
-                <div className="mx-auto flex max-w-2xl items-center gap-3">
-                  <div className="min-w-0 lg:hidden"><p className="text-xs font-semibold text-cs-muted">Total</p><p className="text-lg font-extrabold tabular-nums">{formatCurrency(total)}</p></div>
-                  <button type="submit" disabled={isSaving || isLoading} className="auth-primary ml-auto inline-flex min-h-[3.25rem] flex-1 items-center justify-center gap-2 rounded-2xl bg-cs-accent px-5 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover disabled:opacity-60 lg:w-full">
-                    {isSaving && <LoaderCircle aria-hidden="true" className="animate-spin" size={18} />}{isSaving ? 'Guardando…' : 'Registrar pedido'}
-                  </button>
-                </div>
-              </div>
+              <StickySubmit total={formatCurrency(total)}>
+                <button type="submit" disabled={isSaving || isLoading} className="auth-primary ml-auto inline-flex min-h-[3.25rem] flex-1 items-center justify-center gap-2 rounded-2xl bg-cs-accent px-5 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover disabled:opacity-60 lg:w-full">
+                  {isSaving && <LoaderCircle aria-hidden="true" className="animate-spin" size={18} />}{isSaving ? 'Guardando…' : 'Registrar pedido'}
+                </button>
+              </StickySubmit>
             </aside>
           </form>
         )}
@@ -347,35 +332,6 @@ function NewSalePage() {
     </div>
   )
 }
-
-function Card({ title, action, children }) {
-  return (
-    <section className="rounded-3xl bg-cs-surface p-4 shadow-cs-card sm:p-5">
-      <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-[17px] font-bold">{title}</h2>{action}</div>
-      {children}
-    </section>
-  )
-}
-
-function Segmented({ label, options, value, onChange }) {
-  return (
-    <div role="group" aria-label={label} className={`grid gap-1 rounded-2xl bg-cs-sunken p-1 ${options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-      {options.map((option) => {
-        const Icon = option.icon
-        const selected = option.id === value
-        return (
-          <button key={option.id} type="button" aria-pressed={selected} onClick={() => onChange(option.id)} className={`summary-card flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-2 text-center text-[13px] font-bold leading-4 sm:text-sm ${selected ? 'bg-cs-surface text-cs-ink shadow-[0_1px_2px_rgba(11,27,58,0.12)]' : 'text-cs-muted'}`}>
-            {Icon && <Icon aria-hidden="true" size={17} />}{option.label}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-function Field({ label, children }) { return <label className="block text-[13px] font-semibold text-cs-muted"><span className="mb-1.5 block">{label}</span>{children}</label> }
-function MoneyField({ label, min = 0, value, onChange, required = false }) { return <Field label={label}><div className="relative"><span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-[15px] font-bold text-cs-muted">C$</span><input type="number" min={min} step="0.01" inputMode="decimal" required={required} value={value} onChange={(event) => onChange(event.target.value)} className="auth-input auth-input--money text-[17px] font-extrabold" /></div></Field> }
-function Row({ label, value, strong = false, danger = false, small = false }) { return <div className="flex justify-between gap-4"><dt className={small ? '' : 'text-cs-muted'}>{label}</dt><dd className={`text-right font-bold tabular-nums ${strong ? 'text-amber-800' : ''} ${danger ? 'text-cs-danger' : ''}`}>{value}</dd></div> }
 
 function SaleConfirmation({ sale, onAgain, terms }) {
   return (
