@@ -53,7 +53,21 @@ try {
   const user = { id: owner, aud: 'authenticated', role: 'authenticated', email: 'admin@internal.test', user_metadata: { username: 'Admin' }, app_metadata: { provider: 'email' } }
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
   const session = { user, token_type: 'bearer', expires_at: exp, expires_in: 7200, refresh_token: 'test-only', access_token: encode({ alg: 'HS256', typ: 'JWT' }) + '.' + encode({ sub: owner, aud: 'authenticated', role: 'authenticated', exp }) + '.test' }
-  await page.addInitScript((value) => { localStorage.setItem('sb-admin-ui-test-auth-token', JSON.stringify(value)) }, session)
+  // Sesión heredada en localStorage: el portal debe descartarla y pedir credenciales.
+  const legacy = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  await legacy.addInitScript((value) => { localStorage.setItem('sb-admin-ui-test-auth-token', JSON.stringify(value)) }, session)
+  await legacy.goto(origin)
+  await legacy.waitForURL(origin + '/acceder')
+  await legacy.getByRole('heading', { name: 'Centro de control', exact: true }).waitFor()
+  assert.equal(await legacy.evaluate(() => localStorage.getItem('sb-admin-ui-test-auth-token')), null)
+  await legacy.close()
+
+  await page.addInitScript((value) => {
+    if (!sessionStorage.getItem('test:session-seeded')) {
+      sessionStorage.setItem('sb-admin-ui-test-auth-token', JSON.stringify(value))
+      sessionStorage.setItem('test:session-seeded', '1')
+    }
+  }, session)
 
   await page.route('https://admin-ui-test.supabase.co/**', async (route) => {
     const url = new URL(route.request().url())
@@ -127,12 +141,17 @@ try {
   })
 
   await page.goto(origin)
-  await page.getByRole('heading', { name: 'Acceso administrativo requerido', exact: true }).waitFor()
+  await page.waitForURL(origin + '/acceder')
+  await page.getByText('Acceso denegado. Esta cuenta no puede usar este portal.', { exact: true }).waitFor()
   assert.equal(await page.getByRole('heading', { name: 'Panel admin', exact: true }).count(), 0)
+  assert.equal(await page.getByRole('link', { name: /aplicación comercial/i }).count(), 0)
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('sb-admin-ui-test-auth-token')), null)
 
   accountRole = 'admin'
-  await page.reload()
+  await page.evaluate((value) => sessionStorage.setItem('sb-admin-ui-test-auth-token', JSON.stringify(value)), session)
+  await page.goto(origin)
   await page.getByRole('heading', { name: 'Panel admin', exact: true }).waitFor()
+  assert.equal(requestedResources.filter((resource) => resource === 'logout').length, 1, 'la cuenta admin no debe cerrarse durante la carga del perfil')
   assert.equal(await page.title(), 'ControlShop | Centro de control')
   await page.getByRole('button', { name: 'Abrir navegación', exact: true }).click()
   const adminBrand = page.getByRole('img', { name: 'ControlShop', exact: true })
@@ -178,7 +197,7 @@ try {
   const forbiddenBusinessResources = ['bales', 'sales', 'customers', 'expenses', 'business_profiles']
   assert.deepEqual(requestedResources.filter((resource) => forbiddenBusinessResources.includes(resource)), [])
   assert.deepEqual(errors, [])
-  console.log('OK: el portal rechaza clientes, separa resumen, cuentas y expediente, y no consulta recursos operativos directamente.')
+  console.log('OK: el portal exige credenciales por pestaña, deniega clientes sin mostrar opciones internas, separa resumen, cuentas y expediente, y no consulta recursos operativos directamente.')
 } finally {
   await browser?.close()
   server.kill()

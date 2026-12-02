@@ -1,8 +1,9 @@
 import { CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { BrandWordmark } from '../../src/components/common/BrandLogo'
 import { useAuth } from '../../src/context/AuthContext'
+import { clearAdminAccessDenied, hasAdminAccessDenied } from '../../src/utils/adminSession'
 
 function AdminSignInPage() {
   const { isConfigured, isLoading, isProfileLoading, signIn, user } = useAuth()
@@ -10,7 +11,9 @@ function AdminSignInPage() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() => (hasAdminAccessDenied() ? 'Acceso denegado. Esta cuenta no puede usar este portal.' : ''))
+
+  useEffect(() => { clearAdminAccessDenied() }, [])
 
   if (user && isProfileLoading) {
     return <main className="grid min-h-dvh place-items-center bg-slate-950 px-4 text-sm font-bold text-white">Verificando acceso administrativo…</main>

@@ -544,10 +544,15 @@ try {
 
   accountRole = 'admin'
   await page.reload()
+  await page.getByRole('heading', { name: 'Esta es una cuenta administrativa', exact: true }).waitFor()
+  await page.waitForTimeout(500)
+  assert.equal(new URL(page.url()).origin, origin, 'una cuenta interna no debe redirigirse automáticamente')
+  await page.getByRole('button', { name: 'Cerrar sesión y entrar con otra cuenta', exact: true }).waitFor()
+  await page.getByRole('link', { name: 'Abrir portal administrativo', exact: true }).click()
   await page.waitForURL('https://admin-ui-test.example/')
   await page.getByRole('heading', { name: 'Portal administrativo separado', exact: true }).waitFor()
   assert.deepEqual(errors, [])
-  console.log('OK: la app comercial no contiene /admin y deriva cuentas internas al portal independiente.')
+  console.log('OK: la app comercial no contiene /admin y una cuenta interna elige si abrir el portal, sin redirección automática.')
 } finally {
   await browser?.close()
   server.kill()

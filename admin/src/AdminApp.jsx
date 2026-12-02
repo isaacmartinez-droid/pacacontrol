@@ -18,8 +18,8 @@ function AdminApp() {
   return (
     <Routes>
       <Route path="acceder" element={<AdminSignInPage />} />
-      <Route element={<ProtectedRoute />}>
-        <Route element={<AdminOnlyRoute />}>
+      <Route element={<AdminOnlyRoute />}>
+        <Route element={<ProtectedRoute />}>
           <Route element={<AdminDataProvider><AdminShell /></AdminDataProvider>}>
             <Route index element={<LazyPage><AdminOverviewPage /></LazyPage>} />
             <Route path="cuentas" element={<LazyPage><AdminAccountsPage /></LazyPage>} />

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabaseClient'
+import { getSupabaseClient, isAdminPortal, isSupabaseConfigured } from '../lib/supabaseClient'
 import { disableDevicePush, readPushBinding } from '../lib/devicePush'
+import { isAdminSessionStale } from '../utils/adminSession'
 import { LEGAL_TERMS_VERSION, PRIVACY_VERSION } from '../legal/legalContent'
 
 const AuthContext = createContext(null)
@@ -10,6 +11,20 @@ const IDLE_TIMEOUT_MS = 30 * 60 * 1000
 const PUBLIC_SIGNUP_ENABLED = false
 const PROFILE_COLUMNS = 'id, display_name, access_status, service_plan, account_role, legal_terms_version, terms_accepted_at, privacy_version, privacy_accepted_at'
 const LEGACY_PROFILE_COLUMNS = 'id, display_name, access_status, service_plan, legal_terms_version, terms_accepted_at, privacy_version, privacy_accepted_at'
+
+const ADMIN_LAST_ACTIVITY_KEY = 'controlshop:admin:last-activity'
+
+function readAdminLastActivity() {
+  try { return Number(window.sessionStorage.getItem(ADMIN_LAST_ACTIVITY_KEY)) || null } catch { return null }
+}
+
+function writeAdminLastActivity(timestamp) {
+  try { window.sessionStorage.setItem(ADMIN_LAST_ACTIVITY_KEY, String(timestamp)) } catch { /* sin almacenamiento */ }
+}
+
+function clearAdminLastActivity() {
+  try { window.sessionStorage.removeItem(ADMIN_LAST_ACTIVITY_KEY) } catch { /* sin almacenamiento */ }
+}
 
 function usernameToEmail(username) {
   // Supabase Auth necesita una identidad con formato de email para usar
@@ -92,6 +107,7 @@ export function AuthProvider({ children }) {
     } = client.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession)
       setIsLoading(false)
+      if (_event === 'SIGNED_OUT' && isAdminPortal) clearAdminLastActivity()
       const binding = readPushBinding()
       if (_event === 'SIGNED_OUT' || (nextSession?.user && binding?.ownerId && binding.ownerId !== nextSession.user.id)) {
         disableDevicePush().catch(() => {})
@@ -105,21 +121,36 @@ export function AuthProvider({ children }) {
     if (!session || !isSupabaseConfigured) return undefined
 
     const client = getSupabaseClient()
-    const resetInactivityTimer = () => {
+    const expireSession = async () => {
       window.clearTimeout(inactivityTimerRef.current)
-      inactivityTimerRef.current = window.setTimeout(async () => {
-        await disableDevicePush(client).catch(() => {})
-        await client.auth.signOut()
-      }, IDLE_TIMEOUT_MS)
+      await disableDevicePush(client).catch(() => {})
+      await client.auth.signOut()
+    }
+    // En el portal administrativo la última actividad se guarda en la pestaña.
+    // Así la sesión caduca aunque el equipo se suspenda o la página se recargue.
+    if (isAdminPortal && isAdminSessionStale(readAdminLastActivity(), Date.now(), IDLE_TIMEOUT_MS)) {
+      expireSession()
+      return undefined
+    }
+    const resetInactivityTimer = () => {
+      if (isAdminPortal) writeAdminLastActivity(Date.now())
+      window.clearTimeout(inactivityTimerRef.current)
+      inactivityTimerRef.current = window.setTimeout(expireSession, IDLE_TIMEOUT_MS)
+    }
+    const checkOnReturn = () => {
+      if (document.visibilityState !== 'visible' || !isAdminPortal) return
+      if (isAdminSessionStale(readAdminLastActivity(), Date.now(), IDLE_TIMEOUT_MS)) expireSession()
     }
     const activityEvents = ['pointerdown', 'keydown', 'touchstart', 'scroll']
 
     activityEvents.forEach((eventName) => window.addEventListener(eventName, resetInactivityTimer, { passive: true }))
+    document.addEventListener('visibilitychange', checkOnReturn)
     resetInactivityTimer()
 
     return () => {
       window.clearTimeout(inactivityTimerRef.current)
       activityEvents.forEach((eventName) => window.removeEventListener(eventName, resetInactivityTimer))
+      document.removeEventListener('visibilitychange', checkOnReturn)
     }
   }, [session])
 
@@ -180,6 +211,9 @@ export function AuthProvider({ children }) {
       isAdmin: Boolean(profile?.id === session?.user?.id && profile?.access_status === 'active' && (profile?.account_role === 'admin' || profile?.service_plan === 'internal')),
       async signIn({ username, password }) {
         const email = usernameToEmail(username)
+        // Antes de autenticar: la sesión nueva no debe heredar la inactividad
+        // de una sesión anterior de esta pestaña.
+        if (isAdminPortal) writeAdminLastActivity(Date.now())
         const { error } = await getSupabaseClient().auth.signInWithPassword({ email, password })
         if (error) throw error
       },

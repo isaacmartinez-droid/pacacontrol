@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ExternalLink, LoaderCircle, LogOut, ShieldCheck } from 'lucide-react'
 import { Outlet } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
@@ -12,10 +12,8 @@ function BusinessAccountRoute() {
     [],
   )
 
-  useEffect(() => {
-    if (isAdmin && adminPortalUrl) window.location.replace(adminPortalUrl)
-  }, [adminPortalUrl, isAdmin])
-
+  // Solo una cuenta administradora llega a este aviso. No se redirige sola:
+  // la persona decide si abrir el portal interno o entrar con un negocio.
   if (!isAdmin) return <Outlet />
 
   return (
@@ -26,7 +24,7 @@ function BusinessAccountRoute() {
         </span>
         <h1 className="mt-5 text-2xl font-extrabold text-slate-950">Esta es una cuenta administrativa</h1>
         <p className="mt-3 text-sm leading-6 text-slate-600">
-          La administración utiliza un portal independiente de la aplicación de los negocios.
+          Para usar la aplicación del negocio, cierra sesión y entra con una cuenta de negocio. La administración se hace en su propio portal, que pedirá tus credenciales.
         </p>
 
         {adminPortalUrl ? (
@@ -50,7 +48,7 @@ function BusinessAccountRoute() {
           className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold text-slate-600 hover:bg-slate-100 disabled:opacity-60"
         >
           {isSigningOut ? <LoaderCircle className="animate-spin" size={18} /> : <LogOut aria-hidden="true" size={18} />}
-          Cerrar sesión
+          Cerrar sesión y entrar con otra cuenta
         </button>
       </section>
     </main>
