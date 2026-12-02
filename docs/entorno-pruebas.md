@@ -1,6 +1,16 @@
 # Entorno separado de pruebas
 
-Proyecto: `Sistema-Pacas-Pruebas`, referencia `zijfywqastacydmuqswv`.
+Proyecto: `controlshop-pruebas`, referencia `knzumcxqwanbctthxgdx`
+(organización `isaacmartinez-droid`, cuenta isaac.martinez@voov.io, East US).
+
+> El 1 de diciembre de 2026 se reemplazó el staging anterior
+> (`Sistema-Pacas-Pruebas`, `zijfywqastacydmuqswv`), que quedó pausado en una
+> cuenta sin acceso. Solo tenía datos de prueba. El nuevo se instaló desde cero
+> con `install_staging.sql` (38 migraciones) y tiene dos cuentas de prueba:
+> `isaac.martinez` (administrador) y `negocio.prueba` (negocio, plan demo).
+> Las invitaciones por enlace y las notificaciones push todavía no están
+> configuradas en este proyecto: falta desplegar `activate-account` y sus secretos.
+
 No modificar `.env.local`, las variables de Vercel Production ni datos de clientes.
 La configuración local de pruebas está en `.env.staging.local`, excluida de Git.
 Solo contiene la URL, clave publicable y direcciones públicas de ambos portales:

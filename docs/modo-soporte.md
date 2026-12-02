@@ -49,7 +49,7 @@ sigue sin consultar tablas operativas directamente.
 
 Migración: `supabase/migrations/20261201000000_admin_support_sessions.sql`.
 
-1. Aplicarla primero en staging (`zijfywqastacydmuqswv`).
+1. Aplicarla primero en staging (`knzumcxqwanbctthxgdx`; ya instalada el 1 de diciembre de 2026).
 2. Probar con una cuenta admin y una de negocio: abrir soporte, recorrer las
    secciones, comprobar el teléfono enmascarado, cerrar, y ver el aviso en la
    app del negocio.

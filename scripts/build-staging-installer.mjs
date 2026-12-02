@@ -4,7 +4,7 @@ const migrationsDirectory = new URL('../supabase/migrations/', import.meta.url)
 const outputUrl = new URL('../supabase/setup/install_staging.sql', import.meta.url)
 const names = (await readdir(migrationsDirectory)).filter((name) => name.endsWith('.sql')).sort()
 
-const header = `-- SOLO PARA Sistema-Pacas-Pruebas (zijfywqastacydmuqswv).
+const header = `-- SOLO PARA un proyecto de PRUEBAS nuevo y vacío (staging). Nunca en producción.
 -- Instalación inicial generada desde ${names.length} migraciones. NO ejecutar en clientes.
 -- Una sola transacción: cualquier fallo revierte toda la instalación.
 begin;

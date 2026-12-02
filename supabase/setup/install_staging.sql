@@ -1,4 +1,4 @@
--- SOLO PARA Sistema-Pacas-Pruebas (zijfywqastacydmuqswv).
+-- SOLO PARA un proyecto de PRUEBAS nuevo y vacío (staging). Nunca en producción.
 -- Instalación inicial generada desde 38 migraciones. NO ejecutar en clientes.
 -- Una sola transacción: cualquier fallo revierte toda la instalación.
 begin;
