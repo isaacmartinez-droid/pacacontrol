@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BarChart3, Bell, ChevronRight, CircleAlert, Compass, FileText, LoaderCircle, LogOut, PackageSearch, PackageX, ReceiptText, SlidersHorizontal, UserRound } from 'lucide-react'
+import { BarChart3, Bell, ChevronRight, CircleAlert, Compass, FileText, LoaderCircle, LogOut, PackageSearch, PackageX, ReceiptText, SlidersHorizontal, UserRound, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
 import { useAuth } from '../context/AuthContext'
@@ -7,6 +7,14 @@ import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms } from '../utils/businessProfile'
 
 const modules = (terms) => [
+  // En el teléfono Clientes no está en la barra inferior: va primero aquí.
+  {
+    title: 'Clientes',
+    description: 'Contactos, compras y saldos de cada cliente',
+    to: '/clientes',
+    icon: Users,
+    tone: 'brand',
+  },
   {
     title: 'Primeros pasos',
     description: 'Guía práctica para registrar, vender y controlar tu negocio',

@@ -109,6 +109,7 @@ test('separa resultado del período, cobros reales y cuentas por cobrar', () => 
   }
 
   assert.deepEqual(calculateDashboardFinancials(data, 'month', new Date('2026-09-10T18:00:00Z')), {
+    ordersCount: 1,
     netResult: 80,
     collected: 100,
     receivables: 200,
@@ -121,4 +122,25 @@ test('separa resultado del período, cobros reales y cuentas por cobrar', () => 
     transferCollected: 50,
     pendingDeliveries: 1,
   })
+})
+
+test('ventas de la semana por día comparan con la semana anterior hasta hoy', async () => {
+  const { calculateWeekSales } = await import('./dashboardFinancials.js')
+  // Jueves 3 de diciembre de 2026, 10:00 en Nicaragua (16:00 UTC).
+  const now = new Date('2026-12-03T16:00:00Z')
+  const sales = [
+    { soldAt: '2026-11-30T15:00:00Z', total: 100 }, // lunes de esta semana
+    { soldAt: '2026-12-03T15:00:00Z', total: 250 }, // hoy
+    { soldAt: '2026-12-04T05:00:00Z', total: 999 }, // jueves 23:00 en Nicaragua: sigue siendo hoy
+    { soldAt: '2026-11-23T15:00:00Z', total: 80 }, // lunes anterior
+    { soldAt: '2026-11-27T15:00:00Z', total: 500 }, // viernes anterior: aún no se compara
+  ]
+  const week = calculateWeekSales(sales, now)
+  assert.deepEqual(week.days.map((day) => day.total), [100, 0, 0, 1249, 0, 0, 0])
+  assert.equal(week.days[3].isToday, true)
+  assert.equal(week.days[4].isFuture, true)
+  assert.equal(week.weekTotal, 1349)
+  assert.equal(week.previousToDate, 80)
+  assert.equal(Math.round(week.change * 100), 1586)
+  assert.equal(calculateWeekSales([], now).change, null)
 })

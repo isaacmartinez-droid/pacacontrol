@@ -88,11 +88,17 @@ button {
 .app-content {
   min-height: 100vh;
   min-height: 100dvh;
-  padding-bottom: calc(6.75rem + env(safe-area-inset-bottom));
+  /* Espacio para la barra flotante (68px), su separación y el botón +. */
+  padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
 }
 
 .bottom-navigation {
-  padding-bottom: max(0.55rem, env(safe-area-inset-bottom));
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+}
+
+.bottom-nav-link:focus-visible {
+  outline: 3px solid var(--color-cs-focus);
+  outline-offset: 2px;
 }
 
 .page-frame {
@@ -154,23 +160,23 @@ button {
   overflow: hidden;
   border: 0;
   border-radius: 9999px;
-  background: #c0e6fd;
+  background: var(--color-cs-sunken);
   appearance: none;
 }
 
 .bale-progress::-webkit-progress-bar {
   border-radius: 9999px;
-  background: #c0e6fd;
+  background: var(--color-cs-sunken);
 }
 
 .bale-progress::-webkit-progress-value {
   border-radius: 9999px;
-  background: #5b86b6;
+  background: var(--color-cs-accent);
 }
 
 .bale-progress::-moz-progress-bar {
   border-radius: 9999px;
-  background: #5b86b6;
+  background: var(--color-cs-accent);
 }
 
 .bale-piece-grid {
@@ -280,4 +286,14 @@ button {
 .onboarding-progress { animation: onboarding-progress 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .onboarding-progress { animation: none; width: 100%; }
+}
+
+.topbar-button:focus-visible {
+  outline: 3px solid var(--color-cs-focus);
+  outline-offset: 2px;
+}
+
+.summary-card:focus-visible {
+  outline: 3px solid var(--color-cs-focus);
+  outline-offset: 2px;
 }

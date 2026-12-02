@@ -1,29 +1,30 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Banknote,
   Boxes,
   CircleDollarSign,
   HandCoins,
+  Info,
   PackageCheck,
   Plus,
   ReceiptText,
-  ShoppingBag,
   TrendingUp,
   TriangleAlert,
   Truck,
   WalletCards,
 } from 'lucide-react'
 import ActiveBaleCard from '../components/dashboard/ActiveBaleCard'
-import QuickAction from '../components/dashboard/QuickAction'
 import RecentSaleCard from '../components/dashboard/RecentSaleCard'
 import SummaryCard from '../components/dashboard/SummaryCard'
+import WeekSalesChart from '../components/dashboard/WeekSalesChart'
 import Topbar from '../components/layout/Topbar'
 import SectionTitle from '../components/common/SectionTitle'
 import { formatCurrency } from '../utils/currency'
 import { getBusinessHour } from '../utils/dates'
 import { useAuth } from '../context/AuthContext'
 import { usePacaData } from '../context/PacaDataContext'
-import { calculateDashboardFinancials } from '../utils/dashboardFinancials'
+import { calculateDashboardFinancials, calculateWeekSales } from '../utils/dashboardFinancials'
 import { calculateBaleFinancials, getActiveBale, getBaleSales } from '../utils/baleFinancials'
 import { getBusinessTerms } from '../utils/businessProfile'
 
@@ -89,110 +90,93 @@ function DashboardPage() {
     availablePieces: { icon: PackageCheck, label: `${terms.inventoryUnitPlural} disponibles`, value: summary.availablePieces, detail: 'En existencia para vender', badge: 'Stock', tone: 'neutral', to: '/inventario' },
     damagedPieces: { icon: TriangleAlert, label: 'Daños registrados', value: summary.damagedPieces, detail: `${terms.inventoryUnitPlural} que requieren atención`, badge: 'Revisar', tone: 'warning', to: '/productos-danados' },
   }
-  const visibleKpis = data.settings.dashboardKpis.map((id) => kpiCards[id]).filter(Boolean).slice(0, 4)
+  // La tarjeta protagonista ya muestra las ventas del período: no se repite abajo.
+  const visibleKpis = data.settings.dashboardKpis.filter((id) => id !== 'ordersTotal').map((id) => kpiCards[id]).filter(Boolean).slice(0, 4)
+  const week = calculateWeekSales(data.sales)
+  const todayLabel = new Intl.DateTimeFormat('es-NI', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Managua' }).format(new Date())
 
   return (
-    <div className="min-h-full bg-brand-50">
-      <Topbar
-        eyebrow="Mi negocio"
-        title={`${greeting}${firstName ? ` ${firstName}` : ''}`}
-        description="Este es el resumen de tu negocio"
-      />
-      <div className="page-content relative -ml-1 mt-1 space-y-7 pb-4 sm:space-y-8 md:pb-8">
-        <section
-          aria-label="Período del resumen"
-          className="rounded-2xl bg-brand-900 p-1.5 shadow-lg shadow-brand-950/15 ring-1 ring-brand-800 md:max-w-xl"
-        >
-          <div className="grid grid-cols-3 gap-1" role="group">
-            {dashboardPeriods.map((item) => {
-              const isSelected = item.id === selectedPeriod
+    <div className="min-h-full bg-cs-canvas text-cs-ink">
+      <Topbar eyebrow={todayLabel} title={`${greeting}${firstName ? `, ${firstName}` : ''}`} />
+      <div className="page-content space-y-5 pb-4 pt-3 md:pb-8">
+        <div role="group" aria-label="Período del resumen" className="grid grid-cols-3 rounded-full bg-cs-sunken p-1 md:max-w-md">
+          {dashboardPeriods.map((item) => {
+            const isSelected = item.id === selectedPeriod
+            return (
+              <button
+                type="button"
+                key={item.id}
+                aria-pressed={isSelected}
+                onClick={() => setSelectedPeriod(item.id)}
+                className={`summary-card min-h-11 rounded-full px-2 text-[15px] font-bold transition ${isSelected ? 'bg-cs-surface text-cs-ink shadow-[0_1px_2px_rgba(11,27,58,0.1)]' : 'text-cs-muted hover:text-cs-ink'}`}
+              >
+                {item.label}
+              </button>
+            )
+          })}
+        </div>
 
-              return (
-                <button
-                  type="button"
-                  key={item.id}
-                  aria-pressed={isSelected}
-                  onClick={() => setSelectedPeriod(item.id)}
-                  className={`min-h-11 rounded-xl px-2 text-xs font-bold transition active:scale-95 ${
-                    isSelected
-                      ? 'bg-white text-brand-900 shadow-sm'
-                      : 'text-brand-100 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              )
-            })}
-          </div>
-        </section>
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,0.85fr)] xl:items-start">
+          <div className="space-y-5">
+            <section aria-labelledby="hero-title" className="rounded-3xl bg-cs-panel p-5 text-white sm:p-6">
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="hero-title" className="text-xs font-bold uppercase tracking-[0.06em] text-cs-on-panel-muted">Vendiste {period.collectedSuffix}</h2>
+                <span className="text-[13px] font-semibold text-cs-on-panel-muted">{financials.ordersCount} {financials.ordersCount === 1 ? 'venta' : 'ventas'}</span>
+              </div>
+              <p className="mt-2 text-[2.5rem] font-extrabold leading-[2.75rem] tracking-tight tabular-nums">{formatCurrency(financials.ordersTotal)}</p>
+              <p className="mt-2 text-[13px] font-semibold text-cs-on-panel-muted">Cobraste {formatCurrency(financials.collected)} {period.collectedSuffix}{financials.receivables > 0 ? ` · Te deben ${formatCurrency(financials.receivables)}` : ''}</p>
+            </section>
 
-        <section aria-labelledby="summary-title">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 id="summary-title" className="text-lg font-extrabold tracking-tight text-slate-900">
-              Tu resumen
-            </h2>
-            <span className="text-xs font-semibold text-slate-400">{period.label} · ventas, cobros y gastos</span>
-          </div>
-          <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 md:gap-4 xl:grid-cols-4">
-            {visibleKpis.map((card) => <SummaryCard key={card.label} {...card} />)}
-          </div>
-          <div className="mt-3 rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-100">
-            <label className="block font-bold text-slate-700">{terms.purchaseSingular} para inversión y recuperación
-              <select value={activeBales.some((bale) => bale.id === selectedBaleId) ? selectedBaleId : ''} onChange={(event) => setSelectedBaleId(event.target.value)} className="sale-input mt-2 max-w-md">
-                {activeBales.length > 0 && <option value="">Automática: {automaticBale?.code} · {automaticBale?.availablePieces > 0 ? 'más antigua con existencias' : 'sin existencias'}</option>}
-                {!activeBales.length && <option value="">Sin registros activos</option>}
-                {activeBales.map((bale) => <option key={bale.id} value={bale.id}>{bale.code} · {formatCurrency(bale.purchaseCost + bale.acquisitionTransport + bale.otherExpenses)}</option>)}
-              </select>
-            </label>
-            <p className="mt-2 text-xs text-slate-500">Hoy, semana y mes filtran ganancia, ventas, cobros y gastos por fecha (semana desde el lunes, hora de Nicaragua). Existencias, valor del inventario, daños, saldos y entregas pendientes muestran el estado actual; inversión y recuperación, el acumulado del registro elegido. La reserva es un presupuesto mensual.</p>
-            <p className="mt-2 text-xs text-slate-500">Los pedidos muestran todo el historial del registro elegido, sin filtro de fecha. En automática se sigue el más antiguo con existencias y, al agotarse, el siguiente; puedes seleccionar otro para consultar sus pedidos.</p>
-          </div>
-        </section>
+            <section aria-labelledby="summary-title">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 id="summary-title" className="text-[17px] font-bold">Tu resumen</h2>
+                <span className="text-[13px] font-semibold text-cs-muted">{period.label}</span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
+                {visibleKpis.map((card) => <SummaryCard key={card.label} {...card} />)}
+              </div>
+            </section>
 
-        <section aria-labelledby="quick-actions-title">
-          <div className="mb-3">
-            <h2 id="quick-actions-title" className="text-lg font-extrabold tracking-tight text-slate-900">
-              Acciones rápidas
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">Lo que más usas, siempre a mano</p>
+            <WeekSalesChart week={week} />
           </div>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3 md:max-w-2xl md:gap-4">
-            <QuickAction
-              to="/ventas/nueva"
-              icon={ShoppingBag}
-              title="Registrar venta"
-              description="Nueva salida"
-              primary
-            />
-            <QuickAction
-              to="/pacas/nueva"
-              icon={Plus}
-              title={`Registrar ${terms.purchaseSingularLower}`}
-              description="Nueva inversión"
-            />
+
+          <div className="space-y-5">
+            <section aria-labelledby="active-bale-title" key={activeBale?.id}>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 id="active-bale-title" className="text-[17px] font-bold">{terms.purchaseSingular} actual</h2>
+                <Link to="/pacas/nueva" className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-cs-accent-soft px-3.5 text-[13px] font-bold text-cs-on-accent-soft hover:bg-[#c8ebe9]"><Plus aria-hidden="true" size={16} strokeWidth={2.6} />Registrar {terms.purchaseSingularLower}</Link>
+              </div>
+              <div className="mb-3 rounded-3xl bg-cs-surface p-4 shadow-cs-card">
+                <label className="block text-[13px] font-semibold text-cs-muted">{terms.purchaseSingular} para inversión y recuperación
+                  <select value={activeBales.some((bale) => bale.id === selectedBaleId) ? selectedBaleId : ''} onChange={(event) => setSelectedBaleId(event.target.value)} className="auth-input mt-2 text-[15px]">
+                    {activeBales.length > 0 && <option value="">Automática: {automaticBale?.code} · {automaticBale?.availablePieces > 0 ? 'más antigua con existencias' : 'sin existencias'}</option>}
+                    {!activeBales.length && <option value="">Sin registros activos</option>}
+                    {activeBales.map((bale) => <option key={bale.id} value={bale.id}>{bale.code} · {formatCurrency(bale.purchaseCost + bale.acquisitionTransport + bale.otherExpenses)}</option>)}
+                  </select>
+                </label>
+                <details className="group mt-3">
+                  <summary className="summary-card flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl text-[13px] font-bold text-cs-accent">
+                    <Info aria-hidden="true" size={16} />¿Cómo se calculan estas cifras?
+                  </summary>
+                  <div className="space-y-2 pb-1 text-[13px] leading-5 text-cs-muted">
+                    <p>Hoy, semana y mes filtran ganancia, ventas, cobros y gastos por fecha (semana desde el lunes, hora de Nicaragua). Existencias, valor del inventario, daños, saldos y entregas pendientes muestran el estado actual; inversión y recuperación, el acumulado del registro elegido. La reserva es un presupuesto mensual.</p>
+                    <p>Los pedidos muestran todo el historial del registro elegido, sin filtro de fecha. En automática se sigue el más antiguo con existencias y, al agotarse, el siguiente; puedes seleccionar otro para consultar sus pedidos.</p>
+                  </div>
+                </details>
+              </div>
+              {activeBale ? <ActiveBaleCard bale={activeBale} /> : <p className="rounded-3xl bg-cs-surface p-5 text-[15px] font-semibold text-cs-muted shadow-cs-card">Aún no registraste: {terms.purchaseSingularLower}.</p>}
+            </section>
+
+            <section aria-labelledby="recent-sales-title">
+              <SectionTitle title={`Pedidos de ${activeBale?.code ?? terms.purchaseSingularLower}`} linkTo={activeBale ? `/ventas?paca=${encodeURIComponent(activeBale.id)}` : '/ventas'} linkLabel="Ver todos" />
+              <div className="mt-3 space-y-2.5">
+                {baleSales.map((sale) => (
+                  <RecentSaleCard key={sale.id} sale={sale} />
+                ))}
+                {!isLoading && baleSales.length === 0 && <p className="rounded-3xl bg-cs-surface p-5 text-[15px] font-semibold text-cs-muted shadow-cs-card">Este registro aún no tiene pedidos.</p>}
+              </div>
+            </section>
           </div>
-        </section>
-
-        <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1.2fr)_minmax(22rem,0.8fr)] xl:gap-8">
-          <section aria-labelledby="active-bale-title" key={activeBale?.id}>
-            <div className="mb-3">
-              <h2 id="active-bale-title" className="text-lg font-extrabold tracking-tight text-slate-900">
-                {terms.purchaseSingular} actual
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">Sigue el avance de tu inversión actual</p>
-            </div>
-            {activeBale ? <ActiveBaleCard bale={activeBale} /> : <p className="rounded-2xl bg-white p-5 text-sm font-semibold text-slate-500">Aún no registraste: {terms.purchaseSingularLower}.</p>}
-          </section>
-
-          <section aria-labelledby="recent-sales-title">
-            <SectionTitle title={`Pedidos de ${activeBale?.code ?? terms.purchaseSingularLower}`} linkTo={activeBale ? `/ventas?paca=${encodeURIComponent(activeBale.id)}` : '/ventas'} linkLabel="Ver todos" />
-            <div className="mt-3 space-y-2.5">
-              {baleSales.map((sale) => (
-                <RecentSaleCard key={sale.id} sale={sale} />
-              ))}
-              {!isLoading && baleSales.length === 0 && <p className="rounded-2xl bg-white p-5 text-sm font-semibold text-slate-500">Este registro aún no tiene pedidos.</p>}
-            </div>
-          </section>
         </div>
       </div>
     </div>
