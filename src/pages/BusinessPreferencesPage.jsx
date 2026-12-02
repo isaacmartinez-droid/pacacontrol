@@ -9,7 +9,7 @@ import { getBusinessTerms } from '../utils/businessProfile'
 
 const tabs = (terms) => [
   { id: 'prices', label: 'Precios', icon: BadgeDollarSign },
-  { id: 'dashboard', label: 'Indicadores', icon: BarChart3 },
+  // El inicio ya no usa indicadores configurables (se organiza por preguntas fijas).
   { id: 'defaults', label: `Ventas y ${terms.purchasePluralLower}`, icon: Settings2 },
 ]
 
