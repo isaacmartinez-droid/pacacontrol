@@ -13,6 +13,7 @@ const AdminAlertsPage = lazy(() => import('./pages/AdminAlertsPage'))
 const AdminBillingPage = lazy(() => import('./pages/AdminBillingPage'))
 const AdminOverviewPage = lazy(() => import('./pages/AdminOverviewPage'))
 const AdminSystemPage = lazy(() => import('./pages/AdminSystemPage'))
+const AdminSupportPage = lazy(() => import('./pages/AdminSupportPage'))
 
 function AdminApp() {
   return (
@@ -25,6 +26,7 @@ function AdminApp() {
             <Route path="cuentas" element={<LazyPage><AdminAccountsPage /></LazyPage>} />
             <Route path="cuentas/nueva" element={<LazyPage><AdminNewAccountPage /></LazyPage>} />
             <Route path="cuentas/:accountId" element={<LazyPage><AdminAccountDetailPage /></LazyPage>} />
+            <Route path="cuentas/:accountId/soporte/:sessionId" element={<LazyPage><AdminSupportPage /></LazyPage>} />
             <Route path="alertas" element={<LazyPage><AdminAlertsPage /></LazyPage>} />
             <Route path="cobros" element={<LazyPage><AdminBillingPage /></LazyPage>} />
             <Route path="sistema" element={<LazyPage><AdminSystemPage /></LazyPage>} />

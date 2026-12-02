@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { formatCurrency } from '../../../src/utils/currency'
 import { useAdminData } from '../AdminDataContext'
 import { accessLabels, accessOptions, accountDraftHasChanges, accountIdentifier, createAccountDraft, deriveAccountHealth, deriveAdoption, eventLabels, planLabels, planOptions, suspensionReasonLabels, suspensionReasonOptions } from '../adminAccounts'
+import SupportPanel from '../components/SupportPanel'
 import { AccessBadge, EmptyPanel, ErrorPanel, HealthBadge, InfoItem, LoadingPanel, PageHeading, formatAdminDate } from '../components/AdminUi'
 
 function AdminAccountDetailPage() {
@@ -78,6 +79,8 @@ function AdminAccountDetailPage() {
             </dl>
             <p className="mt-4 rounded-xl bg-brand-50 p-3 text-sm font-semibold text-brand-900">{adoption.detail}</p>
           </section>
+
+          <SupportPanel account={account} />
 
           <section className="rounded-2xl bg-white p-5 shadow-soft ring-1 ring-slate-100">
             <h2 className="text-lg font-extrabold text-slate-950">Cumplimiento</h2>

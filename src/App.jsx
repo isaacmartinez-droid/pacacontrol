@@ -3,6 +3,7 @@ import ProtectedRoute from './components/auth/ProtectedRoute'
 import BusinessAccountRoute from './components/auth/BusinessAccountRoute'
 import BusinessOnboardingGate from './components/auth/BusinessOnboardingGate'
 import CommercialStatusBanner from './components/auth/CommercialStatusBanner'
+import SupportAccessNotice from './components/auth/SupportAccessNotice'
 import AppShell from './components/layout/AppShell'
 import { AlertsProvider } from './context/AlertsContext'
 import { PacaDataProvider } from './context/PacaDataContext'
@@ -44,7 +45,7 @@ function StoreDataShell() {
 }
 
 function StoreShell() {
-  return <AlertsProvider><CommercialStatusBanner /><AppShell /></AlertsProvider>
+  return <AlertsProvider><CommercialStatusBanner /><SupportAccessNotice /><AppShell /></AlertsProvider>
 }
 
 function App() {

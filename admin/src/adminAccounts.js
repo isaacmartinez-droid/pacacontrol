@@ -36,6 +36,8 @@ export const eventLabels = {
   reactivated: 'Reactivación',
   plan_changed: 'Cambio de plan',
   role_changed: 'Cambio de rol',
+  support_session_started: 'Modo soporte abierto',
+  support_session_ended: 'Modo soporte cerrado',
 }
 
 export function mapAccount(row) {

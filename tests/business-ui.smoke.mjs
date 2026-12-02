@@ -95,6 +95,7 @@ try {
     if (table === 'activate-account') result = body?.action === 'preview' ? { invitation: { business_name: null, owner_name: 'Ana Pérez', username: 'ana.perez', legal_terms_version: LEGAL_TERMS_VERSION, privacy_version: PRIVACY_VERSION } } : { activated: true, username: 'ana.perez', ownerName: 'Ana Pérez' }
     else if (table === 'profiles') result = [{ id: owner, display_name: 'Isaac', account_role: accountRole, access_status: 'active', service_plan: accountRole === 'admin' ? 'internal' : 'trial', legal_terms_version: LEGAL_TERMS_VERSION, privacy_version: PRIVACY_VERSION, terms_accepted_at: soldAt, privacy_accepted_at: soldAt }]
     else if (table === 'business_profiles') result = [businessProfile]
+    else if (table === 'support_sessions') result = [{ id: 'support-1', reason: 'Revisamos un saldo reportado por el negocio', started_at: new Date(Date.now() - 3600000).toISOString() }]
     else if (table === 'business_templates') result = businessTemplates
     else if (table === 'update_business_profile') {
       Object.assign(businessProfile, {
@@ -222,6 +223,15 @@ try {
 
   await page.goto(origin)
   await page.getByRole('heading', { name: 'Tu resumen' }).waitFor()
+  await page.getByText(/El equipo de soporte de ControlShop revisó tu cuenta en/).waitFor()
+  await page.getByText(/Motivo: Revisamos un saldo reportado por el negocio/).waitFor()
+  await page.getByRole('button', { name: 'Ocultar aviso de soporte', exact: true }).click()
+  assert.equal(await page.getByText(/El equipo de soporte de ControlShop revisó/).count(), 0)
+  await page.reload()
+  await page.getByRole('heading', { name: 'Tu resumen' }).waitFor()
+  await page.waitForTimeout(300)
+  assert.equal(await page.getByText(/El equipo de soporte de ControlShop revisó/).count(), 0, 'el aviso descartado no vuelve a aparecer')
+  console.log('OK: el negocio ve cuándo y por qué soporte revisó su cuenta en solo lectura, y puede ocultar el aviso.')
   await page.getByRole('link', { name: /Inversión de esta paca: C\$7,000/ }).waitFor()
   assert.equal(await page.locator('#summary-title').locator('..').locator('..').evaluate((element) => element.scrollWidth <= element.clientWidth), true)
   assert.equal(await page.getByText('Clienta de prueba', { exact: true }).count(), 0)
