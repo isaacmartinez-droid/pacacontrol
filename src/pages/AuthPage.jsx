@@ -64,9 +64,12 @@ function AuthPage() {
     <main className="auth-backdrop flex min-h-dvh flex-col items-center justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] text-cs-ink sm:pb-[max(2rem,env(safe-area-inset-bottom))] sm:pt-[max(2rem,env(safe-area-inset-top))] lg:p-6">
       {/* Teléfono y tablet: fondo oscuro con degradado, logo blanco y el formulario en una tarjeta.
           Computadora: formulario a la izquierda y beneficios a la derecha. */}
-      <BrandWordmark surface="dark" className="mb-5 h-12 w-auto max-w-[15rem] sm:mb-6 sm:h-14 lg:hidden" />
+      <div className="mb-5 flex flex-col items-center sm:mb-7 lg:hidden [@media(max-height:700px)]:mb-3">
+        <p className="text-lg font-semibold leading-6 text-cs-on-panel-muted">Bienvenido a</p>
+        <BrandWordmark surface="dark" className="-mt-1 h-[4.5rem] w-auto max-w-[19rem] sm:h-20 sm:max-w-[21rem] [@media(max-height:700px)]:h-14" />
+      </div>
       <div className="w-full max-w-md overflow-hidden rounded-[1.75rem] bg-cs-surface shadow-[0_24px_60px_rgba(0,8,24,0.45)] lg:grid lg:min-h-[40rem] lg:max-w-6xl lg:grid-cols-2 lg:rounded-[2rem] lg:shadow-cs-card">
-        <section className="flex flex-col px-6 py-7 sm:px-10 sm:py-10 lg:px-16 lg:py-12">
+        <section className="flex flex-col px-6 py-7 sm:px-10 sm:py-10 lg:px-16 lg:py-12 [@media(max-height:700px)]:py-5">
           <h1 className="sr-only">ControlShop</h1>
 
           <div className="mx-auto w-full max-w-sm lg:my-auto">
@@ -78,7 +81,10 @@ function AuthPage() {
               </p>
             ) : (
               <>
-                <h2 className="text-center text-[1.75rem] font-extrabold leading-tight tracking-tight lg:text-left">{isRegistering ? 'Crea tu cuenta' : 'Bienvenido de nuevo'}</h2>
+                <h2 className="text-center text-[1.75rem] font-extrabold leading-tight tracking-tight lg:text-left">
+                  {/* En teléfono y tablet el saludo ya está arriba ("Bienvenido a ControlShop"): no se repite. */}
+                  {isRegistering ? 'Crea tu cuenta' : <><span className="lg:hidden">Inicia sesión</span><span className="hidden lg:inline">Bienvenido de nuevo</span></>}
+                </h2>
                 <p className="mt-2 text-center text-[15px] leading-6 text-cs-muted lg:text-left">{isRegistering ? 'Escribe tu nombre y apellido; generaremos tu usuario automáticamente.' : 'Ingresa con tu usuario y contraseña.'}</p>
 
                 <form className="mt-8 space-y-5" onSubmit={handleSubmit}>

@@ -561,7 +561,12 @@ try {
   await guest.goto(origin + '/acceder')
   await guest.getByRole('heading', { name: 'ControlShop', exact: true }).waitFor()
   assert.equal(await guest.getByRole('img', { name: 'ControlShop', exact: true }).evaluate((image) => image.complete && image.naturalWidth > 0), true)
+  // Teléfono: el saludo va sobre la tarjeta y la tarjeta dice "Inicia sesión".
+  await guest.getByText('Bienvenido a', { exact: true }).waitFor()
+  await guest.getByRole('heading', { name: 'Inicia sesión', exact: true }).waitFor()
+  await guest.setViewportSize({ width: 1366, height: 860 })
   await guest.getByRole('heading', { name: 'Bienvenido de nuevo', exact: true }).waitFor()
+  assert.equal(await guest.getByText('Bienvenido a', { exact: true }).isVisible(), false)
   assert.equal(await guest.getByRole('button', { name: /Crear.*cuenta/ }).count(), 0)
   await guest.close()
   console.log('OK: registro publico permanece cerrado aunque existan variables VITE antiguas.')
