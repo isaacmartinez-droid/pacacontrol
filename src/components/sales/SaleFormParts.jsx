@@ -72,3 +72,9 @@ export function StickySubmit({ totalLabel = 'Total', total, children }) {
     </div>
   )
 }
+
+// Dibujo del interruptor. Va justo después de un <input type="checkbox" className="peer sr-only">
+// dentro del mismo <label>: el input sigue siendo el control real (teclado y lector de pantalla).
+export function SwitchTrack() {
+  return <span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full bg-cs-line-strong transition peer-checked:bg-cs-accent peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cs-focus after:absolute after:left-1 after:top-1 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
+}

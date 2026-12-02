@@ -91,7 +91,7 @@ function DailySummary({ summary, terms }) {
         <h3 className="text-[15px] font-bold">Detalle del día</h3>
         <dl className="mt-3 space-y-2 text-[15px]">
           <Row label="Pendiente de cobro (acumulado)" value={formatCurrency(summary.pendingReceivables)} tone={summary.pendingReceivables > 0 ? 'text-amber-800' : ''} />
-          <Row label={`Costo de ${terms.inventoryUnitPluralLower} vendidos`} value={formatCurrency(summary.estimatedCost)} />
+          <Row label="Costo de lo vendido" value={formatCurrency(summary.estimatedCost)} />
           <Row label="Delivery cobrado" value={formatCurrency(summary.deliveryChargeTotal)} />
           <Row label="Costo de deliveries" value={formatCurrency(summary.deliveryCostTotal)} />
           <Row label="Gastos del día" value={formatCurrency(summary.expensesTotal)} />

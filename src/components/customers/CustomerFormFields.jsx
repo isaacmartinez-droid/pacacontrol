@@ -1,5 +1,5 @@
 import { Crown } from 'lucide-react'
-import { Field } from '../sales/SaleFormParts'
+import { Field, SwitchTrack } from '../sales/SaleFormParts'
 
 // Campos comunes de nuevo cliente y editar cliente.
 export default function CustomerFormFields({ form, onChange }) {
@@ -18,7 +18,7 @@ export default function CustomerFormFields({ form, onChange }) {
           <span className="block text-[13px] leading-5 text-cs-muted">Para reconocer a quienes compran seguido.</span>
         </span>
         <input type="checkbox" className="peer sr-only" checked={form.isPriority} onChange={(event) => onChange('isPriority', event.target.checked)} />
-        <span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full bg-cs-line-strong transition peer-checked:bg-cs-accent peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cs-focus after:absolute after:left-1 after:top-1 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
+        <SwitchTrack />
       </label>
     </div>
   )

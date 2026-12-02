@@ -4,6 +4,7 @@ import PageHeader from '../components/common/PageHeader'
 import EmptyState from '../components/common/EmptyState'
 import AlertItem from '../components/common/AlertItem'
 import DevicePushSettings from '../components/common/DevicePushSettings'
+import { SwitchTrack } from '../components/sales/SaleFormParts'
 import { useAlerts } from '../context/AlertsContext'
 import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms } from '../utils/businessProfile'
@@ -99,7 +100,7 @@ function Rule({ label, enabled, onToggle, description, children }) {
       <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-[15px] font-bold">
         {label}
         <input type="checkbox" checked={enabled} onChange={(event) => onToggle(event.target.checked)} className="peer sr-only" />
-        <span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full bg-cs-line-strong transition peer-checked:bg-cs-accent peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cs-focus after:absolute after:left-1 after:top-1 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
+        <SwitchTrack />
       </label>
       <p className="text-[13px] leading-5 text-cs-muted">{description}</p>
       {enabled && children && <div className="mt-2">{children}</div>}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BadgeDollarSign, Check, CircleAlert, LoaderCircle, Plus, Save, Settings2 } from 'lucide-react'
 import PageHeader from '../components/common/PageHeader'
-import { Field, MoneyField, Segmented } from '../components/sales/SaleFormParts'
+import { Field, MoneyField, Segmented, SwitchTrack } from '../components/sales/SaleFormParts'
 import { usePacaData } from '../context/PacaDataContext'
 import { normalizeBusinessSettings } from '../utils/businessSettings'
 import { recordedCategories, lastRecordedOperations } from '../utils/recordedPreferences'
@@ -201,7 +201,7 @@ function DefaultPreferences({ settings, updateSetting, last, copyDefaults, terms
       <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-3xl bg-cs-surface p-4 shadow-cs-card">
         <span className="min-w-0 flex-1"><b className="block text-[15px]">Avisar cuando el precio esté bajo</b><span className="block text-[13px] leading-5 text-cs-muted">Antes de registrar una venta, marca precios debajo del costo o del recomendado.</span></span>
         <input type="checkbox" checked={settings.warnBelowRecommended} onChange={(event) => updateSetting('warnBelowRecommended', event.target.checked)} className="peer sr-only" />
-        <span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full bg-cs-line-strong transition peer-checked:bg-cs-accent peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cs-focus after:absolute after:left-1 after:top-1 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
+        <SwitchTrack />
       </label>
     </>
   )

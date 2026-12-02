@@ -120,7 +120,7 @@ export default function EditBalePage() {
     }
     if (!values.purchaseDate || values.purchaseCost <= 0) return setMessage('Revisa la fecha y el costo de compra.')
     if (values.targetProfitAmount < 0) return setMessage('La ganancia deseada no puede ser negativa.')
-    if (values.inventoryLines.some((line) => !Number.isInteger(line.receivedPieces) || line.receivedPieces < line.minimumPieces)) return setMessage(`Una cantidad no puede ser menor que sus ${terms.inventoryUnitPluralLower} vendidos y dañados.`)
+    if (values.inventoryLines.some((line) => !Number.isInteger(line.receivedPieces) || line.receivedPieces < line.minimumPieces)) return setMessage(`Una cantidad no puede quedar por debajo de lo ya vendido o dañado.`)
     if (values.inventoryLines.some((line) => line.priceLevel === 'custom' && !(Number(line.customRecommendedPrice) > 0))) return setMessage('Escribe el precio personalizado de cada categoría marcada como personalizada.')
 
     setIsSaving(true)

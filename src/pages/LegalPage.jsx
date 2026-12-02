@@ -8,14 +8,11 @@ function LegalPage() {
   const backTo = user ? '/mas' : '/acceder'
 
   return (
-    <main className="min-h-dvh bg-brand-50 px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-4xl">
-        <Link
-          to={backTo}
-          className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-extrabold text-brand-800 shadow-sm ring-1 ring-slate-100 transition hover:bg-slate-50"
-        >
+    <main className="min-h-dvh bg-cs-canvas px-4 py-5 text-cs-ink sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-3xl">
+        <Link to={backTo} className="summary-card mb-4 inline-flex min-h-11 items-center gap-2 rounded-2xl bg-cs-surface px-4 text-sm font-bold text-cs-ink shadow-cs-card hover:bg-cs-sunken">
           {user ? <ArrowLeft aria-hidden="true" size={18} /> : <LogIn aria-hidden="true" size={18} />}
-          {user ? 'Volver a mas' : 'Volver al acceso'}
+          {user ? 'Volver a Más' : 'Volver al acceso'}
         </Link>
         <LegalDocument />
       </div>

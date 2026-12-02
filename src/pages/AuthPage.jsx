@@ -22,7 +22,7 @@ function AuthPage() {
 
   if (user && isProfileLoading) {
     return (
-      <main className="grid min-h-dvh place-items-center bg-brand-50 px-4 text-center text-sm font-bold text-brand-800">
+      <main className="grid min-h-dvh place-items-center bg-cs-canvas px-4 text-center text-[15px] font-semibold text-cs-muted">
         Verificando tu acceso…
       </main>
     )

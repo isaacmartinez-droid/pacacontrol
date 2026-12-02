@@ -46,13 +46,13 @@ function SupportAccessNotice() {
 
   const date = new Intl.DateTimeFormat('es-NI', { dateStyle: 'long', timeStyle: 'short', timeZone: 'America/Managua' }).format(new Date(session.started_at))
   return (
-    <aside role="status" className="border-b border-brand-100 bg-brand-50 px-4 py-3 text-brand-950 sm:px-6 lg:px-8">
+    <aside role="status" className="border-b border-cs-line bg-cs-accent-soft px-4 py-3 text-cs-ink sm:px-6 lg:px-8">
       <div className="mx-auto flex w-full max-w-[96rem] items-start gap-3 text-sm font-semibold leading-6">
         <Eye className="mt-0.5 shrink-0" size={19} />
         <p className="min-w-0 flex-1 break-words">
           El equipo de soporte de ControlShop revisó tu cuenta en <strong>solo lectura</strong> el {date.replace(/\.$/, '')}. Motivo: {session.reason}
         </p>
-        <button type="button" onClick={dismiss} aria-label="Ocultar aviso de soporte" className="grid size-8 shrink-0 place-items-center rounded-lg hover:bg-brand-100"><X size={18} /></button>
+        <button type="button" onClick={dismiss} aria-label="Ocultar aviso de soporte" className="-my-1.5 grid size-11 shrink-0 place-items-center rounded-full hover:bg-white/60"><X aria-hidden="true" size={18} /></button>
       </div>
     </aside>
   )

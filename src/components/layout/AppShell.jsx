@@ -14,7 +14,7 @@ function AppShell() {
       <main className="app-content min-w-0 flex-1">
         {error && (
           <div className="page-content pt-4">
-            <div role="alert" className="flex flex-col gap-3 rounded-2xl border border-coral-100 bg-coral-50 p-4 text-coral-600 sm:flex-row sm:items-center sm:justify-between">
+            <div role="alert" className="flex flex-col gap-3 rounded-2xl bg-cs-danger-soft p-4 text-cs-danger sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-start gap-3">
                 <CircleAlert aria-hidden="true" className="mt-0.5 shrink-0" size={20} />
                 <div>
@@ -26,7 +26,7 @@ function AppShell() {
                 type="button"
                 disabled={isLoading}
                 onClick={refresh}
-                className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-extrabold shadow-sm ring-1 ring-coral-100 disabled:opacity-60"
+                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-2xl bg-cs-surface px-4 text-[13px] font-bold ring-1 ring-cs-line disabled:opacity-60"
               >
                 <RefreshCw aria-hidden="true" className={isLoading ? 'animate-spin' : ''} size={15} />
                 Reintentar
