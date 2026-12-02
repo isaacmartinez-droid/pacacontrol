@@ -8,6 +8,7 @@ const PLOT_LEFT = 40
 const SLOT = (WIDTH - PLOT_LEFT) / 7
 
 function compactMoney(value) {
+  if (value >= 1000000) return `C$${Math.round(value / 100000) / 10} M`.replace('.0 M', ' M')
   if (value >= 1000) return `C$${Math.round(value / 100) / 10}k`.replace('.0k', 'k')
   return `C$${Math.round(value)}`
 }

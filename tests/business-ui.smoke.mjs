@@ -255,6 +255,24 @@ try {
   assert.equal(await page.getByText('Otro cliente', { exact: true }).count(), 0)
   console.log('OK: inicio por preguntas sin filtro de período; la paca en venta es la más antigua y Ver sus pedidos filtra.')
 
+  // Cifras muy grandes en el teléfono más angosto: se ven completas, sin cortarse ni "…".
+  const bigOrder = orders[0]
+  const savedBigOrder = { ...bigOrder }
+  Object.assign(bigOrder, { total: 12345678.9, paid_amount: 1234567.5, first_payment_amount: 1234567.5, payment_status: 'partial' })
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.goto(origin + '/')
+  await page.getByRole('heading', { name: 'Tu dinero', exact: true }).waitFor()
+  await page.getByText(/^C\$12,345,/).first().waitFor()
+  const clipped = await page.evaluate(() => [...document.querySelectorAll('main *')]
+    .filter((element) => element.children.length === 0 && /C\$\d/.test(element.textContent ?? ''))
+    .filter((element) => element.scrollWidth > element.clientWidth + 1 || element.getBoundingClientRect().right > (element.closest('section, a')?.getBoundingClientRect().right ?? Infinity) + 0.5)
+    .map((element) => element.textContent))
+  assert.deepEqual(clipped, [], 'cifras cortadas en el inicio a 360 px')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
+  Object.assign(bigOrder, savedBigOrder)
+  await page.setViewportSize({ width: 390, height: 844 })
+  console.log('OK: en el teléfono más angosto las cifras grandes del inicio se ven completas.')
+
   // Pedidos: filtros por lo que falta hacer y búsqueda por cliente.
   await page.goto(origin + '/ventas')
   await page.getByRole('button', { name: /^Entregados\s*2$/ }).waitFor()

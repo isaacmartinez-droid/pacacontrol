@@ -3,6 +3,7 @@ import { CheckCircle2, ChevronRight, CircleAlert, Package, Plus } from 'lucide-r
 import { Link } from 'react-router-dom'
 import Topbar from '../components/layout/Topbar'
 import WeekSalesChart from '../components/dashboard/WeekSalesChart'
+import FitAmount from '../components/common/FitAmount'
 import { formatCurrency } from '../utils/currency'
 import { getBusinessHour } from '../utils/dates'
 import { useAuth } from '../context/AuthContext'
@@ -70,13 +71,13 @@ function DashboardPage() {
                 <h2 id="sales-today-title" className="text-xs font-bold uppercase tracking-[0.06em] text-cs-on-panel-muted">Vendiste hoy</h2>
                 <span className="text-[13px] font-semibold text-cs-on-panel-muted">{today.ordersCount} {today.ordersCount === 1 ? 'venta' : 'ventas'}</span>
               </div>
-              <p className="mt-2 text-[2.5rem] font-extrabold leading-[2.75rem] tracking-tight tabular-nums">{formatCurrency(today.ordersTotal)}</p>
+              <FitAmount as="p" minSize={20} className="mt-2 text-[2.5rem] font-extrabold leading-[2.75rem] tracking-tight tabular-nums">{formatCurrency(today.ordersTotal)}</FitAmount>
               <p className="mt-1.5 text-[13px] font-semibold text-cs-on-panel-muted">Ganancia estimada {today.netResult < 0 ? '−' : ''}{formatCurrency(Math.abs(today.netResult))} · cobraste {formatCurrency(today.collected)}</p>
               <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-white/10">
                 {[['Esta semana', week], ['Este mes', month]].map(([label, values]) => (
-                  <div key={label} className="bg-cs-panel/60 px-4 py-3">
+                  <div key={label} className="min-w-0 bg-cs-panel/60 px-4 py-3">
                     <dt className="text-xs font-semibold text-cs-on-panel-muted">{label}</dt>
-                    <dd className="mt-0.5 text-lg font-extrabold tabular-nums">{formatCurrency(values.ordersTotal)}</dd>
+                    <FitAmount as="dd" className="mt-0.5 text-lg font-extrabold leading-7 tabular-nums">{formatCurrency(values.ordersTotal)}</FitAmount>
                     <dd className="text-xs text-cs-on-panel-muted">{values.ordersCount} {values.ordersCount === 1 ? 'venta' : 'ventas'}</dd>
                   </div>
                 ))}
@@ -120,7 +121,7 @@ function DashboardPage() {
                 {moneyTiles.map((tile) => (
                   <Link key={tile.label} to={tile.to} aria-label={`${tile.label}: ${formatCurrency(tile.value)}. Ver detalle`} className="summary-card flex min-w-0 flex-col rounded-3xl bg-cs-surface p-4 shadow-cs-card hover:bg-[#fbfcfd]">
                     <span className="text-[13px] font-semibold text-cs-muted">{tile.label}</span>
-                    <span className={`mt-1 truncate text-[1.375rem] font-extrabold leading-7 tracking-tight tabular-nums ${tile.warning ? 'text-amber-800' : ''}`}>{formatCurrency(tile.value)}</span>
+                    <FitAmount className={`mt-1 text-[1.375rem] font-extrabold leading-7 tracking-tight tabular-nums ${tile.warning ? 'text-amber-800' : ''}`}>{formatCurrency(tile.value)}</FitAmount>
                     <span className="mt-1 truncate text-xs text-cs-muted">{tile.detail}</span>
                   </Link>
                 ))}
@@ -151,7 +152,7 @@ function DashboardPage() {
                   </div>
                   <p className="mt-4 flex items-baseline justify-between gap-3 rounded-2xl bg-cs-sunken px-4 py-3">
                     <span className="text-[13px] font-semibold text-cs-muted">Te falta recuperar</span>
-                    <span className="text-lg font-extrabold tabular-nums">{formatCurrency(currentBaleFinancials.investmentRemaining)}</span>
+                    <FitAmount className="text-lg font-extrabold leading-7 tabular-nums">{formatCurrency(currentBaleFinancials.investmentRemaining)}</FitAmount>
                   </p>
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <Link to={`/pacas?paca=${encodeURIComponent(currentBale.id)}`} className="summary-card flex min-h-11 items-center justify-center rounded-2xl text-sm font-bold text-cs-accent ring-1 ring-cs-line hover:bg-cs-accent-soft">Ver detalle</Link>
