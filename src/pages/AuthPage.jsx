@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, UserPlus } from 'lucide-react'
+import { Boxes, CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, ReceiptText, TrendingUp, UserPlus, Wallet } from 'lucide-react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { BrandWordmark } from '../components/common/BrandLogo'
 import { useAuth } from '../context/AuthContext'
@@ -61,75 +61,103 @@ function AuthPage() {
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-brand-50 px-4 py-8">
-      <section className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-slate-100">
-        <div className="bg-brand-950 p-6 text-white sm:p-8">
-          <BrandWordmark surface="dark" className="h-12 w-auto max-w-[17rem]" />
+    <main className="min-h-dvh bg-cs-canvas p-0 text-cs-ink sm:p-6 lg:grid lg:place-items-center">
+      <div className="mx-auto grid w-full max-w-6xl overflow-hidden bg-cs-surface sm:rounded-[2rem] sm:shadow-cs-card lg:min-h-[40rem] lg:grid-cols-2">
+        <section className="flex flex-col px-5 py-8 sm:px-10 sm:py-12 lg:px-16">
           <h1 className="sr-only">ControlShop</h1>
-          <p className="mt-4 text-sm leading-6 text-brand-100">Control que impulsa tu negocio.</p>
-        </div>
 
-        <div className="p-6 sm:p-8">
-          {!isConfigured ? (
-            <p className="rounded-2xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">
-              Falta configurar la clave publicable de Supabase en <code>.env.local</code>. Guarda el archivo y reinicia Vite.
-            </p>
-          ) : (
-            <>
-              <h2 className="text-xl font-extrabold text-slate-900">{isRegistering ? 'Crea tu cuenta' : 'Bienvenido de nuevo'}</h2>
-              <p className="mt-1 text-sm text-slate-500">{isRegistering ? 'Escribe tu nombre y apellido; generaremos tu usuario automáticamente.' : 'Ingresa con tu usuario y contraseña.'}</p>
+          <div className="my-auto w-full max-w-sm lg:mx-auto">
+            {/* La imagen trae margen transparente: se compensa para alinear con el formulario. */}
+            <BrandWordmark surface="light" className="-ml-4 mb-10 h-14 w-auto max-w-[16rem]" />
+            {!isConfigured ? (
+              <p className="rounded-2xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">
+                Falta configurar la clave publicable de Supabase en <code>.env.local</code>. Guarda el archivo y reinicia Vite.
+              </p>
+            ) : (
+              <>
+                <h2 className="text-[1.75rem] font-extrabold leading-tight tracking-tight">{isRegistering ? 'Crea tu cuenta' : 'Bienvenido de nuevo'}</h2>
+                <p className="mt-2 text-[15px] leading-6 text-cs-muted">{isRegistering ? 'Escribe tu nombre y apellido; generaremos tu usuario automáticamente.' : 'Ingresa con tu usuario y contraseña.'}</p>
 
-              <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-                {isRegistering ? (
-                  <>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <label className="block text-sm font-bold text-slate-700">Nombre<input className="sale-input mt-2" autoComplete="given-name" value={form.firstName} required onChange={(event) => update('firstName', event.target.value)} /></label>
-                      <label className="block text-sm font-bold text-slate-700">Apellido<input className="sale-input mt-2" autoComplete="family-name" value={form.lastName} required onChange={(event) => update('lastName', event.target.value)} /></label>
-                    </div>
-                    <label className="block text-sm font-bold text-slate-700">Usuario generado<input className="sale-input mt-2 bg-brand-50" type="text" autoComplete="username" value={generatedUsername} readOnly aria-describedby="generated-username-help" /></label>
-                    <p id="generated-username-help" className="-mt-2 text-xs text-slate-500">Se crea como nombre.apellido, sin espacios ni tildes.</p>
-                    {requiresSignupAccessCode && (
-                      <label className="block text-sm font-bold text-slate-700">Codigo de acceso<input className="sale-input mt-2" autoComplete="off" value={form.accessCode} required onChange={(event) => update('accessCode', event.target.value)} /></label>
-                    )}
-                    <label className="flex items-start gap-3 rounded-2xl bg-slate-50 p-4 text-sm font-bold leading-6 text-slate-700">
-                      <input type="checkbox" checked={form.acceptedLegal} required onChange={(event) => update('acceptedLegal', event.target.checked)} className="mt-1 size-5 shrink-0 accent-brand-800" />
-                      <span>Acepto los <Link to="/legal" className="text-brand-700 underline">terminos de uso y la politica de privacidad</Link>.</span>
-                    </label>
-                  </>
+                <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
+                  {isRegistering ? (
+                    <>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="block text-sm font-bold">Nombre<input className="auth-input mt-2" autoComplete="given-name" value={form.firstName} required onChange={(event) => update('firstName', event.target.value)} /></label>
+                        <label className="block text-sm font-bold">Apellido<input className="auth-input mt-2" autoComplete="family-name" value={form.lastName} required onChange={(event) => update('lastName', event.target.value)} /></label>
+                      </div>
+                      <label className="block text-sm font-bold">Usuario generado<input className="auth-input mt-2 bg-cs-sunken" type="text" autoComplete="username" value={generatedUsername} readOnly aria-describedby="generated-username-help" /></label>
+                      <p id="generated-username-help" className="-mt-3 text-xs text-cs-muted">Se crea como nombre.apellido, sin espacios ni tildes.</p>
+                      {requiresSignupAccessCode && (
+                        <label className="block text-sm font-bold">Codigo de acceso<input className="auth-input mt-2" autoComplete="off" value={form.accessCode} required onChange={(event) => update('accessCode', event.target.value)} /></label>
+                      )}
+                      <label className="flex items-start gap-3 rounded-2xl bg-cs-sunken p-4 text-sm font-bold leading-6">
+                        <input type="checkbox" checked={form.acceptedLegal} required onChange={(event) => update('acceptedLegal', event.target.checked)} className="mt-1 size-5 shrink-0 accent-cs-accent" />
+                        <span>Acepto los <Link to="/legal" className="text-cs-accent underline">terminos de uso y la politica de privacidad</Link>.</span>
+                      </label>
+                    </>
+                  ) : (
+                    <label className="block text-sm font-bold">Usuario<input className="auth-input mt-2" type="text" autoComplete="username" autoCapitalize="none" spellCheck="false" pattern="[a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)+" title="Usa el formato nombre.apellido, sin espacios ni tildes." placeholder="nombre.apellido" value={form.username} required onChange={(event) => update('username', event.target.value)} /></label>
+                  )}
+                  <label className="block text-sm font-bold">
+                    Contraseña
+                    <span className="relative mt-2 block"><input className="auth-input pr-12" type={showPassword ? 'text' : 'password'} minLength="6" autoComplete={isRegistering ? 'new-password' : 'current-password'} value={form.password} required onChange={(event) => update('password', event.target.value)} /><button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'} className="auth-icon-button absolute inset-y-0 right-0 grid w-12 place-items-center rounded-r-2xl text-cs-muted hover:text-cs-ink">{showPassword ? <EyeOff aria-hidden="true" size={19} /> : <Eye aria-hidden="true" size={19} />}</button></span>
+                  </label>
+
+                  {error && <p role="alert" className="flex gap-2 rounded-2xl bg-cs-danger-soft p-3 text-sm font-semibold text-cs-danger"><CircleAlert aria-hidden="true" className="shrink-0" size={18} />{error}</p>}
+                  {message && <p role="status" className="rounded-2xl bg-cs-success-soft p-3 text-sm font-semibold text-cs-success">{message}</p>}
+
+                  <button type="submit" disabled={isLoading || isSubmitting} className="auth-primary flex min-h-[3.25rem] w-full items-center justify-center gap-2 rounded-2xl bg-cs-accent px-5 text-[15px] font-extrabold text-white transition hover:bg-cs-accent-hover disabled:cursor-not-allowed disabled:opacity-60">
+                    {isSubmitting ? <LoaderCircle aria-hidden="true" className="animate-spin" size={18} /> : isRegistering ? <UserPlus aria-hidden="true" size={18} /> : <LockKeyhole aria-hidden="true" size={18} />}
+                    {isRegistering ? 'Crear cuenta' : 'Iniciar sesión'}
+                  </button>
+                </form>
+
+                {isPublicSignupEnabled ? (
+                  <button type="button" className="mt-6 w-full text-sm font-bold text-cs-accent hover:underline" onClick={() => { setIsRegistering((value) => !value); setError(''); setMessage(''); setShowPassword(false) }}>
+                    {isRegistering ? 'Ya tengo cuenta' : 'Crear mi primera cuenta'}
+                  </button>
                 ) : (
-                  <label className="block text-sm font-bold text-slate-700">Usuario<input className="sale-input mt-2" type="text" autoComplete="username" autoCapitalize="none" spellCheck="false" pattern="[a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)+" title="Usa el formato nombre.apellido, sin espacios ni tildes." placeholder="nombre.apellido" value={form.username} required onChange={(event) => update('username', event.target.value)} /></label>
+                  <p className="mt-6 text-sm leading-6 text-cs-muted">
+                    ¿No tienes cuenta? El acceso es por invitación.{' '}
+                    <Link to="/legal" className="font-bold text-cs-accent underline underline-offset-2 hover:text-cs-accent-hover">Términos y privacidad</Link>
+                  </p>
                 )}
-                <label className="block text-sm font-bold text-slate-700">
-                  Contraseña
-                  <span className="relative mt-2 block"><input className="sale-input pr-12" type={showPassword ? 'text' : 'password'} minLength="6" autoComplete={isRegistering ? 'new-password' : 'current-password'} value={form.password} required onChange={(event) => update('password', event.target.value)} /><button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'} className="absolute inset-y-0 right-0 grid w-12 place-items-center text-slate-500 hover:text-brand-800">{showPassword ? <EyeOff aria-hidden="true" size={19} /> : <Eye aria-hidden="true" size={19} />}</button></span>
-                </label>
+              </>
+            )}
+          </div>
+        </section>
 
-                {error && <p role="alert" className="flex gap-2 rounded-xl bg-coral-50 p-3 text-sm font-semibold text-coral-600"><CircleAlert aria-hidden="true" size={18} />{error}</p>}
-                {message && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-700">{message}</p>}
-
-                <button type="submit" disabled={isLoading || isSubmitting} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-950 px-5 text-sm font-extrabold text-white transition hover:bg-brand-900 disabled:cursor-not-allowed disabled:opacity-60">
-                  {isSubmitting ? <LoaderCircle aria-hidden="true" className="animate-spin" size={18} /> : isRegistering ? <UserPlus aria-hidden="true" size={18} /> : <LockKeyhole aria-hidden="true" size={18} />}
-                  {isRegistering ? 'Crear cuenta' : 'Iniciar sesión'}
-                </button>
-              </form>
-
-              {isPublicSignupEnabled ? (
-                <button type="button" className="mt-5 w-full text-sm font-bold text-brand-700 hover:underline" onClick={() => { setIsRegistering((value) => !value); setError(''); setMessage(''); setShowPassword(false) }}>
-                  {isRegistering ? 'Ya tengo cuenta' : 'Crear mi primera cuenta'}
-                </button>
-              ) : (
-                <div className="mt-5 rounded-2xl bg-brand-50 p-4 text-sm leading-6 text-brand-900">
-                  <p className="font-extrabold">Acceso por invitacion</p>
-                  <Link to="/legal" className="mt-2 inline-block font-extrabold text-brand-700 underline">Ver terminos y privacidad</Link>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </section>
+        <aside aria-labelledby="auth-benefits-title" className="relative flex flex-col justify-center overflow-hidden bg-cs-panel px-5 py-10 text-white sm:px-10 lg:px-14">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-72 rotate-45 rounded-[3rem] bg-white/[0.04]" />
+          <div className="relative mx-auto w-full max-w-md">
+            <p className="text-xs font-bold uppercase tracking-[0.06em] text-cs-on-panel-muted">Con ControlShop</p>
+            <h2 id="auth-benefits-title" className="mt-2 text-2xl font-extrabold leading-tight tracking-tight">Lleva tu negocio en un solo lugar</h2>
+            <ul className="mt-8 divide-y divide-white/10">
+              {benefits.map(({ icon: Icon, title, text }) => (
+                <li key={title} className="flex items-start gap-4 py-4 first:pt-0 last:pb-0">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/10 text-white ring-1 ring-white/10"><Icon aria-hidden="true" size={20} /></span>
+                  <span>
+                    <span className="block text-[15px] font-bold leading-6">{title}</span>
+                    <span className="mt-0.5 block text-[13px] leading-5 text-cs-on-panel-muted">{text}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-8 text-[13px] leading-5 text-cs-on-panel-muted">Funciona en el navegador del teléfono y de la computadora.</p>
+          </div>
+        </aside>
+      </div>
     </main>
   )
 }
+
+// Solo funciones que la app ya ofrece hoy; nada que todavía no exista.
+const benefits = [
+  { icon: ReceiptText, title: 'Ventas, abonos y saldos', text: 'Registra cada venta y lo que te debe cada cliente.' },
+  { icon: Boxes, title: 'Inventario al día', text: 'Mira qué te queda por categoría y recibe avisos cuando algo se acaba.' },
+  { icon: TrendingUp, title: 'Inversión y ganancia', text: 'Conoce cuánto invertiste en cada compra, cuánto has recuperado y tu ganancia estimada.' },
+  { icon: Wallet, title: 'Gastos y caja', text: 'Anota tus gastos y compara el efectivo esperado con el que contaste.' },
+]
 
 function buildUsername(firstName, lastName) {
   const normalize = (value) => value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
