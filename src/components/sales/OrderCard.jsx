@@ -21,6 +21,18 @@ export function getOrderSteps(sale) {
   return sale.fulfillmentMethod === 'delivery' ? deliverySteps : pickupSteps
 }
 
+const methodLabels = { cash: 'Efectivo', transfer: 'Transferencia', card: 'Tarjeta', other: 'Otro' }
+const paidAtLabel = (value) => value ? new Date(value).toLocaleString('es-NI', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Managua' }) : ''
+
+// Pagos registrados de un pedido, en orden: primero, segundo y adicionales.
+export function getOrderPayments(sale) {
+  return [
+    { id: 'first', amount: sale.firstPaymentAmount, method: sale.firstPaymentMethod, at: sale.firstPaymentAt },
+    { id: 'second', amount: sale.secondPaymentAmount, method: sale.secondPaymentMethod, at: sale.secondPaymentAt },
+    ...(sale.additionalPayments ?? []).map((payment) => ({ id: payment.id, amount: payment.amount, method: payment.method, at: payment.paidAt })),
+  ].filter((payment) => Number(payment.amount) > 0)
+}
+
 function initials(name = '') {
   const parts = name.trim().split(/\s+/).filter(Boolean)
   return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '·'
@@ -28,7 +40,8 @@ function initials(name = '') {
 
 // Tarjeta de pedido: estado de pago y de entrega a la vista y una sola acción
 // principal según lo que falta (cobrar el saldo o avanzar la entrega).
-function OrderCard({ sale, onAdvanceStatus, onConfirmPayment, isUpdating = false, highlighted = false }) {
+// hideCustomer: dentro del detalle de un cliente el nombre sobra; se titula con la fecha.
+function OrderCard({ sale, onAdvanceStatus, onConfirmPayment, isUpdating = false, highlighted = false, hideCustomer = false }) {
   const { data } = usePacaData()
   const terms = getBusinessTerms(data.businessProfile)
   const [finalPaymentMethod, setFinalPaymentMethod] = useState('cash')
@@ -40,14 +53,15 @@ function OrderCard({ sale, onAdvanceStatus, onConfirmPayment, isUpdating = false
   const isDelivered = currentIndex === steps.length - 1
   const canEdit = !sale.hasArchivedInventory
   const DeliveryIcon = sale.fulfillmentMethod === 'delivery' ? Truck : Store
+  const payments = getOrderPayments(sale)
 
   return (
     <article className={`flex flex-col rounded-3xl bg-cs-surface p-4 text-cs-ink shadow-cs-card sm:p-5 ${highlighted ? 'ring-2 ring-cs-accent' : ''}`}>
-      <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-start gap-3">
-        <span aria-hidden="true" className="grid size-11 place-items-center rounded-full bg-cs-accent-soft text-[15px] font-extrabold text-cs-on-accent-soft">{initials(sale.customerName)}</span>
+      <div className={`grid items-start gap-3 ${hideCustomer ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[2.75rem_minmax(0,1fr)_auto]'}`}>
+        {!hideCustomer && <span aria-hidden="true" className="grid size-11 place-items-center rounded-full bg-cs-accent-soft text-[15px] font-extrabold text-cs-on-accent-soft">{initials(sale.customerName)}</span>}
         <div className="min-w-0">
-          <h3 className="truncate text-[15px] font-bold leading-6">{sale.customerName}</h3>
-          <p className="truncate text-[13px] text-cs-muted">{sale.pieces} {inventoryQuantityLabel(sale.pieces, terms)} · {sale.dateLabel}</p>
+          <h3 className="truncate text-[15px] font-bold leading-6">{hideCustomer ? sale.dateLabel : sale.customerName}</h3>
+          <p className="truncate text-[13px] text-cs-muted">{sale.pieces} {inventoryQuantityLabel(sale.pieces, terms)}{hideCustomer ? '' : ` · ${sale.dateLabel}`}</p>
           <p className="mt-0.5 flex items-center gap-1 text-[13px] text-cs-muted"><DeliveryIcon aria-hidden="true" size={14} />{sale.fulfillmentMethod === 'delivery' ? 'Envío al cliente' : 'Retiro en tienda'}{sale.baleCodes?.length > 0 && <span className="truncate"> · {sale.baleCodes.join(', ')}</span>}</p>
         </div>
         <p className="text-[17px] font-extrabold tabular-nums">{formatCurrency(sale.total)}</p>
@@ -98,6 +112,21 @@ function OrderCard({ sale, onAdvanceStatus, onConfirmPayment, isUpdating = false
                 <li key={item.id} className="flex justify-between gap-3 py-2.5 text-[13px]">
                   <span className="min-w-0"><b className="block truncate text-cs-ink">{item.categoryName}</b><span className="text-cs-muted">{item.baleCode} · {item.quantity} × {formatCurrency(item.unitPrice)}</span></span>
                   <b className="shrink-0 tabular-nums">{formatCurrency(item.quantity * item.unitPrice)}</b>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {payments.length > 0 && (
+          <details className="group w-full">
+            <summary className="summary-card inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-2xl px-3 text-sm font-bold text-cs-muted hover:text-cs-ink">
+              <ChevronDown aria-hidden="true" className="transition group-open:rotate-180" size={16} />Ver pagos ({payments.length})
+            </summary>
+            <ul className="mt-1 divide-y divide-cs-line rounded-2xl bg-cs-sunken px-3">
+              {payments.map((payment, index) => (
+                <li key={payment.id} className="flex justify-between gap-3 py-2.5 text-[13px]">
+                  <span className="min-w-0"><b className="block text-cs-ink">Pago {index + 1} · {methodLabels[payment.method] ?? 'Sin registrar'}</b><span className="text-cs-muted">{paidAtLabel(payment.at)}</span></span>
+                  <b className="shrink-0 tabular-nums">{formatCurrency(payment.amount)}</b>
                 </li>
               ))}
             </ul>

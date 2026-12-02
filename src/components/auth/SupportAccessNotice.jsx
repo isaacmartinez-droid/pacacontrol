@@ -50,7 +50,7 @@ function SupportAccessNotice() {
       <div className="mx-auto flex w-full max-w-[96rem] items-start gap-3 text-sm font-semibold leading-6">
         <Eye className="mt-0.5 shrink-0" size={19} />
         <p className="min-w-0 flex-1 break-words">
-          El equipo de soporte de ControlShop revisó tu cuenta en <strong>solo lectura</strong> el {date}. Motivo: {session.reason}
+          El equipo de soporte de ControlShop revisó tu cuenta en <strong>solo lectura</strong> el {date.replace(/\.$/, '')}. Motivo: {session.reason}
         </p>
         <button type="button" onClick={dismiss} aria-label="Ocultar aviso de soporte" className="grid size-8 shrink-0 place-items-center rounded-lg hover:bg-brand-100"><X size={18} /></button>
       </div>

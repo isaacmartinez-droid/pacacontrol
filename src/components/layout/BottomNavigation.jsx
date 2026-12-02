@@ -46,8 +46,8 @@ function BottomNavigation() {
   const { data } = usePacaData()
   const { left, right } = getBottomItems(getBusinessTerms(data.businessProfile).purchasePlural)
 
-  // Durante la venta o la edición de un pedido la pantalla tiene su propia barra fija con el total y el botón de registrar.
-  if (/^\/(ventas|pacas)\/(nueva|[^/]+\/editar)$/.test(pathname)) return null
+  // En los formularios (venta, compra, cliente) y sus ediciones la pantalla tiene su propia barra fija con el total y el botón de registrar.
+  if (/^\/(ventas|pacas|clientes)\/(nueva|nuevo|[^/]+\/editar)$/.test(pathname)) return null
 
   return (
     <nav aria-label="Navegación principal" className="bottom-navigation fixed inset-x-3 z-50 lg:hidden">

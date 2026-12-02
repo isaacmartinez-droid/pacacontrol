@@ -330,7 +330,7 @@ try {
   console.log('OK: precio y cantidad se vacian sin cero pegado y se envian como numeros al registrar.')
 
   await page.goto(origin + '/clientes/customer-1')
-  await page.getByRole('link', { name: 'Editar artículos y total' }).click()
+  await page.getByRole('link', { name: 'Editar artículos, cliente o entrega' }).first().click()
   const editPrice = page.getByLabel(/Precio por pieza/)
   await editPrice.fill('')
   assert.equal(await editPrice.inputValue(), '')
