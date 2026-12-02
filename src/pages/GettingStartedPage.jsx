@@ -24,9 +24,9 @@ function GuideStep({ number, icon: Icon, title, description, to, action, complet
   )
 }
 
-const tools = [
+const tools = (terms) => [
   { to: '/gastos', icon: ReceiptText, title: 'Gastos y caja', description: 'Registra salidas y compara el efectivo esperado con lo contado.' },
-  { to: '/reportes', icon: BarChart3, title: 'Reportes', description: 'Cierre del día y cómo va cada compra.' },
+  { to: '/reportes', icon: BarChart3, title: 'Reportes', description: `Cierre del día y cómo va cada ${terms.purchaseSingularLower}.` },
   { to: '/alertas', icon: Bell, title: 'Alertas', description: 'Existencias bajas, cobros pendientes y entregas atrasadas.' },
   { to: '/ajustes', icon: SlidersHorizontal, title: 'Ajustes', description: 'Cómo llamas a tus compras y productos.' },
 ]
@@ -74,7 +74,7 @@ export default function GettingStartedPage() {
           <section aria-labelledby="control-tools-title">
             <h2 id="control-tools-title" className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.06em] text-cs-muted">Cuando ya estás en marcha</h2>
             <ul className="divide-y divide-cs-line overflow-hidden rounded-3xl bg-cs-surface shadow-cs-card">
-              {tools.map(({ to, icon: Icon, title, description }) => (
+              {tools(terms).map(({ to, icon: Icon, title, description }) => (
                 <li key={to}>
                   <Link to={to} className="summary-card flex min-h-[4.25rem] items-center gap-3 px-4 py-3 hover:bg-[#fbfcfd]">
                     <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-cs-accent-soft text-cs-on-accent-soft"><Icon aria-hidden="true" size={19} /></span>

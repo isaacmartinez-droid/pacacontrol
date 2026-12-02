@@ -62,7 +62,7 @@ function OrderCard({ sale, onAdvanceStatus, onConfirmPayment, isUpdating = false
         <div className="min-w-0">
           <h3 className="truncate text-[15px] font-bold leading-6">{hideCustomer ? sale.dateLabel : sale.customerName}</h3>
           <p className="truncate text-[13px] text-cs-muted">{sale.pieces} {inventoryQuantityLabel(sale.pieces, terms)}{hideCustomer ? '' : ` · ${sale.dateLabel}`}</p>
-          <p className="mt-0.5 flex items-center gap-1 text-[13px] text-cs-muted"><DeliveryIcon aria-hidden="true" size={14} />{sale.fulfillmentMethod === 'delivery' ? 'Envío al cliente' : 'Retiro en tienda'}{sale.baleCodes?.length > 0 && <span className="truncate"> · {sale.baleCodes.join(', ')}</span>}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[13px] text-cs-muted"><span className="inline-flex items-center gap-1 whitespace-nowrap"><DeliveryIcon aria-hidden="true" size={14} />{sale.fulfillmentMethod === 'delivery' ? 'Envío al cliente' : 'Retiro en tienda'}</span>{sale.baleCodes?.length > 0 && <span className="break-all">· {sale.baleCodes.join(', ')}</span>}</p>
         </div>
         <p className="text-[17px] font-extrabold tabular-nums">{formatCurrency(sale.total)}</p>
       </div>

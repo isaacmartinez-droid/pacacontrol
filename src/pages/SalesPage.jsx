@@ -84,7 +84,7 @@ function SalesPage() {
           <label className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl bg-cs-surface px-4 shadow-cs-card focus-within:ring-2 focus-within:ring-cs-focus">
             <Search aria-hidden="true" className="shrink-0 text-cs-muted" size={19} />
             <span className="sr-only">Buscar cliente</span>
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar cliente" className="min-w-0 flex-1 bg-transparent text-[15px] font-medium outline-none placeholder:text-cs-muted" />
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar cliente" className="min-h-11 min-w-0 flex-1 self-stretch bg-transparent text-[15px] font-medium outline-none placeholder:text-cs-muted" />
           </label>
           <Link to="/ventas/nueva" className="auth-primary hidden min-h-12 items-center gap-2 rounded-2xl bg-cs-accent px-5 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover lg:inline-flex"><Plus aria-hidden="true" size={18} strokeWidth={2.6} />Nueva venta</Link>
         </div>

@@ -45,8 +45,8 @@ export default function EditCustomerPage() {
             <p className="mt-4 text-[13px] leading-5 text-cs-muted">Sus compras, pagos y deudas se conservan.</p>
           </Card>
           {formError && <p role="alert" className="rounded-2xl bg-cs-danger-soft p-3 text-sm font-semibold text-cs-danger">{formError}</p>}
-          <StickySubmit totalLabel="Cliente" total={form.name.trim() ? <span className="block max-w-[9rem] truncate">{form.name.trim()}</span> : '—'}>
-            <button type="submit" disabled={isSaving} className="auth-primary ml-auto inline-flex min-h-[3.25rem] flex-1 items-center justify-center gap-2 rounded-2xl bg-cs-accent px-5 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover disabled:opacity-60 lg:w-full">
+          <StickySubmit totalLabel="Cliente" total={form.name.trim() ? <span className="line-clamp-2 max-w-[11rem] break-words text-[15px] leading-5">{form.name.trim()}</span> : '—'}>
+            <button type="submit" disabled={isSaving} className="auth-primary ml-auto inline-flex min-h-[3.25rem] flex-1 items-center whitespace-nowrap justify-center gap-2 rounded-2xl bg-cs-accent px-5 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover disabled:opacity-60 lg:w-full">
               {isSaving ? <LoaderCircle aria-hidden="true" className="animate-spin" size={18} /> : <Save aria-hidden="true" size={18} />}{isSaving ? 'Guardando…' : 'Guardar cambios'}
             </button>
           </StickySubmit>

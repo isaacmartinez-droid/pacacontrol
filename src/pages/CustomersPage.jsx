@@ -55,7 +55,7 @@ function CustomersPage() {
               <label className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl bg-cs-surface px-4 shadow-cs-card focus-within:ring-2 focus-within:ring-cs-focus">
                 <Search aria-hidden="true" className="shrink-0 text-cs-muted" size={19} />
                 <span className="sr-only">Buscar cliente por nombre o teléfono</span>
-                <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nombre o teléfono" className="min-w-0 flex-1 bg-transparent text-[15px] font-medium outline-none placeholder:text-cs-muted" />
+                <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nombre o teléfono" className="min-h-11 min-w-0 flex-1 self-stretch bg-transparent text-[15px] font-medium outline-none placeholder:text-cs-muted" />
               </label>
               <Link to="/clientes/nuevo" aria-label="Nuevo cliente" className="auth-primary inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-cs-accent px-4 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover sm:px-5">
                 <UserPlus aria-hidden="true" size={19} /><span className="hidden sm:inline">Nuevo cliente</span>

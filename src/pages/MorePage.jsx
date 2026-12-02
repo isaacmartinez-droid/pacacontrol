@@ -66,7 +66,7 @@ function MorePage() {
     <div className="min-h-full bg-cs-canvas text-cs-ink">
       <PageHeader title="Más" />
       <div className="page-content pb-5 pt-3 md:pb-8">
-        <nav aria-label="Módulos adicionales" className="grid items-start gap-5 lg:grid-cols-2">
+        <nav aria-label="Módulos adicionales" className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
           {groups(terms).map((group) => (
             <section key={group.title} aria-labelledby={`more-${group.title}`}>
               <h2 id={`more-${group.title}`} className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.06em] text-cs-muted">{group.title}</h2>
@@ -80,7 +80,7 @@ function MorePage() {
                         <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-cs-accent-soft text-cs-on-accent-soft"><Icon aria-hidden="true" size={20} /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[15px] font-bold leading-6">{item.title}</span>
-                          <span className="block truncate text-[13px] text-cs-muted">{item.description}</span>
+                          <span className="block text-[13px] leading-5 text-cs-muted">{item.description}</span>
                         </span>
                         {count > 0 && <span className="rounded-full bg-cs-danger px-2 py-0.5 text-xs font-bold tabular-nums text-white">{count}<span className="sr-only"> sin leer</span></span>}
                         <ChevronRight aria-hidden="true" className="shrink-0 text-cs-line-strong" size={18} />
