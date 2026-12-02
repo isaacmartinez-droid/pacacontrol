@@ -65,20 +65,21 @@ function AuthPage() {
       {/* Teléfono y tablet: solo logo y formulario.
           Computadora: formulario a la izquierda y beneficios a la derecha. */}
       <div className="mx-auto w-full max-w-6xl overflow-hidden sm:max-w-xl sm:rounded-[2rem] sm:bg-cs-surface sm:shadow-cs-card lg:grid lg:min-h-[40rem] lg:max-w-6xl lg:grid-cols-2">
-        <section className="flex flex-col px-5 py-10 sm:px-10 sm:py-12 lg:px-16">
+        {/* Teléfono: pantalla completa con el contenido centrado vertical y horizontalmente. */}
+        <section className="flex min-h-dvh flex-col px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))] sm:min-h-0 sm:px-10 sm:py-12 lg:px-16">
           <h1 className="sr-only">ControlShop</h1>
 
-          <div className="w-full max-w-sm sm:mx-auto lg:my-auto">
-            {/* La imagen trae margen transparente: se compensa para alinear con el formulario. */}
-            <BrandWordmark surface="light" className="-ml-4 mb-10 h-14 w-auto max-w-[16rem]" />
+          <div className="mx-auto my-auto w-full max-w-sm">
+            {/* La imagen trae margen transparente: en computadora se compensa para alinear con el formulario. */}
+            <BrandWordmark surface="light" className="auth-logo mb-8 h-14 w-auto max-w-[16rem] lg:mb-10" />
             {!isConfigured ? (
               <p className="rounded-2xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">
                 Falta configurar la clave publicable de Supabase en <code>.env.local</code>. Guarda el archivo y reinicia Vite.
               </p>
             ) : (
               <>
-                <h2 className="text-[1.75rem] font-extrabold leading-tight tracking-tight">{isRegistering ? 'Crea tu cuenta' : 'Bienvenido de nuevo'}</h2>
-                <p className="mt-2 text-[15px] leading-6 text-cs-muted">{isRegistering ? 'Escribe tu nombre y apellido; generaremos tu usuario automáticamente.' : 'Ingresa con tu usuario y contraseña.'}</p>
+                <h2 className="text-center text-[1.75rem] font-extrabold leading-tight tracking-tight lg:text-left">{isRegistering ? 'Crea tu cuenta' : 'Bienvenido de nuevo'}</h2>
+                <p className="mt-2 text-center text-[15px] leading-6 text-cs-muted lg:text-left">{isRegistering ? 'Escribe tu nombre y apellido; generaremos tu usuario automáticamente.' : 'Ingresa con tu usuario y contraseña.'}</p>
 
                 <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
                   {isRegistering ? (
@@ -119,9 +120,9 @@ function AuthPage() {
                     {isRegistering ? 'Ya tengo cuenta' : 'Crear mi primera cuenta'}
                   </button>
                 ) : (
-                  <p className="mt-6 text-sm leading-6 text-cs-muted">
+                  <p className="mt-8 text-center text-sm leading-6 text-cs-muted lg:mt-6 lg:text-left">
                     ¿No tienes cuenta? El acceso es por invitación.{' '}
-                    <Link to="/legal" className="font-bold text-cs-accent underline underline-offset-2 hover:text-cs-accent-hover">Términos y privacidad</Link>
+                    <Link to="/legal" className="mt-1 inline-flex min-h-11 items-center font-bold text-cs-accent underline underline-offset-2 hover:text-cs-accent-hover lg:mt-0 lg:min-h-0">Términos y privacidad</Link>
                   </p>
                 )}
               </>

@@ -243,3 +243,10 @@ button {
   outline: 3px solid var(--color-cs-focus);
   outline-offset: 2px;
 }
+
+/* Logo del acceso: centrado en teléfono y tablet; en computadora alineado al
+   formulario, compensando el margen transparente de la imagen. */
+.auth-logo { margin-left: auto; margin-right: auto; }
+@media (min-width: 64rem) {
+  .auth-logo { margin-left: -1rem; margin-right: 0; }
+}
