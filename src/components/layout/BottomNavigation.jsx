@@ -24,8 +24,14 @@ function BottomNavigation() {
                 to={item.to}
                 aria-current={isActive ? 'page' : undefined}
                 className={
+                  // El acceso destacado conserva su forma elevada, pero solo se
+                  // ve oscuro cuando es la pantalla actual.
                   item.featured
-                    ? 'group -mt-6 flex min-h-16 w-[4.5rem] flex-col items-center justify-center gap-1 rounded-2xl bg-brand-900 text-white shadow-lg shadow-brand-900/20 transition hover:bg-brand-800 active:scale-95'
+                    ? `group -mt-6 flex min-h-16 w-[4.5rem] flex-col items-center justify-center gap-1 rounded-2xl text-[0.69rem] font-semibold shadow-lg transition active:scale-95 ${
+                        isActive
+                          ? 'bg-brand-900 text-white shadow-brand-900/20 hover:bg-brand-800'
+                          : 'bg-brand-100 text-brand-900 shadow-brand-900/10 ring-1 ring-brand-200 hover:bg-brand-200'
+                      }`
                     : `flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-xl text-[0.69rem] font-semibold transition active:scale-95 ${
                         isActive
                           ? 'text-brand-800'

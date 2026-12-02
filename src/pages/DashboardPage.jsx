@@ -133,7 +133,7 @@ function DashboardPage() {
             </h2>
             <span className="text-xs font-semibold text-slate-400">{period.label} · ventas, cobros y gastos</span>
           </div>
-          <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 md:grid-cols-4 md:gap-4">
+          <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 md:gap-4 xl:grid-cols-4">
             {visibleKpis.map((card) => <SummaryCard key={card.label} {...card} />)}
           </div>
           <div className="mt-3 rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-100">

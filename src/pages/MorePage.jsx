@@ -123,7 +123,7 @@ function MorePage() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-extrabold text-slate-900">{module.title}</span>
-                  <span className="mt-1 block truncate text-xs text-slate-500">{module.description}</span>
+                  <span className="mt-1 line-clamp-2 text-xs leading-5 text-slate-500">{module.description}</span>
                 </span>
                 <ChevronRight aria-hidden="true" className="shrink-0 text-slate-300 transition group-hover:text-brand-600" size={20} />
               </Link>

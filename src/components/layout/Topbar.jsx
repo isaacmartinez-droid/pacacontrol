@@ -31,7 +31,8 @@ function Topbar({ eyebrow, title, description, backTo }) {
 
   return (
     <header className="relative z-30 bg-brand-950 text-white">
-      <div aria-hidden="true" className="absolute -right-12 -top-16 size-40 rounded-full border-[28px] border-white/5" />
+      {/* El círculo decorativo se recorta aquí y no en el header, para no recortar el panel de avisos. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden"><div className="absolute -right-12 -top-16 size-40 rounded-full border-[28px] border-white/5" /></div>
       <div className="page-frame relative px-4 py-4 sm:px-5 md:px-8 md:py-5 xl:px-10">
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
@@ -46,7 +47,7 @@ function Topbar({ eyebrow, title, description, backTo }) {
             )}
             <div className="min-w-0">
               {eyebrow && <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-200">{eyebrow}</p>}
-              <h1 className="truncate text-xl font-extrabold tracking-tight text-white md:text-2xl">{title}</h1>
+              <h1 className="line-clamp-2 break-words text-xl font-extrabold tracking-tight text-white md:text-2xl">{title}</h1>
             </div>
           </div>
 

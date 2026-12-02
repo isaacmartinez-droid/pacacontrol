@@ -92,7 +92,7 @@ function CustomersPage() {
               <Link
                 to={`/clientes/${customer.id}`}
                 key={customer.id}
-                className="rounded-3xl bg-white p-4 shadow-soft ring-1 ring-slate-100"
+                className="block rounded-3xl bg-white p-4 shadow-soft ring-1 ring-slate-100"
               >
                 <div className="flex items-start gap-3">
                   <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-base font-extrabold text-brand-700">
