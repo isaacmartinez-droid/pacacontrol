@@ -265,3 +265,19 @@ button {
       linear-gradient(165deg, #0b1f4d 0%, #071736 55%, #030b1c 100%);
   }
 }
+
+/* Asistente de configuración. */
+.onboarding-choice:focus-visible,
+.onboarding-ghost:focus-visible {
+  outline: 3px solid var(--color-cs-focus);
+  outline-offset: 2px;
+}
+
+@keyframes onboarding-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(200%); }
+}
+.onboarding-progress { animation: onboarding-progress 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-progress { animation: none; width: 100%; }
+}
