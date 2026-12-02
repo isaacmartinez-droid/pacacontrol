@@ -465,10 +465,25 @@ try {
     fulfillment_methods: ['pickup'], onboarding_status: 'pending', onboarding_step: 0,
     onboarding_draft: {}, completed_at: null,
   })
+  const draftCallsBeforeOpening = onboardingDraftCalls
   await page.goto(origin)
   await page.waitForURL('**/configurar-negocio')
   await page.getByRole('heading', { name: 'Cuéntanos sobre tu negocio', exact: true }).waitFor()
+  await page.waitForTimeout(1300)
+  assert.equal(onboardingDraftCalls, draftCallsBeforeOpening, 'abrir el asistente no guarda un borrador vacío')
   await page.getByLabel('Nombre del negocio').fill('Variedades Luna')
+  // Escritura real, tecla por tecla, cruzando varios autoguardados: no debe perder letras.
+  const typedDescription = 'Vendo ropa y calzado por redes sociales y en un local con entregas'
+  const consoleErrors = []
+  page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()) })
+  const draftCallsBeforeTyping = onboardingDraftCalls
+  const descriptionField = page.getByLabel(/Qué vendes/)
+  await descriptionField.click()
+  await descriptionField.pressSequentially(typedDescription, { delay: 45 })
+  await page.waitForTimeout(1200)
+  assert.equal(await descriptionField.inputValue(), typedDescription, 'la descripción no debe perder letras al escribir')
+  assert.ok(onboardingDraftCalls > draftCallsBeforeTyping, 'el autoguardado se ejecutó durante la escritura')
+  assert.deepEqual(consoleErrors.filter((text) => /Maximum update depth/.test(text)), [])
   await page.getByRole('button', { name: 'Continuar', exact: true }).click()
   await page.getByRole('heading', { name: '¿Qué tipo de negocio tienes?', exact: true }).waitFor()
   assert.equal(await page.getByText('Venta por pacas o lotes', { exact: true }).count(), 0)
@@ -485,6 +500,9 @@ try {
   await page.getByLabel('Nueva categoría').fill('Zapatos')
   await page.getByRole('button', { name: 'Agregar', exact: true }).click()
   await page.getByRole('button', { name: 'Continuar', exact: true }).click()
+  await page.getByText('Retiro o entrega directa y Envío o delivery', { exact: true }).waitFor()
+  await page.getByText(typedDescription, { exact: true }).waitFor()
+  await page.getByText('No por ahora', { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Preparar mi sistema', exact: true }).click()
   await page.getByRole('heading', { name: 'Estamos adaptando tu sistema', exact: true }).waitFor()
   await page.getByRole('heading', { name: 'Conoce cómo funciona ControlShop', exact: true }).waitFor()

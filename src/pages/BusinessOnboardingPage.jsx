@@ -39,6 +39,8 @@ const salesChoices = [
   { value: 'both', icon: PackageCheck, title: 'Ambas formas', text: 'Recibes pagos completos y también abonos.' },
 ]
 
+const fulfillmentLabels = { pickup: 'Retiro o entrega directa', delivery: 'Envío o delivery' }
+
 function ChoiceCard({ checked, icon: Icon, title, text, onClick }) {
   return (
     <button
@@ -84,6 +86,9 @@ export default function BusinessOnboardingPage() {
   const initializedOwner = useRef(null)
   const autosaveTimer = useRef(null)
   const saveQueue = useRef(Promise.resolve())
+  // Solo se autoguarda después de un cambio hecho por la persona: abrir la
+  // página no guarda un borrador vacío.
+  const hasUnsavedChange = useRef(false)
 
   useEffect(() => {
     if (!profile || initializedOwner.current === profile.ownerId) return
@@ -106,11 +111,14 @@ export default function BusinessOnboardingPage() {
     return next
   }, [saveBusinessOnboardingDraft])
 
+  // El efecto solo programa el guardado. El estado «Cambio pendiente» se marca
+  // en el manejador del evento, no aquí: actualizar estado en un efecto con
+  // cada tecla provoca renders en cascada bajo escritura muy rápida.
   useEffect(() => {
-    if (!draft || phase !== 'editing' || profile?.onboardingStatus === 'completed') return undefined
+    if (!draft || phase !== 'editing' || profile?.onboardingStatus === 'completed' || !hasUnsavedChange.current) return undefined
     window.clearTimeout(autosaveTimer.current)
-    setSaveState('pending')
     autosaveTimer.current = window.setTimeout(async () => {
+      hasUnsavedChange.current = false
       setSaveState('saving')
       try {
         await queueDraftSave(step, draft)
@@ -153,14 +161,21 @@ export default function BusinessOnboardingPage() {
     )
   }
 
+  function markChanged() {
+    hasUnsavedChange.current = true
+    setSaveState('pending')
+  }
+
   function updateDraft(values) {
     setMessage('')
+    markChanged()
     setDraft((current) => ({ ...current, ...values }))
   }
 
   function chooseTemplate(template) {
     const previous = templates.find((item) => item.key === draft.templateKey) ?? null
     setMessage('')
+    markChanged()
     setDraft((current) => selectBusinessTemplate(current, template, previous))
   }
 
@@ -188,6 +203,7 @@ export default function BusinessOnboardingPage() {
       return
     }
     window.clearTimeout(autosaveTimer.current)
+    hasUnsavedChange.current = false
     setIsChangingStep(true)
     setMessage('')
     setSaveState('saving')
@@ -211,6 +227,7 @@ export default function BusinessOnboardingPage() {
       return
     }
     window.clearTimeout(autosaveTimer.current)
+    hasUnsavedChange.current = false
     setMessage('')
     setPhase('preparing')
     try {
@@ -323,6 +340,9 @@ export default function BusinessOnboardingPage() {
               <div className="rounded-2xl bg-slate-50 p-4"><dt className="text-xs font-bold text-slate-400">Tipo</dt><dd className="mt-1 text-sm font-extrabold text-slate-950">{selectedTemplate?.name ?? 'Sin seleccionar'}</dd></div>
               <div className="rounded-2xl bg-slate-50 p-4"><dt className="text-xs font-bold text-slate-400">Inventario</dt><dd className="mt-1 text-sm font-extrabold text-slate-950">{inventoryChoices.find((item) => item.value === submission.inventoryMode)?.title ?? 'Sin seleccionar'}</dd></div>
               <div className="rounded-2xl bg-slate-50 p-4"><dt className="text-xs font-bold text-slate-400">Ventas</dt><dd className="mt-1 text-sm font-extrabold text-slate-950">{salesChoices.find((item) => item.value === submission.salesMode)?.title ?? 'Sin seleccionar'}</dd></div>
+              <div className="rounded-2xl bg-slate-50 p-4"><dt className="text-xs font-bold text-slate-400">Entrega</dt><dd className="mt-1 text-sm font-extrabold text-slate-950">{submission.fulfillmentMethods.map((method) => fulfillmentLabels[method]).filter(Boolean).join(' y ') || 'Sin seleccionar'}</dd></div>
+              <div className="rounded-2xl bg-slate-50 p-4"><dt className="text-xs font-bold text-slate-400">Tallas, colores u otras variantes</dt><dd className="mt-1 text-sm font-extrabold text-slate-950">{submission.tracksVariants ? 'Sí, las diferencio' : 'No por ahora'}</dd></div>
+              <div className="rounded-2xl bg-slate-50 p-4 sm:col-span-2"><dt className="text-xs font-bold text-slate-400">Qué vendes o cómo trabajas</dt><dd className="mt-1 break-words text-sm font-extrabold text-slate-950">{submission.activityDescription || 'Sin descripción'}</dd></div>
             </dl>
             <div className="mt-4 rounded-2xl bg-brand-50 p-4"><p className="text-xs font-bold text-brand-600">Categorías que se crearán</p><p className="mt-2 text-sm font-extrabold leading-6 text-brand-950">{submission.categories.join(' · ') || 'Ninguna'}</p></div>
           </div>}
