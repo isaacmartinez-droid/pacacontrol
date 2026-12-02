@@ -248,6 +248,8 @@ try {
   assert.ok(await page.locator('section[aria-labelledby="recent-sales-title"] li').count() <= 3, 'últimos pedidos: máximo 3')
   await page.getByRole('link', { name: 'Ver sus pedidos', exact: true }).click()
   await page.waitForURL('**/ventas?paca=old-bale')
+  // La URL cambia un instante antes de dibujar Pedidos: esperar su título evita leer los nombres del inicio.
+  await page.getByText('Pedidos de PAC-0002', { exact: true }).waitFor()
   await page.getByText('Otro cliente', { exact: true }).first().waitFor()
   assert.equal(await page.getByText('Clienta de prueba', { exact: true }).count(), 0)
   await page.getByLabel('Paca de los pedidos').selectOption('new-bale')
