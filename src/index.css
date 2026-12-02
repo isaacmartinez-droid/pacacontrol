@@ -244,9 +244,14 @@ button {
   outline-offset: 2px;
 }
 
-/* Logo del acceso: centrado en teléfono y tablet; en computadora alineado al
-   formulario, compensando el margen transparente de la imagen. */
-.auth-logo { margin-left: auto; margin-right: auto; }
+/* Fondo del acceso: en teléfono y tablet, degradado oscuro de la marca para
+   que la tarjeta blanca del formulario resalte. En computadora, fondo claro. */
+.auth-backdrop {
+  background-color: #071736;
+  background-image:
+    radial-gradient(120% 60% at 50% 0%, rgba(10, 119, 120, 0.28) 0%, rgba(10, 119, 120, 0) 60%),
+    linear-gradient(165deg, #0b1f4d 0%, #071736 55%, #030b1c 100%);
+}
 @media (min-width: 64rem) {
-  .auth-logo { margin-left: -1rem; margin-right: 0; }
+  .auth-backdrop { background: var(--color-cs-canvas); }
 }

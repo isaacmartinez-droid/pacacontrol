@@ -61,17 +61,17 @@ function AuthPage() {
   }
 
   return (
-    <main className="min-h-dvh bg-cs-surface text-cs-ink sm:grid sm:place-items-center sm:bg-cs-canvas sm:p-6">
-      {/* Teléfono y tablet: solo logo y formulario.
+    <main className="auth-backdrop flex min-h-dvh flex-col items-center justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] text-cs-ink sm:pb-[max(2rem,env(safe-area-inset-bottom))] sm:pt-[max(2rem,env(safe-area-inset-top))] lg:p-6">
+      {/* Teléfono y tablet: fondo oscuro con degradado, logo blanco y el formulario en una tarjeta.
           Computadora: formulario a la izquierda y beneficios a la derecha. */}
-      <div className="mx-auto w-full max-w-6xl overflow-hidden sm:max-w-xl sm:rounded-[2rem] sm:bg-cs-surface sm:shadow-cs-card lg:grid lg:min-h-[40rem] lg:max-w-6xl lg:grid-cols-2">
-        {/* Teléfono: pantalla completa con el contenido centrado vertical y horizontalmente. */}
-        <section className="flex min-h-dvh flex-col px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))] sm:min-h-0 sm:px-10 sm:py-12 lg:px-16">
+      <BrandWordmark surface="dark" className="mb-5 h-12 w-auto max-w-[15rem] sm:mb-6 sm:h-14 lg:hidden" />
+      <div className="w-full max-w-md overflow-hidden rounded-[1.75rem] bg-cs-surface shadow-[0_24px_60px_rgba(0,8,24,0.45)] lg:grid lg:min-h-[40rem] lg:max-w-6xl lg:grid-cols-2 lg:rounded-[2rem] lg:shadow-cs-card">
+        <section className="flex flex-col px-6 py-7 sm:px-10 sm:py-10 lg:px-16 lg:py-12">
           <h1 className="sr-only">ControlShop</h1>
 
-          <div className="mx-auto my-auto w-full max-w-sm">
+          <div className="mx-auto w-full max-w-sm lg:my-auto">
             {/* La imagen trae margen transparente: en computadora se compensa para alinear con el formulario. */}
-            <BrandWordmark surface="light" className="auth-logo mb-8 h-14 w-auto max-w-[16rem] lg:mb-10" />
+            <BrandWordmark surface="light" className="mb-10 ml-[-1rem] hidden h-14 w-auto max-w-[16rem] lg:block" />
             {!isConfigured ? (
               <p className="rounded-2xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">
                 Falta configurar la clave publicable de Supabase en <code>.env.local</code>. Guarda el archivo y reinicia Vite.
@@ -120,9 +120,9 @@ function AuthPage() {
                     {isRegistering ? 'Ya tengo cuenta' : 'Crear mi primera cuenta'}
                   </button>
                 ) : (
-                  <p className="mt-8 text-center text-sm leading-6 text-cs-muted lg:mt-6 lg:text-left">
+                  <p className="mt-6 text-center text-sm leading-6 text-cs-muted lg:text-left">
                     ¿No tienes cuenta? El acceso es por invitación.{' '}
-                    <Link to="/legal" className="mt-1 inline-flex min-h-11 items-center font-bold text-cs-accent underline underline-offset-2 hover:text-cs-accent-hover lg:mt-0 lg:min-h-0">Términos y privacidad</Link>
+                    <Link to="/legal" className="flex min-h-11 items-center justify-center font-bold text-cs-accent underline underline-offset-2 hover:text-cs-accent-hover lg:inline lg:min-h-0">Términos y privacidad</Link>
                   </p>
                 )}
               </>
