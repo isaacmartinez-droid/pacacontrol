@@ -46,6 +46,9 @@ function BottomNavigation() {
   const { data } = usePacaData()
   const { left, right } = getBottomItems(getBusinessTerms(data.businessProfile).purchasePlural)
 
+  // Durante la venta la pantalla tiene su propia barra fija con el total y el botón de registrar.
+  if (pathname === '/ventas/nueva') return null
+
   return (
     <nav aria-label="Navegación principal" className="bottom-navigation fixed inset-x-3 z-50 lg:hidden">
       <ul className="grid h-[4.25rem] grid-cols-5 items-center rounded-[2rem] bg-cs-surface px-2 shadow-[0_12px_32px_rgba(11,27,58,0.18)] ring-1 ring-cs-line/60">

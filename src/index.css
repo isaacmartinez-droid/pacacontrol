@@ -297,3 +297,6 @@ button {
   outline: 3px solid var(--color-cs-focus);
   outline-offset: 2px;
 }
+
+/* Campo de dinero con el prefijo C$ dentro: deja espacio a la izquierda. */
+.auth-input.auth-input--money { padding-left: 2.75rem; }

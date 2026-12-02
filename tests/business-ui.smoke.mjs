@@ -284,6 +284,15 @@ try {
   console.log('OK: al agotarse una paca, el inicio pasa a la siguiente y lo muestra en Requiere tu atención.')
 
   await page.goto(origin + '/ventas/nueva')
+  // La compra de origen se propone sola: la más antigua con existencias.
+  await page.getByRole('heading', { name: '¿Qué vendiste?', exact: true }).waitFor()
+  assert.equal(await page.getByLabel('Paca de origen').inputValue(), 'old-bale-inventory')
+  assert.equal(await page.locator('.bottom-navigation').count(), 0, 'sin barra inferior durante la venta')
+  await page.getByRole('button', { name: 'Sumar uno a cantidad 1', exact: true }).click()
+  assert.equal(await page.getByLabel('Cantidad 1', { exact: true }).inputValue(), '2')
+  await page.getByRole('button', { name: 'Restar uno a cantidad 1', exact: true }).click()
+  assert.equal(await page.getByLabel('Cantidad 1', { exact: true }).inputValue(), '1')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
   await page.getByLabel('Paca de origen').selectOption('old-bale-inventory')
   const newPrice = page.getByLabel(/Precio por pieza/)
   await newPrice.fill('')
