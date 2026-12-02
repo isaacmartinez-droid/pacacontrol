@@ -7,7 +7,7 @@ import { EmptyPanel, PageHeading, formatAdminDate } from '../components/AdminUi'
 
 const initialForm = {
   ownerName: '', username: '', contactEmail: '', contactPhone: '',
-  servicePlan: 'pilot_free', trialDays: '30', expiresInDays: '7',
+  servicePlan: 'pilot_free', trialDays: '15', expiresInDays: '7',
 }
 
 function AdminNewAccountPage() {
@@ -36,7 +36,11 @@ function AdminNewAccountPage() {
   useEffect(() => { loadInvitations() }, [])
 
   function update(field, value) {
-    setForm((current) => ({ ...current, [field]: value }))
+    setForm((current) => {
+      const next = { ...current, [field]: value }
+      if (field === 'servicePlan') next.trialDays = value === 'pilot_free' ? '15' : '0'
+      return next
+    })
     setError('')
   }
 
@@ -108,7 +112,7 @@ function AdminNewAccountPage() {
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Plan inicial"><select className="sale-input mt-2" value={form.servicePlan} onChange={(event) => update('servicePlan', event.target.value)}><option value="pilot_free">Piloto gratuito</option><option value="paid_monthly">Mensual</option><option value="demo">Demostración</option></select></Field>
-            <Field label="Días de prueba"><input className="sale-input mt-2" type="number" min="0" max="365" value={form.trialDays} required onChange={(event) => update('trialDays', event.target.value)} /></Field>
+            <Field label="Días de prueba" help={form.servicePlan === 'pilot_free' ? 'La prueba privada de ControlShop dura hasta 15 días.' : 'Las cuentas mensuales y demo se activan sin prueba.'}><input className="sale-input mt-2" type="number" min="0" max="15" value={form.trialDays} required disabled={form.servicePlan !== 'pilot_free'} onChange={(event) => update('trialDays', event.target.value)} /></Field>
             <Field label="Invitación vence en"><select className="sale-input mt-2" value={form.expiresInDays} onChange={(event) => update('expiresInDays', event.target.value)}><option value="1">1 día</option><option value="3">3 días</option><option value="7">7 días</option><option value="14">14 días</option><option value="30">30 días</option></select></Field>
           </div>
 

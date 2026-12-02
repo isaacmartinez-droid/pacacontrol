@@ -5,13 +5,17 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store')
   if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido.' })
   if (!validCronAuthorization(req.headers.authorization, process.env.PUSH_CRON_SECRET)) return res.status(401).json({ error: 'No autorizado.' })
-  if (!pushConfigured()) return res.status(503).json({ error: 'Falta configurar el servicio de avisos.' })
   const admin = getPushAdmin()
   const token = randomUUID()
   const deadline = Date.now() + 40000
   const counts = { sent: 0, unchanged: 0, expired: 0, failed: 0 }
   let acquired = false
   try {
+    // Mantiene vigencias y gracia en el servidor; la función es idempotente y
+    // está reservada a service_role, nunca al navegador.
+    const lifecycle = await admin.rpc('reconcile_commercial_account_lifecycle', { p_now: new Date().toISOString() })
+    if (lifecycle.error) throw lifecycle.error
+    if (!pushConfigured()) return res.status(200).json({ ...counts, lifecycle: lifecycle.data?.[0] ?? null, push: 'not_configured' })
     const lock = await admin.rpc('acquire_push_dispatch_lock', { p_token: token })
     if (lock.error) throw lock.error
     if (!lock.data) return res.status(200).json({ skipped: true })
@@ -34,7 +38,7 @@ export default async function handler(req, res) {
     }
     const heartbeat = await admin.from('push_dispatch_state').update({ last_run_at: new Date().toISOString() }).eq('id', true).eq('lock_token', token)
     if (heartbeat.error) throw heartbeat.error
-    return res.status(200).json(counts)
+    return res.status(200).json({ ...counts, lifecycle: lifecycle.data?.[0] ?? null })
   } catch {
     return res.status(503).json({ error: 'No fue posible revisar los avisos. Se reintentará en la siguiente ejecución.' })
   } finally {

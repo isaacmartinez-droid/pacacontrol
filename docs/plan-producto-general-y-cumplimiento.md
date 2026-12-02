@@ -1,6 +1,6 @@
 # Plan maestro: producto comercial general, acceso y cumplimiento
 
-Fecha de consolidación: 19 de septiembre de 2026.
+Fecha de consolidación: 24 de septiembre de 2026.
 
 Este documento reúne dos planes acordados previamente y añade la decisión de
 evolucionar el producto hacia una plataforma para comercios en general. El nombre
@@ -165,13 +165,18 @@ Con la experiencia neutral estable:
 2. cambiar identidad visual, dominio, manifest, remitentes y notificaciones;
 3. desplegar y validar las altas privadas documentadas en
    [`docs/altas-cuentas-por-invitacion.md`](altas-cuentas-por-invitacion.md);
-4. implementar campañas y códigos de prueba, separados de las invitaciones;
-5. añadir redención, vigencia y avisos de vencimiento;
-6. completar controles administrativos y auditoría;
-7. definir conversión a plan pagado, suspensión y recuperación.
+4. implementar primero la operación comercial: vigencia, cobro manual,
+   finanzas internas, avisos, gracia, suspensión y auditoría;
+5. implementar después campañas y códigos de prueba, separados de las
+   invitaciones;
+6. definir conversión a plan pagado, recuperación y cierre de cuenta.
 
 Condición de salida: se puede publicar una campaña de prueba con reglas claras,
 trazabilidad y sin otorgar privilegios administrativos.
+
+El desglose operativo, las reglas iniciales y las pruebas de este hito se
+mantienen en
+[`docs/hito-4-operacion-comercial-finanzas.md`](hito-4-operacion-comercial-finanzas.md).
 
 ### Hito 5. Cierre legal antes del lanzamiento público
 

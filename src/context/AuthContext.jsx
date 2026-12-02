@@ -58,6 +58,7 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [isLoading, setIsLoading] = useState(isSupabaseConfigured)
   const [profile, setProfile] = useState(null)
+  const [commercialNotices, setCommercialNotices] = useState([])
   const [isProfileLoading, setIsProfileLoading] = useState(false)
   const [profileError, setProfileError] = useState('')
   const inactivityTimerRef = useRef(null)
@@ -156,6 +157,19 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (!session?.user || !isSupabaseConfigured) {
+      setCommercialNotices([])
+      return undefined
+    }
+    let cancelled = false
+    getSupabaseClient().from('account_commercial_notices')
+      .select('id, notice_type, due_at, created_at')
+      .order('due_at', { ascending: true })
+      .then(({ data }) => { if (!cancelled) setCommercialNotices(data ?? []) })
+    return () => { cancelled = true }
+  }, [session])
+
+  useEffect(() => {
+    if (!session?.user || !isSupabaseConfigured) {
       setProfile(null)
       setProfileError('')
       setIsProfileLoading(false)
@@ -194,6 +208,7 @@ export function AuthProvider({ children }) {
       user: session?.user ?? null,
       session,
       profile,
+      commercialNotices,
       isLoading,
       isProfileLoading,
       profileError,
@@ -239,7 +254,7 @@ export function AuthProvider({ children }) {
         if (error) throw error
       },
     }),
-    [isLoading, isProfileLoading, loadProfile, profile, profileError, session],
+    [commercialNotices, isLoading, isProfileLoading, loadProfile, profile, profileError, session],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

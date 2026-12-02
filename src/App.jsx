@@ -2,6 +2,7 @@ import { Outlet, Route, Routes } from 'react-router-dom'
 import ProtectedRoute from './components/auth/ProtectedRoute'
 import BusinessAccountRoute from './components/auth/BusinessAccountRoute'
 import BusinessOnboardingGate from './components/auth/BusinessOnboardingGate'
+import CommercialStatusBanner from './components/auth/CommercialStatusBanner'
 import AppShell from './components/layout/AppShell'
 import { AlertsProvider } from './context/AlertsContext'
 import { PacaDataProvider } from './context/PacaDataContext'
@@ -43,7 +44,7 @@ function StoreDataShell() {
 }
 
 function StoreShell() {
-  return <AlertsProvider><AppShell /></AlertsProvider>
+  return <AlertsProvider><CommercialStatusBanner /><AppShell /></AlertsProvider>
 }
 
 function App() {
