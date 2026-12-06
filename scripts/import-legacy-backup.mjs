@@ -68,9 +68,11 @@ begin
   end loop;
   set local session_replication_role = origin;
 
-  if exists (select 1 from public.business_profiles where owner_id = v_owner) then
-    update public.business_profiles set onboarding_status = 'completed' where owner_id = v_owner;
-  end if;
+  update public.business_profiles
+  set onboarding_status = 'completed',
+      vocabulary = case when vocabulary ->> 'purchaseSingular' = 'Paca'
+        then vocabulary || '{"purchaseSingular":"Compra","purchasePlural":"Compras"}'::jsonb else vocabulary end
+  where owner_id = v_owner;
 
   for v_date in
     select distinct (sold_at at time zone 'America/Managua')::date from public.sales where owner_id = v_owner

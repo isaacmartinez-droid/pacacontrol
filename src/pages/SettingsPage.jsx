@@ -43,7 +43,7 @@ export default function SettingsPage() {
 
   const templateName = useMemo(() => (
     data.businessTemplates.find((template) => template.key === profile?.templateKey && template.version === profile?.templateVersion)?.name
-    ?? (profile?.templateKey === 'legacy_bales' ? 'Venta por pacas o lotes' : 'Sin plantilla confirmada')
+    ?? (profile?.templateKey === 'legacy_bales' ? 'Venta por lotes' : 'Sin plantilla confirmada')
   ), [data.businessTemplates, profile?.templateKey, profile?.templateVersion])
 
   function change(field, value) {
@@ -109,7 +109,7 @@ export default function SettingsPage() {
             </div>
           </Card>
           <Card title="Palabras de tu negocio">
-            <p className="-mt-1 mb-3 text-[13px] leading-5 text-cs-muted">Se usan en la mayoría de las pantallas. Por ejemplo, “Paca” y “Piezas”, o “Lote” y “Pares”. Cambiarlas no modifica tus registros.</p>
+            <p className="-mt-1 mb-3 text-[13px] leading-5 text-cs-muted">Se usan en la mayoría de las pantallas. Por ejemplo, “Compra” y “Piezas”, o “Lote” y “Pares”. Cambiarlas no modifica tus registros.</p>
             <div className="grid grid-cols-2 gap-3">
               {vocabularyFields.map(([field, label]) => (
                 <Field key={field} label={label}><input className="auth-input" maxLength="40" value={draft.vocabulary[field]} onChange={(event) => changeVocabulary(field, event.target.value)} disabled={disabled} /></Field>
