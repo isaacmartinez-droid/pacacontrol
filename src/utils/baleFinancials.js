@@ -63,7 +63,7 @@ export function calculateBaleFinancials(bale, inventory = [], expenses = []) {
 export function pickOldestInventory(baleInventory = [], bales = [], categoryId = '') {
   const purchaseDate = (inventory) => bales.find((bale) => bale.id === inventory.baleId)?.purchaseDate ?? '9999-12-31'
   const options = baleInventory
-    .filter((inventory) => inventory.isActive !== false && inventory.categoryId === categoryId && inventory.availablePieces > 0)
+    .filter((inventory) => inventory.isActive !== false && inventory.purchaseMode !== 'units' && inventory.categoryId === categoryId && inventory.availablePieces > 0)
     .sort((a, b) => String(purchaseDate(a)).localeCompare(String(purchaseDate(b))) || String(a.baleCode).localeCompare(String(b.baleCode)))
   return options[0] ?? null
 }

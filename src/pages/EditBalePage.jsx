@@ -152,6 +152,7 @@ export default function EditBalePage() {
     }
   }
 
+  if (bale?.purchaseMode === 'units') return <div className="min-h-full bg-cs-canvas"><PageHeader title={`Editar ${terms.purchaseSingularLower}`} backTo={`/pacas?paca=${bale.id}`} /><div className="page-content py-4"><EmptyState icon={CircleAlert} title="Disponible pronto" description="Corregir compras por producto estará disponible pronto." /></div></div>
   if (!bale && !isLoading) return <div className="min-h-full bg-cs-canvas"><PageHeader title={`${terms.purchaseSingular} no encontrada`} backTo="/pacas" /><div className="page-content py-4"><EmptyState icon={CircleAlert} title="Este registro no está disponible" description="Puede no pertenecer a esta cuenta." /></div></div>
   if (!form) return <div className="min-h-full bg-cs-canvas"><PageHeader title={`Cargando ${terms.purchaseSingularLower}…`} backTo="/pacas" /></div>
 

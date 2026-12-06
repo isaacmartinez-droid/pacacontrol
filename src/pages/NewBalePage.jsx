@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronDown, CircleCheck, LoaderCircle, Plus, Trash2 } from 'lucide-react'
+import { Boxes, ChevronDown, CircleCheck, LoaderCircle, Plus, Shapes, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
-import { Card, Field, MoneyField, StickySubmit, SummaryRow } from '../components/sales/SaleFormParts'
+import { Card, Field, MoneyField, Segmented, StickySubmit, SummaryRow } from '../components/sales/SaleFormParts'
+import ProductPurchaseForm from '../components/purchases/ProductPurchaseForm'
 import { formatCurrency } from '../utils/currency'
 import { usePacaData } from '../context/PacaDataContext'
 import { recordedCategories } from '../utils/recordedPreferences'
@@ -45,6 +46,10 @@ function NewBalePage() {
   const [isSaving, setIsSaving] = useState(false)
   const [showPurchaseExtras, setShowPurchaseExtras] = useState(false)
   const terms = getBusinessTerms(data.businessProfile)
+  // Lote o por producto: sin preselección cuando el negocio trabaja de las dos formas.
+  const inventoryMode = data.businessProfile?.inventoryMode
+  const [purchaseMode, setPurchaseMode] = useState(null)
+  const effectiveMode = purchaseMode ?? (inventoryMode === 'units' ? 'units' : inventoryMode === 'both' ? null : 'batch')
 
   useEffect(() => {
     if (!isLoading && !settingsApplied) {
@@ -191,7 +196,15 @@ function NewBalePage() {
     <div className="min-h-full bg-cs-canvas text-cs-ink">
       <PageHeader title={`Registrar ${terms.purchaseSingularLower}`} backTo="/pacas" />
       <div className="page-content pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3 lg:pb-8">
-        <form className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,22rem)] lg:gap-6" onSubmit={submit}>
+        <div className="mb-4 max-w-xl">
+          <Segmented label="Tipo de compra" value={effectiveMode} onChange={setPurchaseMode} options={[
+            { id: 'batch', label: 'Lote', icon: Boxes },
+            { id: 'units', label: 'Por producto', icon: Shapes },
+          ]} />
+          {!effectiveMode && <p className="mt-2 px-1 text-[13px] text-cs-muted">Elige cómo registrar esta compra: un lote por categorías o productos con sus variantes.</p>}
+        </div>
+        {effectiveMode === 'units' && <ProductPurchaseForm terms={terms} />}
+        {effectiveMode === 'batch' && <form className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,22rem)] lg:gap-6" onSubmit={submit}>
           <div className="min-w-0 space-y-4">
             <Card title="¿Cuánto te costó?">
               <div className="grid gap-3 sm:grid-cols-2">
@@ -301,7 +314,7 @@ function NewBalePage() {
               </button>
             </StickySubmit>
           </aside>
-        </form>
+        </form>}
       </div>
     </div>
   )

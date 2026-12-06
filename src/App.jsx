@@ -37,6 +37,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage'
 import LegacyExportPage from './pages/LegacyExportPage'
 import GettingStartedPage from './pages/GettingStartedPage'
 import ProductIntroductionPage from './pages/ProductIntroductionPage'
+import ProductsPage from './pages/ProductsPage'
 
 function StoreDataShell() {
   return (
@@ -71,6 +72,8 @@ function App() {
                 <Route path="pacas/nueva" element={<NewBalePage />} />
                 <Route path="pacas/:baleId/editar" element={<EditBalePage />} />
                 <Route path="inventario" element={<InventoryPage />} />
+                <Route path="productos" element={<ProductsPage />} />
+                <Route path="productos/:productId" element={<ProductsPage />} />
                 <Route path="ventas/nueva" element={<NewSalePage />} />
                 <Route path="ventas/:saleId/editar" element={<EditSalePage />} />
                 <Route path="ventas" element={<SalesPage />} />

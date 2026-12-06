@@ -242,7 +242,7 @@ function NewSalePage() {
               <Card title="¿Qué vendiste?" action={<button type="button" onClick={addItem} className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-cs-accent-soft px-3.5 text-[13px] font-bold text-cs-on-accent-soft hover:bg-[#c8ebe9]"><Plus aria-hidden="true" size={16} strokeWidth={2.6} />Otro artículo</button>}>
                 <div className="space-y-3">
                   {calculatedItems.map((item, itemIndex) => {
-                    const baleOptions = data.baleInventory.filter((inventory) => inventory.isActive !== false && inventory.categoryId === item.categoryId && inventory.availablePieces > 0)
+                    const baleOptions = data.baleInventory.filter((inventory) => inventory.isActive !== false && inventory.purchaseMode !== 'units' && inventory.categoryId === item.categoryId && inventory.availablePieces > 0)
                     return (
                       <article key={item.id} className={`space-y-3 ${calculatedItems.length > 1 ? 'rounded-3xl bg-cs-sunken/60 p-3 sm:p-4' : ''}`}>
                         {calculatedItems.length > 1 && <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-extrabold">Artículo {itemIndex + 1}</h3><button type="button" onClick={() => removeItem(item.id)} className="summary-card grid size-11 place-items-center rounded-full text-cs-danger hover:bg-cs-danger-soft" aria-label={`Quitar artículo ${itemIndex + 1}`}><Trash2 aria-hidden="true" size={18} /></button></div>}

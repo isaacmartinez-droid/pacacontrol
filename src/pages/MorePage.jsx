@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BarChart3, Bell, ChevronRight, CircleAlert, Compass, FileText, History, LoaderCircle, MessageCircle, LogOut, PackageSearch, PackageX, ReceiptText, SlidersHorizontal, Users, Wallet } from 'lucide-react'
+import { BarChart3, Bell, ChevronRight, CircleAlert, Compass, FileText, History, LoaderCircle, MessageCircle, LogOut, PackageSearch, PackageX, ReceiptText, Shapes, SlidersHorizontal, Users, Wallet } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
 import { useAuth } from '../context/AuthContext'
@@ -20,6 +20,7 @@ const groups = (terms) => [
   {
     title: 'Mercadería',
     items: [
+      { title: 'Productos', description: 'Tallas, colores y precios para comprar por unidad', to: '/productos', icon: Shapes },
       { title: 'Inventario', description: `${terms.inventoryUnitPlural} disponibles por categoría`, to: '/inventario', icon: PackageSearch },
       { title: 'Productos dañados', description: 'Lo que no se puede vender y por qué', to: '/productos-danados', icon: PackageX },
     ],

@@ -12,7 +12,7 @@ function DamagedProductsPage() {
   const [view, setView] = useState('current')
   const damagedProducts = data.damagedProducts.filter((item) => Boolean(item.isArchived) === (view === 'archived'))
   const damagedTotal = damagedProducts.reduce((total, item) => total + item.quantity, 0)
-  const availableInventory = data.baleInventory.filter((inventory) => inventory.isActive !== false && inventory.availablePieces > 0)
+  const availableInventory = data.baleInventory.filter((inventory) => inventory.isActive !== false && inventory.purchaseMode !== 'units' && inventory.availablePieces > 0)
   const [inventoryId, setInventoryId] = useState(availableInventory[0]?.id ?? '')
   const [quantity, setQuantity] = useState(1)
   const [reason, setReason] = useState('')
