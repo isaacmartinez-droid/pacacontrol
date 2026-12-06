@@ -1,12 +1,11 @@
 // Comando applymigration aplica UNA migración SQL a una base remota, con
-// protecciones para no equivocarse de proyecto.
+// protecciones para no equivocarse de proyecto. Uso:
 //
-//	go run ./cmd/applymigration -env .env.staging.local -project <ref> -file ../supabase/migrations/<archivo>.sql
+//	go run ./cmd/applymigration -env .env.staging.local -project REF -file ARCHIVO.sql
 //
-//   - Lee DATABASE_URL del archivo -env (nunca de la línea de comandos, para que
-//     la contraseña no quede en el historial).
-//   - Se niega si el host no contiene el identificador -project.
-//   - Por defecto solo muestra lo que haría; aplica únicamente con -apply.
+// Lee DATABASE_URL del archivo indicado en -env, nunca de la línea de
+// comandos, para que la contraseña no quede en el historial. Se niega si la
+// conexión no es del proyecto -project. Sin -apply solo verifica.
 package main
 
 import (
