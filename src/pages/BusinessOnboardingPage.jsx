@@ -188,6 +188,8 @@ export default function BusinessOnboardingPage() {
     if (next.length) updateDraft({ fulfillmentMethods: next })
   }
 
+  const suggestions = (selectedTemplate?.suggestedCategories ?? []).filter((category) => !draft.categories.some((item) => item.toLocaleLowerCase('es') === category.toLocaleLowerCase('es')))
+
   function addCategory() {
     const next = normalizeOnboardingCategories([...draft.categories, categoryName])
     if (!categoryName.trim()) return
@@ -343,7 +345,7 @@ export default function BusinessOnboardingPage() {
 
           {step === 5 && <div>
             <h1 className="mt-4 text-[1.625rem] font-extrabold leading-tight tracking-tight sm:text-3xl">Confirma tus categorías reales</h1>
-            <p className="mt-2 text-[15px] leading-6 text-cs-muted">{selectedTemplate?.suggestedCategories.length ? 'Partimos de sugerencias de la plantilla. Elimina, cambia o agrega lo que necesites.' : 'Agrega únicamente categorías que realmente usarás.'} Nada se crea hasta que confirmes el último paso.</p>
+            <p className="mt-2 text-[15px] leading-6 text-cs-muted">Agrega solo las categorías que de verdad usarás. Nada se crea hasta que confirmes el último paso.</p>
             <div className="mt-6 flex gap-2">
               <label className="sr-only" htmlFor="new-business-category">Nueva categoría</label>
               <input id="new-business-category" className="auth-input min-w-0" maxLength="80" value={categoryName} onChange={(event) => setCategoryName(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addCategory() } }} placeholder="Ej. Zapatos" />
@@ -353,6 +355,10 @@ export default function BusinessOnboardingPage() {
               {draft.categories.length ? draft.categories.map((category) => <span key={category.toLocaleLowerCase('es')} className="inline-flex min-h-10 items-center gap-1 rounded-full bg-cs-sunken pl-4 pr-1 text-sm font-bold">{category}<button type="button" aria-label={`Eliminar ${category}`} onClick={() => updateDraft({ categories: draft.categories.filter((item) => item !== category) })} className="onboarding-ghost grid size-9 place-items-center rounded-full text-cs-muted hover:bg-cs-danger-soft hover:text-cs-danger"><X aria-hidden="true" size={16} /></button></span>) : <p className="m-auto text-sm font-semibold text-cs-muted">Todavía no agregaste categorías.</p>}
             </div>
             <p className="mt-2 text-right text-xs font-bold text-cs-muted">{draft.categories.length}/30 categorías</p>
+            {suggestions.length > 0 && <div className="mt-4">
+              <p className="text-sm font-bold text-cs-muted">Sugerencias: toca para agregar</p>
+              <div className="mt-2 flex flex-wrap gap-2">{suggestions.map((category) => <button key={category} type="button" onClick={() => updateDraft({ categories: normalizeOnboardingCategories([...draft.categories, category]) })} className="onboarding-ghost inline-flex min-h-10 items-center gap-1 rounded-full px-3.5 text-sm font-bold text-cs-on-accent-soft border border-dashed border-cs-line hover:bg-cs-accent-soft"><Plus aria-hidden="true" size={15} />{category}</button>)}</div>
+            </div>}
           </div>}
 
           {step === 6 && <div>
