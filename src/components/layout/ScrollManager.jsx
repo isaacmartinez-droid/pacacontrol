@@ -4,8 +4,13 @@ import { useLocation, useNavigationType } from 'react-router-dom'
 const STORAGE_KEY = 'pacacontrol:scroll:v1'
 const WAIT_MS = 4000
 
-function readPositions() {
-  try { return JSON.parse(sessionStorage.getItem(STORAGE_KEY)) ?? {} } catch { return {} }
+// Abrir la app desde un enlace o una notificación usa la misma clave que la
+// visita anterior: esa posición solo sirve al recargar o volver.
+function readPositions(initialKey) {
+  let positions = {}
+  try { positions = JSON.parse(sessionStorage.getItem(STORAGE_KEY)) ?? {} } catch { /* Se empieza sin posiciones. */ }
+  if (performance.getEntriesByType('navigation')[0]?.type === 'navigate') delete positions[initialKey]
+  return positions
 }
 
 // Una pantalla nueva se abre arriba y enfoca su título, para que un lector de
@@ -15,7 +20,7 @@ export default function ScrollManager() {
   const { key, pathname } = useLocation()
   const navigationType = useNavigationType()
   const positions = useRef(null)
-  positions.current ??= readPositions()
+  positions.current ??= readPositions(key)
   const previousPath = useRef(null)
 
   useEffect(() => {

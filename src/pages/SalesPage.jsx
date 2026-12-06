@@ -7,10 +7,12 @@ import LoadMore from '../components/common/LoadMore'
 import LoadNotice from '../components/common/LoadNotice'
 import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms } from '../utils/businessProfile'
+import { useSaleActions } from '../hooks/useSaleActions'
 import { useSalesData } from '../hooks/useSalesData'
 
 function SalesPage() {
-  const { data, updateSaleDeliveryStatus, completeSalePayment } = usePacaData()
+  const { data } = usePacaData()
+  const { setDeliveryStatus, payBalance } = useSaleActions()
   const terms = getBusinessTerms(data.businessProfile)
   const [searchParams, setSearchParams] = useSearchParams()
   const selectedId = searchParams.get('venta')
@@ -31,12 +33,12 @@ function SalesPage() {
   const [updatingSaleId, setUpdatingSaleId] = useState('')
   const [statusError, setStatusError] = useState('')
 
-  async function handleAdvanceStatus(saleId, deliveryStatus) {
-    setUpdatingSaleId(saleId)
+  async function handleAdvanceStatus(sale, deliveryStatus) {
+    setUpdatingSaleId(sale.id)
     setStatusError('')
 
     try {
-      await updateSaleDeliveryStatus(saleId, deliveryStatus)
+      await setDeliveryStatus(sale, deliveryStatus)
     } catch (error) {
       setStatusError(error.message || 'No fue posible actualizar el estado del pedido.')
     } finally {
@@ -44,10 +46,10 @@ function SalesPage() {
     }
   }
 
-  async function handleConfirmPayment(saleId, paymentMethod) {
-    setUpdatingSaleId(saleId)
+  async function handleConfirmPayment(sale, paymentMethod) {
+    setUpdatingSaleId(sale.id)
     setStatusError('')
-    try { await completeSalePayment(saleId, paymentMethod) }
+    try { await payBalance(sale, paymentMethod) }
     catch (error) { setStatusError(error.message || 'No fue posible actualizar el pago.') }
     finally { setUpdatingSaleId('') }
   }

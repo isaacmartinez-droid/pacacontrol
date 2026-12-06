@@ -137,21 +137,28 @@ export async function fetchInventory(api) {
 // enviar exactamente los mismos bytes.
 const WRITE_TIMEOUT_MS = 20000
 
-export function buildSaleRequest(order) {
+// Artículos, cliente y entrega: lo común entre registrar y corregir un pedido.
+export function saleOrderBody(order) {
   const hasDelivery = order.fulfillmentMethod === 'delivery'
+  return {
+    items: order.items.map((item) => ({
+      categoryId: item.categoryId,
+      baleInventoryId: item.baleInventoryId,
+      priceLines: item.priceLines.map((line) => ({ quantity: line.quantity, unitPrice: String(line.unitPrice) })),
+    })),
+    ...(order.customerId === 'new' ? { newCustomer: { name: order.newCustomer.name.trim(), phone: order.newCustomer.phone.trim() } }
+      : order.customerId !== 'walk-in' ? { customerId: order.customerId } : {}),
+    fulfillmentMethod: order.fulfillmentMethod,
+    ...(hasDelivery ? { deliveryCost: String(order.deliveryCost), deliveryCharge: String(order.deliveryCharge) } : {}),
+  }
+}
+
+export function buildSaleRequest(order) {
   return {
     path: '/v1/sales',
     key: crypto.randomUUID(),
     body: JSON.stringify({
-      items: order.items.map((item) => ({
-        categoryId: item.categoryId,
-        baleInventoryId: item.baleInventoryId,
-        priceLines: item.priceLines.map((line) => ({ quantity: line.quantity, unitPrice: String(line.unitPrice) })),
-      })),
-      ...(order.customerId === 'new' ? { newCustomer: { name: order.newCustomer.name.trim(), phone: order.newCustomer.phone.trim() } }
-        : order.customerId !== 'walk-in' ? { customerId: order.customerId } : {}),
-      fulfillmentMethod: order.fulfillmentMethod,
-      ...(hasDelivery ? { deliveryCost: String(order.deliveryCost), deliveryCharge: String(order.deliveryCharge) } : {}),
+      ...saleOrderBody(order),
       paymentStatus: order.paymentStatus,
       paymentMethod: order.paymentMethod,
       ...(order.paymentStatus === 'partial' ? { paidAmount: String(order.paidAmount) } : {}),

@@ -7,6 +7,7 @@ import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import { usePacaData } from '../context/PacaDataContext'
 import { useCustomer, useCustomerSales } from '../hooks/useCustomers'
+import { useSaleActions } from '../hooks/useSaleActions'
 import { formatCurrency } from '../utils/currency'
 import { paymentMethods } from './NewSalePage'
 import { getBusinessTerms, inventoryQuantityLabel } from '../utils/businessProfile'
@@ -16,7 +17,8 @@ const dateTime = (value) => value ? new Date(value).toLocaleString('es-NI', { da
 
 export default function CustomerDetailPage() {
   const { customerId } = useParams()
-  const { data, completeSalePayment } = usePacaData()
+  const { data } = usePacaData()
+  const { payBalance } = useSaleActions()
   const { customer, isLoading, error, refetch } = useCustomer(customerId)
   const history = useCustomerSales(customerId)
   const { sales, totals } = history
@@ -29,7 +31,7 @@ export default function CustomerDetailPage() {
     setSavingId(sale.id)
     setMessage('')
     try {
-      await completeSalePayment(sale.id, methodBySale[sale.id] ?? 'cash')
+      await payBalance(sale, methodBySale[sale.id] ?? 'cash')
       setMessage('Pago final registrado. La deuda y su alerta se actualizaron.')
     } catch (error) { setMessage(error.message || 'No fue posible registrar el pago.') }
     finally { setSavingId('') }

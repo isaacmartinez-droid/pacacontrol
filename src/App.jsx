@@ -69,6 +69,7 @@ function App() {
                 <Route index element={<DashboardPage />} />
                 <Route path="ventas" element={<SalesPage />} />
                 <Route path="ventas/nueva" element={<NewSalePage />} />
+                <Route path="ventas/:saleId/editar" element={<EditSalePage />} />
                 <Route path="clientes/nuevo" element={<NewCustomerPage />} />
                 <Route path="clientes" element={<CustomersPage />} />
                 <Route path="clientes/:customerId" element={<CustomerDetailPage />} />
@@ -82,7 +83,6 @@ function App() {
                 <Route path="mas" element={<MorePage />} />
                 <Route path="alertas" element={<AlertsPage />} />
                 <Route element={<FullDataRoute />}>
-                  <Route path="ventas/:saleId/editar" element={<EditSalePage />} />
                   <Route path="caja" element={<CashReconciliationPage />} />
                   <Route path="productos-danados" element={<DamagedProductsPage />} />
                   <Route path="reportes" element={<ReportsPage />} />

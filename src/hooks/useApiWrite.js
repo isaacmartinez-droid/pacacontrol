@@ -26,6 +26,8 @@ export function useApiWrite() {
       return result
     } catch (error) {
       if (isRejectedWrite(error)) unconfirmed.current[method] = null
+      // 409: lo que se ve en pantalla ya no es lo que hay en el servidor.
+      if (error.status === 409) refresh({ silent: true })
       throw error
     }
   }, [refresh])

@@ -94,13 +94,13 @@ function RecentSaleCard({ sale, onAdvanceStatus, onConfirmPayment, isUpdating = 
         })}
       </div>
 
-      {onConfirmPayment && sale.paymentStatus !== 'paid' && <div className="mt-3 grid grid-cols-[1fr_auto] gap-2"><label className="sr-only" htmlFor={`payment-${sale.id}`}>Método del pago final</label><select id={`payment-${sale.id}`} value={finalPaymentMethod} onChange={(event) => setFinalPaymentMethod(event.target.value)} className="sale-input"><option value="cash">Efectivo</option><option value="transfer">Transferencia</option><option value="card">Tarjeta</option><option value="other">Otro</option></select><button type="button" disabled={isUpdating} onClick={() => onConfirmPayment(sale.id, finalPaymentMethod)} className="min-h-11 rounded-xl bg-emerald-50 px-4 text-sm font-extrabold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-60">{isUpdating ? 'Actualizando…' : 'Cobrar saldo'}</button></div>}
+      {onConfirmPayment && sale.paymentStatus !== 'paid' && <div className="mt-3 grid grid-cols-[1fr_auto] gap-2"><label className="sr-only" htmlFor={`payment-${sale.id}`}>Método del pago final</label><select id={`payment-${sale.id}`} value={finalPaymentMethod} onChange={(event) => setFinalPaymentMethod(event.target.value)} className="sale-input"><option value="cash">Efectivo</option><option value="transfer">Transferencia</option><option value="card">Tarjeta</option><option value="other">Otro</option></select><button type="button" disabled={isUpdating} onClick={() => onConfirmPayment(sale, finalPaymentMethod)} className="min-h-11 rounded-xl bg-emerald-50 px-4 text-sm font-extrabold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-60">{isUpdating ? 'Actualizando…' : 'Cobrar saldo'}</button></div>}
 
       {!sale.isArchived && onAdvanceStatus && nextStep && sale.paymentStatus === 'paid' && (
         <button
           type="button"
           disabled={isUpdating}
-          onClick={() => onAdvanceStatus(sale.id, nextStep.id)}
+          onClick={() => onAdvanceStatus(sale, nextStep.id)}
           className="mt-4 flex min-h-11 w-full items-center justify-center rounded-xl bg-brand-50 px-4 text-sm font-extrabold text-brand-800 transition hover:bg-brand-100 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
         >
           {isUpdating ? 'Actualizando…' : `Marcar como ${nextStep.label.toLowerCase()}`}
