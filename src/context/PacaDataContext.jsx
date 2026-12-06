@@ -354,7 +354,7 @@ function AccountPacaDataProvider({ userId, children }) {
   }, [refresh])
 
   const registerSale = useCallback(async ({ items, paymentMethod, customerId, fulfillmentMethod = 'pickup', paymentStatus = 'paid', paidAmount = null, deliveryCost = 0, deliveryCharge = 0 }) => {
-    const { error } = await getSupabaseClient().rpc('register_sale_with_items', {
+    const { data: createdSale, error } = await getSupabaseClient().rpc('register_sale_with_items', {
       p_items: items.map((item) => ({
         category_id: item.categoryId,
         bale_inventory_id: item.baleInventoryId,
@@ -370,6 +370,7 @@ function AccountPacaDataProvider({ userId, children }) {
     })
     if (error) throw error
     await refresh()
+    return Array.isArray(createdSale) ? createdSale[0] : createdSale
   }, [refresh])
 
   const updateBale = useCallback(async (baleId, values) => {

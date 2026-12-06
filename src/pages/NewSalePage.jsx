@@ -32,6 +32,7 @@ const initialSaleForm = (settings = {}) => ({
   newCustomerName: '',
   newCustomerPhone: '',
   fulfillmentMethod: 'pickup',
+  handedOver: true,
   deliveryCost: settings.defaultDeliveryCost ?? 0,
   deliveryCharge: settings.defaultDeliveryCharge ?? 0,
   paymentStatus: settings.defaultPaymentStatus ?? 'paid',
@@ -40,7 +41,7 @@ const initialSaleForm = (settings = {}) => ({
 })
 
 function NewSalePage() {
-  const { data, registerSale, createCustomer, isLoading, error } = usePacaData()
+  const { data, registerSale, updateSaleDeliveryStatus, createCustomer, isLoading, error } = usePacaData()
   const terms = getBusinessTerms(data.businessProfile)
   const categories = useMemo(() => data.categories.filter((category) => category.availablePieces > 0), [data.categories])
   const [form, setForm] = useState(() => initialSaleForm(data.settings))
@@ -190,7 +191,7 @@ function NewSalePage() {
         const customer = await createCustomer({ name: form.newCustomerName, phone: form.newCustomerPhone, isPriority: false })
         customerId = customer.id
       }
-      await registerSale({
+      const createdSale = await registerSale({
         items: calculatedItems.map((item) => ({ categoryId: item.categoryId, baleInventoryId: item.baleInventoryId, priceLines: item.normalizedPriceLines })),
         customerId,
         fulfillmentMethod: form.fulfillmentMethod,
@@ -200,7 +201,15 @@ function NewSalePage() {
         paymentMethod: form.paymentMethod,
         paidAmount: firstPayment,
       })
+      // Venta en tienda que el cliente ya se llevó: queda entregada, no "Por preparar".
+      let deliveryNotice = ''
+      if (!hasDelivery && form.handedOver && createdSale?.id) {
+        try { await updateSaleDeliveryStatus(createdSale.id, 'delivered') }
+        catch { deliveryNotice = 'La venta se guardó, pero no pudimos marcarla como entregada. Hazlo desde Pedidos.' }
+      }
       setCompletedSale({
+        deliveryNotice,
+        handedOver: !hasDelivery && form.handedOver && !deliveryNotice,
         customerName, fulfillmentMethod: form.fulfillmentMethod, items: calculatedItems,
         quantity, total, firstPayment, balance,
         paymentMethod: paymentMethods.find((method) => method.id === form.paymentMethod)?.label,
@@ -293,6 +302,12 @@ function NewSalePage() {
 
               <Card title="Entrega">
                 <Segmented label="Forma de entrega" options={[{ id: 'pickup', label: 'Retira en tienda', icon: Store }, { id: 'delivery', label: 'Envío', icon: Truck }]} value={form.fulfillmentMethod} onChange={(value) => update('fulfillmentMethod', value)} />
+                {!hasDelivery && (
+                  <label className="mt-4 flex min-h-12 items-center gap-3 rounded-2xl bg-cs-sunken px-4 text-[15px] font-semibold">
+                    <input type="checkbox" checked={form.handedOver} onChange={(event) => update('handedOver', event.target.checked)} className="size-5 shrink-0 accent-cs-accent" />
+                    <span>Ya se lo llevó <span className="block text-[13px] font-medium text-cs-muted">Desmárcalo si lo apartó y lo retira después.</span></span>
+                  </label>
+                )}
                 {hasDelivery && <div className="mt-4 grid gap-3 sm:grid-cols-2"><MoneyField label="Costo real del delivery" min="1" value={form.deliveryCost} onChange={(value) => update('deliveryCost', value)} required /><MoneyField label="Cobro de delivery al cliente" value={form.deliveryCharge} onChange={(value) => update('deliveryCharge', value)} /></div>}
               </Card>
             </div>
@@ -339,7 +354,8 @@ function SaleConfirmation({ sale, onAgain, terms }) {
     <section className="mx-auto max-w-xl rounded-3xl bg-cs-surface p-5 text-center shadow-cs-card sm:p-7">
       <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-cs-success-soft text-cs-success"><CircleCheck aria-hidden="true" size={28} /></span>
       <h2 className="mt-4 text-2xl font-extrabold">Pedido registrado</h2>
-      <p className="mt-1 text-[15px] text-cs-muted">{sale.customerName} · {sale.quantity} {inventoryQuantityLabel(sale.quantity, terms)} · {sale.fulfillmentMethod === 'delivery' ? 'Envío' : 'Retira en tienda'}</p>
+      <p className="mt-1 text-[15px] text-cs-muted">{sale.customerName} · {sale.quantity} {inventoryQuantityLabel(sale.quantity, terms)} · {sale.fulfillmentMethod === 'delivery' ? 'Envío' : sale.handedOver ? 'Entregado en tienda' : 'Retira en tienda'}</p>
+      {sale.deliveryNotice && <p role="alert" className="mt-3 rounded-2xl bg-cs-danger-soft p-3 text-sm font-semibold text-cs-danger">{sale.deliveryNotice}</p>}
       <p className="mt-4 text-[2rem] font-extrabold tabular-nums">{formatCurrency(sale.total)}</p>
       <div className="mt-4 space-y-3 rounded-2xl bg-cs-sunken p-4 text-left">
         {sale.items.map((item, index) => <div key={item.id}><p className="text-sm font-bold">{index + 1}. {item.category?.name} · {item.inventory?.baleCode}</p>{item.priceLines.map((line) => <p key={line.id} className="mt-1 flex justify-between text-sm text-cs-muted"><span>{line.quantity} × {formatCurrency(line.unitPrice)}</span><b className="text-cs-ink tabular-nums">{formatCurrency(line.quantity * line.unitPrice)}</b></p>)}</div>)}

@@ -54,6 +54,7 @@ const errors = []
 let baleRegistrationCalls = 0
 let baleRegistrationBody
 let saleRegistrationBody
+const deliveryStatusCalls = []
 let onboardingDraftCalls = 0
 let onboardingCompletionBody
 let accountRole = 'owner'
@@ -206,6 +207,11 @@ try {
     } else if (table === 'register_sale_with_items') {
       saleRegistrationBody = body
       result = { id: 'numeric-input-test-sale' }
+    } else if (table === 'update_sale_delivery_status') {
+      deliveryStatusCalls.push(body)
+      const order = orders.find((item) => item.id === body.p_sale_id)
+      if (order) order.delivery_status = body.p_delivery_status
+      result = { id: body.p_sale_id, delivery_status: body.p_delivery_status }
     } else if (table === 'update_sale_order') {
       const order = orders.find((item) => item.id === body.p_sale_id)
       const quantity = body.p_items.reduce((sum, item) => sum + item.price_lines.reduce((n, line) => n + line.quantity, 0), 0)
@@ -327,6 +333,9 @@ try {
   await page.getByRole('button', { name: 'Registrar pedido', exact: true }).click()
   await page.getByRole('heading', { name: 'Pedido registrado', exact: true }).waitFor()
   assert.deepEqual(saleRegistrationBody.p_items[0].price_lines, [{ quantity: 3, unit_price: 250 }])
+  // Venta de mostrador que el cliente se llevó: queda entregada, no "Por preparar".
+  assert.deepEqual(deliveryStatusCalls.at(-1), { p_sale_id: 'numeric-input-test-sale', p_delivery_status: 'delivered' })
+  await page.getByText(/Entregado en tienda/).waitFor()
   console.log('OK: precio y cantidad se vacian sin cero pegado y se envian como numeros al registrar.')
 
   await page.goto(origin + '/clientes/customer-1')

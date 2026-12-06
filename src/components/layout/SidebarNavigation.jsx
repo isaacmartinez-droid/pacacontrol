@@ -1,4 +1,4 @@
-import { LogOut, Store, UserRound } from 'lucide-react'
+import { LogOut, Plus, Store, UserRound } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { isNavigationItemActive, getNavigationItems } from './navigation'
 import { useAuth } from '../../context/AuthContext'
@@ -25,7 +25,19 @@ function SidebarNavigation() {
         </span>
       </Link>
 
-      <nav aria-label="Navegación principal" className="mt-8">
+      {/* Acción principal del negocio: vender, a un clic desde cualquier pantalla. */}
+      <Link
+        to="/ventas/nueva"
+        aria-label="Nueva venta"
+        title="Nueva venta"
+        aria-current={pathname === '/ventas/nueva' ? 'page' : undefined}
+        className="mt-6 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-cs-accent px-2 text-[15px] font-extrabold text-white shadow-[0_10px_24px_rgba(10,119,120,0.35)] transition hover:bg-cs-accent-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#9cc3ff] xl:px-4"
+      >
+        <Plus aria-hidden="true" size={20} strokeWidth={2.6} />
+        <span className="hidden xl:inline">Nueva venta</span>
+      </Link>
+
+      <nav aria-label="Navegación principal" className="mt-6">
         <ul className="space-y-1.5">
           {navigationItems.map((item) => {
             const Icon = item.icon
