@@ -37,6 +37,10 @@ La primera ejecución de las pruebas descarga los binarios de Postgres (~unos MB
 
 | Ruta | Estado |
 |---|---|
-| `GET /healthz` | listo |
-| `GET /v1/me` | listo |
-| Resto de la Fase B | según `openapi/openapi.yaml` y `spec/calculos.md` |
+| `GET /healthz`, `GET /v1/me` | listo |
+| `GET /v1/dashboard` | listo |
+| `GET /v1/sales`, `/v1/sales/{id}`, `/v1/purchases`, `/v1/purchases/{id}`, `/v1/customers`, `/v1/customers/{id}`, `/v1/expenses`, `/v1/inventory`, `/v1/settings` | listo, con paginación por cursor |
+| `GET /v1/alerts`, `/v1/cash-reconciliations`, `/v1/cash-reconciliations/preview`, `/v1/expenses/summary`, `/v1/daily-summaries`, `/v1/damaged-products`, `/v1/history` | listo |
+| Escrituras (Fase 2) | diseño en `spec/escrituras.md`; sin implementar |
+
+Los cálculos viven en `internal/finance` como funciones puras y se verifican contra los casos de oro de `spec/fixtures`, generados con el JS actual (`node spec/generate-fixtures.mjs --check`).

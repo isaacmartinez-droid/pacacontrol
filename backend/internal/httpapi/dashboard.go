@@ -19,11 +19,14 @@ type dashboardResponse struct {
 	AvailablePieces int64             `json:"availablePieces"`
 	DamagedPieces   int64             `json:"damagedPieces"`
 	AutomaticBaleID *string           `json:"automaticBaleId"`
-	// ActiveBale y RecentSales se completan cuando existan los mapeos de
-	// compras y ventas compartidos con /v1/purchases y /v1/sales.
-	ActiveBale  any   `json:"activeBale"`
-	RecentSales []any `json:"recentSales"`
+	// Mismos formatos que /v1/purchases/{id} y /v1/sales.
+	ActiveBale  *purchaseWithFinancials `json:"activeBale"`
+	RecentSales []saleDTO               `json:"recentSales"`
 }
+
+// dashboardRecentSales es el máximo que fija el contrato; el resto se pide a
+// /v1/sales?baleId=.
+const dashboardRecentSales = 5
 
 // dashboardClock es reemplazable en pruebas.
 var dashboardClock = time.Now
@@ -78,10 +81,30 @@ func (s *Server) getDashboard(w http.ResponseWriter, r *http.Request) {
 		resp = dashboardResponse{
 			Date: rng.End, Period: period, StartDate: rng.Start,
 			Financials:      finance.CalculateDashboard(in, period, reference, baleID, loc),
-			AvailablePieces: pieces, DamagedPieces: damaged, RecentSales: []any{},
+			AvailablePieces: pieces, DamagedPieces: damaged, RecentSales: []saleDTO{},
 		}
 		if b, ok := finance.ActiveBale(in.Bales, ""); ok {
 			resp.AutomaticBaleID = &b.ID
+		}
+		active, ok := finance.ActiveBale(in.Bales, baleID)
+		if !ok {
+			return nil
+		}
+		// Misma transacción Snapshot: la compra y sus ventas coinciden con
+		// los indicadores.
+		purchases, _, err := loadPurchasesWithFinancials(r.Context(), tx, []string{active.ID})
+		if err != nil {
+			return err
+		}
+		if len(purchases) == 1 {
+			resp.ActiveBale = &purchases[0]
+		}
+		sales, err := loadSales(r.Context(), tx, saleQuery{BaleID: active.ID, Limit: dashboardRecentSales})
+		if err != nil {
+			return err
+		}
+		if sales != nil {
+			resp.RecentSales = sales
 		}
 		return nil
 	})

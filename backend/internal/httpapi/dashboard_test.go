@@ -109,6 +109,36 @@ func TestDashboard(t *testing.T) {
 		}
 	})
 
+	t.Run("compra activa y sus últimos pedidos", func(t *testing.T) {
+		_, body := do(t, http.MethodGet, "/v1/dashboard?period=today", token(t, dashOwner, nil))
+		active, ok := body["activeBale"].(map[string]any)
+		if !ok {
+			t.Fatalf("falta activeBale: %v", body["activeBale"])
+		}
+		if active["id"] != body["automaticBaleId"] {
+			t.Errorf("sin baleId, la compra activa debe ser la automática: %v vs %v", active["id"], body["automaticBaleId"])
+		}
+		f := active["financials"].(map[string]any)
+		// 2×150 + 1×200 vendidos; lo cobrado de la compra es 300 + 50 × 200/200.
+		if f["investment"] != "1000.00" || f["revenue"] != "500.00" || f["collected"] != "350.00" || f["investmentRemaining"] != "650.00" {
+			t.Errorf("finanzas de la compra: %v", f)
+		}
+		sales := body["recentSales"].([]any)
+		if len(sales) != 2 {
+			t.Fatalf("esperaba 2 pedidos recientes, hay %d", len(sales))
+		}
+	})
+
+	t.Run("sin compras no hay compra activa", func(t *testing.T) {
+		_, body := do(t, http.MethodGet, "/v1/dashboard", token(t, dashOther, nil))
+		if body["activeBale"] != nil || body["automaticBaleId"] != nil {
+			t.Errorf("no debía haber compra activa: %v", body["activeBale"])
+		}
+		if sales, ok := body["recentSales"].([]any); !ok || len(sales) != 0 {
+			t.Errorf("recentSales debe ser una lista vacía, no %v", body["recentSales"])
+		}
+	})
+
 	t.Run("período por defecto de las preferencias", func(t *testing.T) {
 		_, body := do(t, http.MethodGet, "/v1/dashboard", token(t, dashOwner, nil))
 		if body["period"] != "month" {

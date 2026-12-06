@@ -248,34 +248,23 @@ func loadBaleInventory(ctx context.Context, tx pgx.Tx, where string, args ...any
 	return out, rows.Err()
 }
 
-// calculatePurchaseFinancials replica calculateBaleFinancials de
-// src/utils/baleFinancials.js. inventory son los lotes de la compra (todos);
-// operatingExpenses, la suma de gastos con ese baleId.
+// calculatePurchaseFinancials adapta los datos de la compra a
+// finance.CalculateBaleFinancials, la única implementación de la fórmula,
+// verificada contra los casos de oro de bales.json. inventory son los lotes
+// de la compra (todos); operatingExpenses, la suma de gastos con ese baleId.
 func calculatePurchaseFinancials(p purchaseDTO, inventory []baleInventoryDTO, operatingExpenses finance.Money) purchaseFinancials {
-	f := purchaseFinancials{
-		Investment:        p.PurchaseCost.Add(p.AcquisitionTransport).Add(p.OtherExpenses),
-		OperatingExpenses: operatingExpenses,
-		Revenue:           p.CurrentRevenue,
-		Collected:         p.CollectedAmount,
-	}
-	cost := f.Investment.Add(f.OperatingExpenses)
-	f.Pending = finance.MaxMoney(finance.Zero, f.Revenue.Sub(f.Collected))
-	f.Target = cost.Add(p.TargetProfitAmount)
-	f.InvestmentRemaining = finance.MaxMoney(finance.Zero, f.Investment.Sub(f.Collected))
-	f.TargetRemaining = finance.MaxMoney(finance.Zero, f.Target.Sub(f.Revenue))
-	f.CashResult = f.Collected.Sub(cost)
-	f.Result = f.Revenue.Sub(cost)
-	remaining := finance.Zero
+	stock := make([]finance.BaleStock, 0, len(inventory))
 	for _, line := range inventory {
-		if line.BaleID == p.ID {
-			remaining = remaining.Add(line.RecommendedUnitPrice.MulInt(line.AvailablePieces))
-		}
+		stock = append(stock, finance.BaleStock{BaleID: line.BaleID, AvailablePieces: line.AvailablePieces, RecommendedUnitPrice: line.RecommendedUnitPrice})
 	}
-	f.ProjectedProfit = f.Result.Add(remaining)
-	if p.AvailablePieces > 0 {
-		f.RequiredAveragePrice = f.TargetRemaining.Div(finance.MoneyFromInt(p.AvailablePieces))
-	}
-	return f
+	f := finance.CalculateBaleFinancials(finance.BaleResults{
+		Bale: finance.Bale{
+			ID: p.ID, AvailablePieces: p.AvailablePieces,
+			PurchaseCost: p.PurchaseCost, Transport: p.AcquisitionTransport, OtherExpenses: p.OtherExpenses,
+		},
+		CurrentRevenue: p.CurrentRevenue, CollectedAmount: p.CollectedAmount, TargetProfitAmount: p.TargetProfitAmount,
+	}, stock, []finance.Expense{{BaleID: p.ID, Amount: operatingExpenses}})
+	return purchaseFinancials(f)
 }
 
 // loadPurchasesWithFinancials devuelve las compras pedidas con sus finanzas e
