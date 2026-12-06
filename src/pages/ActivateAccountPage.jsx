@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { BrandWordmark } from '../components/common/BrandLogo'
 import { useAuth } from '../context/AuthContext'
-import { getSupabaseClient } from '../lib/supabaseClient'
+import { invokeAccountAccess as invokeActivation } from '../lib/accountAccessApi'
 
 function ActivateAccountPage() {
   const [searchParams] = useSearchParams()
@@ -110,17 +110,6 @@ function ActivateAccountPage() {
       </section>
     </main>
   )
-}
-
-async function invokeActivation(body) {
-  const { data, error } = await getSupabaseClient().functions.invoke('activate-account', { body })
-  if (!error) return data
-  let message = error.message
-  try {
-    const payload = await error.context?.json()
-    if (payload?.error) message = payload.error
-  } catch { /* La respuesta no incluía JSON. */ }
-  throw new Error(message || 'No pudimos comunicarnos con el servicio de activación.')
 }
 
 export default ActivateAccountPage

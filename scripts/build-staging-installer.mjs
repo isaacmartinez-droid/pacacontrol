@@ -19,7 +19,8 @@ begin
         'business_history', 'sale_additional_payments', 'push_subscriptions',
         'push_dispatch_state', 'monthly_expense_commitments', 'admin_account_events',
         'cash_reconciliations', 'bale_other_expense_items',
-        'business_templates', 'business_profiles', 'account_invitations')
+        'business_templates', 'business_profiles', 'account_invitations',
+        'password_reset_links')
   ) then
     raise exception 'Instalación cancelada: la base ya tiene objetos de la app. Usa solo el proyecto de pruebas vacío.';
   end if;

@@ -10,6 +10,7 @@ function AuthPage() {
   const [isRegistering, setIsRegistering] = useState(false)
   const [form, setForm] = useState({ username: '', firstName: '', lastName: '', password: '', accessCode: '', acceptedLegal: false })
   const [showPassword, setShowPassword] = useState(false)
+  const [showRecoveryHelp, setShowRecoveryHelp] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -111,6 +112,16 @@ function AuthPage() {
                     Contraseña
                     <span className="relative mt-2 block"><input className="auth-input pr-12" type={showPassword ? 'text' : 'password'} minLength="6" autoComplete={isRegistering ? 'new-password' : 'current-password'} value={form.password} required onChange={(event) => update('password', event.target.value)} /><button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'} className="auth-icon-button absolute inset-y-0 right-0 grid w-12 place-items-center rounded-r-2xl text-cs-muted hover:text-cs-ink">{showPassword ? <EyeOff aria-hidden="true" size={19} /> : <Eye aria-hidden="true" size={19} />}</button></span>
                   </label>
+                  {!isRegistering && (
+                    <div className="-mt-2">
+                      <button type="button" aria-expanded={showRecoveryHelp} aria-controls="password-recovery-help" onClick={() => setShowRecoveryHelp((value) => !value)} className="flex min-h-11 items-center text-sm font-bold text-cs-accent hover:underline">¿Olvidaste tu contraseña?</button>
+                      {showRecoveryHelp && (
+                        <p id="password-recovery-help" className="rounded-2xl bg-cs-sunken p-4 text-sm leading-6 text-cs-muted">
+                          Pide a quien te dio acceso a ControlShop un <strong className="font-bold text-cs-ink">enlace para crear una contraseña nueva</strong>. Lo abres en este teléfono o computadora, escribes la nueva y entras. Tus datos no se pierden.
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   {error && <p role="alert" className="flex gap-2 rounded-2xl bg-cs-danger-soft p-3 text-sm font-semibold text-cs-danger"><CircleAlert aria-hidden="true" className="shrink-0" size={18} />{error}</p>}
                   {message && <p role="status" className="rounded-2xl bg-cs-success-soft p-3 text-sm font-semibold text-cs-success">{message}</p>}

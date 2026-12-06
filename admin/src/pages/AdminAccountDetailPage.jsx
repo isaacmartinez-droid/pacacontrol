@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { formatCurrency } from '../../../src/utils/currency'
 import { useAdminData } from '../AdminDataContext'
-import { accessLabels, accessOptions, accountDraftHasChanges, accountIdentifier, createAccountDraft, deriveAccountHealth, deriveAdoption, eventLabels, planLabels, planOptions, suspensionReasonLabels, suspensionReasonOptions } from '../adminAccounts'
+import { accessLabels, accessOptions, accountDraftHasChanges, canResetPassword, accountIdentifier, createAccountDraft, deriveAccountHealth, deriveAdoption, eventLabels, planLabels, planOptions, suspensionReasonLabels, suspensionReasonOptions } from '../adminAccounts'
+import PasswordResetPanel from '../components/PasswordResetPanel'
 import SupportPanel from '../components/SupportPanel'
 import { AccessBadge, EmptyPanel, ErrorPanel, HealthBadge, InfoItem, LoadingPanel, PageHeading, formatAdminDate } from '../components/AdminUi'
 
@@ -81,6 +82,8 @@ function AdminAccountDetailPage() {
           </section>
 
           <SupportPanel account={account} />
+
+          {canResetPassword(account) && <PasswordResetPanel account={account} onCreated={reload} />}
 
           <section className="rounded-2xl bg-white p-5 shadow-soft ring-1 ring-slate-100">
             <h2 className="text-lg font-extrabold text-slate-950">Cumplimiento</h2>

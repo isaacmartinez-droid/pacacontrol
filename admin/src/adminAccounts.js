@@ -38,6 +38,27 @@ export const eventLabels = {
   role_changed: 'Cambio de rol',
   support_session_started: 'Modo soporte abierto',
   support_session_ended: 'Modo soporte cerrado',
+  account_activated: 'Cuenta activada',
+  password_reset_link_created: 'Enlace de nueva contraseña creado',
+  password_reset_completed: 'Contraseña restablecida',
+}
+
+export function canResetPassword(account) {
+  return account.accountRole !== 'admin' && account.servicePlan !== 'internal' && account.accessStatus !== 'closed'
+}
+
+export function buildPasswordResetUrl(customerAppUrl, token) {
+  const base = String(customerAppUrl ?? '').replace(/\/$/, '')
+  return base && token ? `${base}/restablecer/${encodeURIComponent(token)}` : ''
+}
+
+export function buildPasswordResetMessage({ url, username, expiresLabel }) {
+  return `Hola. Este es tu enlace para crear una nueva contraseña en ControlShop:
+${url}
+
+Tu usuario sigue siendo ${username}. Tus datos no cambian.
+
+El enlace es personal, vence ${expiresLabel} y solo puede usarse una vez. Si no lo pediste, avísanos.`
 }
 
 export function mapAccount(row) {
