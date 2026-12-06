@@ -10,6 +10,7 @@ const AdminAccountDetailPage = lazy(() => import('./pages/AdminAccountDetailPage
 const AdminAccountsPage = lazy(() => import('./pages/AdminAccountsPage'))
 const AdminNewAccountPage = lazy(() => import('./pages/AdminNewAccountPage'))
 const AdminAlertsPage = lazy(() => import('./pages/AdminAlertsPage'))
+const AdminFollowUpPage = lazy(() => import('./pages/AdminFollowUpPage'))
 const AdminBillingPage = lazy(() => import('./pages/AdminBillingPage'))
 const AdminOverviewPage = lazy(() => import('./pages/AdminOverviewPage'))
 const AdminSystemPage = lazy(() => import('./pages/AdminSystemPage'))
@@ -27,6 +28,7 @@ function AdminApp() {
             <Route path="cuentas/nueva" element={<LazyPage><AdminNewAccountPage /></LazyPage>} />
             <Route path="cuentas/:accountId" element={<LazyPage><AdminAccountDetailPage /></LazyPage>} />
             <Route path="cuentas/:accountId/soporte/:sessionId" element={<LazyPage><AdminSupportPage /></LazyPage>} />
+            <Route path="seguimiento" element={<LazyPage><AdminFollowUpPage /></LazyPage>} />
             <Route path="alertas" element={<LazyPage><AdminAlertsPage /></LazyPage>} />
             <Route path="cobros" element={<LazyPage><AdminBillingPage /></LazyPage>} />
             <Route path="sistema" element={<LazyPage><AdminSystemPage /></LazyPage>} />

@@ -1,6 +1,6 @@
 import { Check, CircleAlert, Clipboard, KeyRound, LoaderCircle, MessageCircle, Send, UserPlus, XCircle } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { getSupabaseClient } from '../../../src/lib/supabaseClient'
 import { LEGAL_TERMS_VERSION, PRIVACY_VERSION } from '../../../src/legal/legalContent'
 import { EmptyPanel, PageHeading, formatAdminDate } from '../components/AdminUi'
@@ -12,7 +12,14 @@ const initialForm = {
 }
 
 function AdminNewAccountPage() {
-  const [form, setForm] = useState(initialForm)
+  const [searchParams] = useSearchParams()
+  // Desde Seguimiento se puede volver a invitar con los datos ya llenos.
+  const [form, setForm] = useState(() => ({
+    ...initialForm,
+    ownerName: searchParams.get('nombre') ?? '',
+    username: searchParams.get('usuario') ?? '',
+    contactPhone: searchParams.get('telefono') ?? '',
+  }))
   const [invitations, setInvitations] = useState([])
   const [created, setCreated] = useState(null)
   const [error, setError] = useState('')

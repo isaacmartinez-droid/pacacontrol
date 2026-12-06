@@ -1,4 +1,4 @@
-import { BellRing, Building2, CreditCard, Gauge, HeartPulse, LoaderCircle, LogOut, Menu, X } from 'lucide-react'
+import { BellRing, Building2, CreditCard, Gauge, HeartPulse, LoaderCircle, LogOut, Menu, MessagesSquare, X } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { BrandSymbol } from '../../src/components/common/BrandLogo'
@@ -7,6 +7,7 @@ import { useAuth } from '../../src/context/AuthContext'
 const navigation = [
   { to: '/', label: 'Resumen', icon: Gauge, end: true },
   { to: '/cuentas', label: 'Cuentas', icon: Building2 },
+  { to: '/seguimiento', label: 'Seguimiento', icon: MessagesSquare },
   { to: '/alertas', label: 'Alertas', icon: BellRing },
   { to: '/cobros', label: 'Cobros', icon: CreditCard },
   { to: '/sistema', label: 'Sistema', icon: HeartPulse },
