@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BadgeDollarSign, CircleCheck, PackageCheck, PackagePlus, Plus, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import DraftNotice from '../components/common/DraftNotice'
 import PageHeader from '../components/common/PageHeader'
 import { formatCurrency } from '../utils/currency'
 import { usePacaData } from '../context/PacaDataContext'
 import { recordedCategories } from '../utils/recordedPreferences'
 import { getBusinessDateKey } from '../utils/dashboardFinancials'
 import { getBusinessTerms } from '../utils/businessProfile'
+import { useFormDraft, useSavedDraft } from '../hooks/useFormDraft'
+import { isPurchaseDraft, purchaseHasContent } from '../lib/formDrafts'
 import {
   calculateBaseRecommendedPrice,
   calculateRecommendedPrice,
@@ -36,11 +39,13 @@ const initialForm = (settings = {}) => ({
 
 function NewBalePage() {
   const { data, createBale, isLoading } = usePacaData()
-  const [form, setForm] = useState(() => initialForm(data.settings))
-  const [settingsApplied, setSettingsApplied] = useState(false)
+  const savedDraft = useSavedDraft('purchase', isPurchaseDraft)
+  const [form, setForm] = useState(() => ({ ...initialForm(data.settings), ...savedDraft?.form }))
+  const [settingsApplied, setSettingsApplied] = useState(Boolean(savedDraft))
   const [formError, setFormError] = useState('')
   const [registeredBale, setRegisteredBale] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
+  const draft = useFormDraft('purchase', savedDraft, { form, hasContent: purchaseHasContent(form), paused: isSaving || Boolean(registeredBale) })
   const terms = getBusinessTerms(data.businessProfile)
 
   useEffect(() => {
@@ -119,6 +124,13 @@ function NewBalePage() {
     otherExpenseItems: current.otherExpenseItems.filter((item) => item.id !== id),
   }))
 
+  function startNewPurchase() {
+    draft.clear()
+    setRegisteredBale(null)
+    setFormError('')
+    setForm(initialForm(data.settings))
+  }
+
   async function submit(event) {
     event.preventDefault()
     const purchaseCost = Number(form.purchaseCost) || 0
@@ -162,6 +174,7 @@ function NewBalePage() {
     }
 
     setIsSaving(true)
+    draft.markSubmitted()
     try {
       const bale = await createBale({
         purchaseDate: form.purchaseDate,
@@ -172,19 +185,22 @@ function NewBalePage() {
         targetProfitAmount,
         categoryEntries,
       })
+      draft.clear()
       setRegisteredBale({ ...bale, ...totals, categoryEntries })
     } catch (error) {
+      draft.markFailed(error)
       setFormError(error.message || `No fue posible registrar ${terms.purchaseSingularLower}.`)
     } finally {
       setIsSaving(false)
     }
   }
 
-  if (registeredBale) return <Confirmation bale={registeredBale} terms={terms} onAgain={() => { setRegisteredBale(null); setForm(initialForm(data.settings)) }} />
+  if (registeredBale) return <Confirmation bale={registeredBale} terms={terms} onAgain={startNewPurchase} />
 
   return <div>
     <PageHeader eyebrow="Nueva inversión" title={`Registrar ${terms.purchaseSingularLower}`} description="Registra costos, categorías y cantidades para calcular precios recomendados." backTo="/pacas" />
     <div className="page-content py-6 md:py-8">
+      <DraftNotice notice={draft.notice} listPath="/pacas" listLabel={`Ver ${terms.purchasePluralLower}`} onDiscard={startNewPurchase} disabled={isSaving} />
       <form className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(19rem,0.65fr)] lg:gap-8" onSubmit={submit}>
         <div className="space-y-5">
           <section className="rounded-3xl bg-white p-5 shadow-soft ring-1 ring-slate-100 sm:p-6">

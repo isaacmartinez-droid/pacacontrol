@@ -70,7 +70,14 @@ export async function fetchSale(api, id) {
   }
 }
 
-// Todas las compras: alimentan los selectores.
+// Lo mínimo de cada compra para los selectores, de la más reciente a la más
+// antigua, como en el resto de la app.
+export async function fetchPurchaseOptions(api) {
+  const { items } = await api.get('/v1/purchases/options')
+  return items.map((item) => moneyFields(item, ['investment'])).sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate))
+}
+
+// Todas las compras con sus importes.
 export async function fetchPurchases(api) {
   const items = []
   let cursor = null

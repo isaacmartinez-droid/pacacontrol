@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabaseClient'
 import { disableDevicePush, readPushBinding } from '../lib/devicePush'
+import { clearDrafts } from '../lib/formDrafts'
 import { LEGAL_TERMS_VERSION, PRIVACY_VERSION } from '../legal/legalContent'
 
 const AuthContext = createContext(null)
@@ -46,6 +47,9 @@ export function AuthProvider({ children }) {
   const [isProfileLoading, setIsProfileLoading] = useState(false)
   const [profileError, setProfileError] = useState('')
   const inactivityTimerRef = useRef(null)
+  const verifiedUserId = useRef(null)
+
+  useEffect(() => { verifiedUserId.current = profile?.id ?? null }, [profile])
 
   const loadProfile = useCallback(async (userId) => {
     if (!userId) {
@@ -131,13 +135,21 @@ export function AuthProvider({ children }) {
       return undefined
     }
 
+    // Supabase entrega otra sesión al renovar el token y cada vez que se vuelve
+    // a la app. Si ya verificamos a este usuario, se comprueba en segundo plano:
+    // mostrar "Verificando…" desmontaría la pantalla y borraría lo escrito.
+    const isVerified = verifiedUserId.current === session.user.id
     let cancelled = false
-    setIsProfileLoading(true)
-    setProfileError('')
+    if (!isVerified) {
+      setIsProfileLoading(true)
+      setProfileError('')
+    }
 
     fetchProfile(session.user.id)
       .then(({ data, error }) => {
         if (cancelled) return
+        // Sin señal se conserva el perfil; la base sigue validando cada acción.
+        if (error && isVerified) return
         if (error) {
           setProfile(null)
           setProfileError(error.message)
@@ -203,6 +215,7 @@ export function AuthProvider({ children }) {
         await disableDevicePush(getSupabaseClient()).catch(() => {})
         const { error } = await getSupabaseClient().auth.signOut()
         if (error) throw error
+        clearDrafts(session?.user?.id)
       },
     }),
     [isLoading, isProfileLoading, loadProfile, profile, profileError, session],

@@ -137,7 +137,7 @@ function DashboardPage() {
               <select value={activeBales.some((bale) => bale.id === selectedBaleId) ? selectedBaleId : ''} onChange={(event) => setSelectedBaleId(event.target.value)} className="sale-input mt-2 max-w-md">
                 {activeBales.length > 0 && <option value="">{automaticBale ? `Automática: ${automaticBale.code} · ${automaticBale.availablePieces > 0 ? 'más antigua con existencias' : 'sin existencias'}` : 'Automática'}</option>}
                 {!activeBales.length && <option value="">Sin registros activos</option>}
-                {activeBales.map((bale) => <option key={bale.id} value={bale.id}>{bale.code} · {formatCurrency(bale.purchaseCost + bale.acquisitionTransport + bale.otherExpenses)}</option>)}
+                {activeBales.map((bale) => <option key={bale.id} value={bale.id}>{bale.code} · {formatCurrency(bale.investment ?? bale.purchaseCost + bale.acquisitionTransport + bale.otherExpenses)}</option>)}
               </select>
             </label>
             <p className="mt-2 text-xs text-slate-500">Hoy, semana y mes filtran ganancia, ventas, cobros y gastos por fecha (semana desde el lunes, hora de Nicaragua). Existencias, valor del inventario, daños, saldos y entregas pendientes muestran el estado actual; inversión y recuperación, el acumulado del registro elegido. La reserva es un presupuesto mensual.</p>

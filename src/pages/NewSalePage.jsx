@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, CircleCheck, CreditCard, PackageCheck, PackageX, Plus, ShoppingBag, Store, Trash2, Truck, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import DraftNotice from '../components/common/DraftNotice'
 import EmptyState from '../components/common/EmptyState'
 import PageHeader from '../components/common/PageHeader'
 import { formatCurrency } from '../utils/currency'
 import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms, inventoryQuantityLabel } from '../utils/businessProfile'
 import { summarizePriceLines } from '../utils/pricing'
+import { useFormDraft, useSavedDraft } from '../hooks/useFormDraft'
+import { isSaleDraft, saleHasContent } from '../lib/formDrafts'
 
 export const paymentMethods = [
   { id: 'cash', label: 'Efectivo' },
@@ -17,8 +20,8 @@ export const paymentMethods = [
 
 const blankPriceLine = (unitPrice = '') => ({ id: crypto.randomUUID(), quantity: 1, unitPrice })
 const blankItem = (categoryId = '') => ({ id: crypto.randomUUID(), categoryId, baleInventoryId: '', priceLines: [blankPriceLine()] })
-const initialSaleForm = (settings = {}) => ({
-  items: [blankItem()],
+const initialSaleForm = (settings = {}, categoryId = '') => ({
+  items: [blankItem(categoryId)],
   customerId: 'walk-in',
   newCustomerName: '',
   newCustomerPhone: '',
@@ -34,11 +37,13 @@ function NewSalePage() {
   const { data, registerSale, createCustomer, isLoading, error } = usePacaData()
   const terms = getBusinessTerms(data.businessProfile)
   const categories = useMemo(() => data.categories.filter((category) => category.availablePieces > 0), [data.categories])
-  const [form, setForm] = useState(() => initialSaleForm(data.settings))
-  const [settingsApplied, setSettingsApplied] = useState(false)
+  const savedDraft = useSavedDraft('sale', isSaleDraft)
+  const [form, setForm] = useState(() => ({ ...initialSaleForm(data.settings), ...savedDraft?.form }))
+  const [settingsApplied, setSettingsApplied] = useState(Boolean(savedDraft))
   const [formError, setFormError] = useState('')
   const [completedSale, setCompletedSale] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
+  const draft = useFormDraft('sale', savedDraft, { form, hasContent: saleHasContent(form), paused: isSaving || Boolean(completedSale) })
 
   useEffect(() => {
     if (!isLoading && !settingsApplied) {
@@ -149,6 +154,13 @@ function NewSalePage() {
     }))
   }
 
+  function startNewSale() {
+    draft.clear()
+    setCompletedSale(null)
+    setFormError('')
+    setForm(initialSaleForm(data.settings, categories[0]?.id))
+  }
+
   async function handleSubmit(event) {
     event.preventDefault()
     if (!calculatedItems.length) return setFormError('Agrega al menos un artículo.')
@@ -166,11 +178,14 @@ function NewSalePage() {
     if (form.paymentStatus === 'partial' && (!(firstPayment > 0) || firstPayment >= total)) return setFormError('El primer pago debe ser mayor que cero y menor que el total.')
 
     setIsSaving(true)
+    draft.markSubmitted()
     try {
       let customerId = form.customerId
       if (customerId === 'new') {
         const customer = await createCustomer({ name: form.newCustomerName, phone: form.newCustomerPhone, isPriority: false })
         customerId = customer.id
+        // Si la venta falla, el reintento usa este cliente en vez de crear otro.
+        setForm((current) => ({ ...current, customerId: customer.id }))
       }
       await registerSale({
         items: calculatedItems.map((item) => ({ categoryId: item.categoryId, baleInventoryId: item.baleInventoryId, priceLines: item.normalizedPriceLines })),
@@ -182,6 +197,7 @@ function NewSalePage() {
         paymentMethod: form.paymentMethod,
         paidAmount: firstPayment,
       })
+      draft.clear()
       setCompletedSale({
         customerName, fulfillmentMethod: form.fulfillmentMethod, items: calculatedItems,
         quantity, total, firstPayment, balance,
@@ -189,18 +205,20 @@ function NewSalePage() {
         estimatedProfit,
       })
     } catch (saveError) {
+      draft.markFailed(saveError)
       setFormError(saveError.message || 'No fue posible registrar la venta.')
     } finally {
       setIsSaving(false)
     }
   }
 
-  if (completedSale) return <div><PageHeader eyebrow="Salida de inventario" title="Registrar venta" backTo="/ventas" /><div className="page-content py-6"><SaleConfirmation sale={completedSale} terms={terms} onAgain={() => { setCompletedSale(null); setForm(initialSaleForm(data.settings)) }} /></div></div>
+  if (completedSale) return <div><PageHeader eyebrow="Salida de inventario" title="Registrar venta" backTo="/ventas" /><div className="page-content py-6"><SaleConfirmation sale={completedSale} terms={terms} onAgain={startNewSale} /></div></div>
   const hasInventory = categories.length > 0
 
   return <div>
     <PageHeader eyebrow="Salida de inventario" title="Registrar venta" description="Agrega todos los artículos del pedido, su forma de entrega y el primer pago." backTo="/ventas" />
     <div className="page-content py-6 md:py-8">
+      <DraftNotice notice={draft.notice} listPath="/ventas" listLabel="Ver pedidos" onDiscard={startNewSale} disabled={isSaving} />
       {!isLoading && !error && !hasInventory ? <EmptyState icon={PackageX} title="No hay inventario disponible para vender" description={`Registra primero ${terms.purchaseSingularLower} con inventario.`} action={{ to: '/pacas/nueva', label: `Registrar ${terms.purchaseSingularLower}` }} /> :
       <form className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(19rem,0.65fr)] lg:gap-8" onSubmit={handleSubmit}>
         <div className="space-y-5">

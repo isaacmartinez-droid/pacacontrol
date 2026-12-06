@@ -1,6 +1,6 @@
 import { usePacaData } from '../context/PacaDataContext'
 import { isApiConfigured } from '../lib/api'
-import { fetchDashboard, fetchPurchases } from '../lib/apiResources'
+import { fetchDashboard, fetchPurchaseOptions } from '../lib/apiResources'
 import { getActiveBale, getBaleSales } from '../utils/baleFinancials'
 import { calculateDashboardFinancials } from '../utils/dashboardFinancials'
 import { useApiQuery } from './useApiQuery'
@@ -25,7 +25,7 @@ function useContextDashboard(period, baleId) {
 
 function useApiDashboard(selectedPeriod, baleId) {
   const dashboard = useApiQuery('dashboard', { period: selectedPeriod, baleId }, fetchDashboard, { keepPrevious: true })
-  const purchases = useApiQuery('purchases', {}, fetchPurchases)
+  const purchases = useApiQuery('purchaseOptions', {}, fetchPurchaseOptions)
   const activeBales = (purchases.data ?? []).filter((bale) => !bale.isArchived)
   const { data } = dashboard
   return {

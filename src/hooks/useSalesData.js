@@ -1,6 +1,6 @@
 import { usePacaData } from '../context/PacaDataContext'
 import { isApiConfigured } from '../lib/api'
-import { fetchMoreSales, fetchPurchases, fetchSale, fetchSales, SALES_PAGE_SIZE } from '../lib/apiResources'
+import { fetchMoreSales, fetchPurchaseOptions, fetchSale, fetchSales, SALES_PAGE_SIZE } from '../lib/apiResources'
 import { getBaleSales } from '../utils/baleFinancials'
 import { useApiQuery } from './useApiQuery'
 
@@ -24,7 +24,7 @@ function loadSales(api, filters, current) {
 
 function useApiSales({ baleId, archived, selectedId }) {
   const list = useApiQuery('sales', { baleId: baleId ?? '', archived }, loadSales)
-  const purchases = useApiQuery('purchases', {}, fetchPurchases)
+  const purchases = useApiQuery('purchaseOptions', {}, fetchPurchaseOptions)
   const selected = useApiQuery('sale', { id: selectedId ?? '' }, (api, { id }) => fetchSale(api, id), { enabled: Boolean(selectedId) })
   const belongsToBale = !baleId || selected.data?.items.some((item) => item.baleId === baleId)
   return {
