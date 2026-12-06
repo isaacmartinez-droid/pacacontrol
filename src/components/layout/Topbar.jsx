@@ -32,11 +32,11 @@ function Topbar({ eyebrow, title, description, backTo }) {
   return (
     <header className="relative z-30 bg-brand-950 text-white">
       <div aria-hidden="true" className="absolute -right-12 -top-16 size-40 rounded-full border-[28px] border-white/5" />
-      <div className="page-frame relative px-4 py-4 sm:px-5 md:px-8 md:py-5 xl:px-10">
+      <div className="page-frame app-header relative px-4 pb-4 sm:px-5 md:pb-5 md:px-8 xl:px-10">
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
             {backTo ? (
-              <Link to={backTo} aria-label="Regresar" title="Regresar" className="grid size-10 shrink-0 place-items-center rounded-2xl bg-white/10 text-brand-100 transition hover:bg-white/15 hover:text-white active:scale-95">
+              <Link to={backTo} aria-label="Regresar" title="Regresar" className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/10 text-brand-100 transition hover:bg-white/15 hover:text-white active:scale-95">
                 <ArrowLeft aria-hidden="true" size={20} />
               </Link>
             ) : (
@@ -46,7 +46,7 @@ function Topbar({ eyebrow, title, description, backTo }) {
             )}
             <div className="min-w-0">
               {eyebrow && <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-200">{eyebrow}</p>}
-              <h1 className="truncate text-xl font-extrabold tracking-tight text-white md:text-2xl">{title}</h1>
+              <h1 className="truncate focus:outline-none text-xl font-extrabold tracking-tight text-white md:text-2xl">{title}</h1>
             </div>
           </div>
 
@@ -58,7 +58,7 @@ function Topbar({ eyebrow, title, description, backTo }) {
               aria-expanded={showNotifications}
               aria-controls="notifications-panel"
               onClick={() => setShowNotifications((open) => !open)}
-              className="relative grid size-10 place-items-center rounded-2xl bg-white/10 text-white transition hover:bg-white/15 active:scale-95"
+              className="relative grid size-11 place-items-center rounded-2xl bg-white/10 text-white transition hover:bg-white/15 active:scale-95"
             >
               <Bell aria-hidden="true" size={19} />
               {unreadCount > 0 && <span className="absolute -right-1 -top-1 grid min-w-4 place-items-center rounded-full bg-coral-500 px-1 text-[0.62rem] font-extrabold leading-4 text-white ring-2 ring-brand-950">{unreadCount > 99 ? '99+' : unreadCount}</span>}
@@ -72,7 +72,7 @@ function Topbar({ eyebrow, title, description, backTo }) {
                     <p className="mt-0.5 text-xs text-slate-500">{notifications.length} activas · {unreadCount} sin leer</p>
                   </div>
                   {unreadCount > 0 && (
-                    <button type="button" onClick={markAllAsRead} className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs font-bold text-brand-700 hover:bg-brand-50">
+                    <button type="button" onClick={markAllAsRead} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-bold text-brand-700 hover:bg-brand-50">
                       <CheckCheck aria-hidden="true" size={15} /> Leer todas
                     </button>
                   )}

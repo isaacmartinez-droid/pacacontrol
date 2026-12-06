@@ -89,7 +89,7 @@ function SalesPage() {
             <Link to={salesPath()} className={`rounded-xl px-4 py-3 text-sm font-bold ${!showArchived ? 'bg-brand-900 text-white' : 'bg-white text-brand-900'}`}>Pedidos vigentes</Link>
             <Link to={salesPath(true)} className={`rounded-xl px-4 py-3 text-sm font-bold ${showArchived ? 'bg-brand-900 text-white' : 'bg-white text-brand-900'}`}>{terms.purchasePlural} en archivo</Link>
           </nav>
-          {selectedSale && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-50 p-4 text-sm text-brand-800"><span>El pedido seleccionado aparece primero; los demás continúan debajo.</span><Link to={salesPath(showArchived)} className="font-bold underline">Quitar selección</Link></div>}
+          {selectedSale && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-50 p-4 text-sm text-brand-800"><span>El pedido seleccionado aparece primero; los demás continúan debajo.</span><Link to={salesPath(showArchived)} className="inline-flex min-h-11 items-center font-bold underline">Quitar selección</Link></div>}
           <div className="mb-3">
             <h2 id="sales-list-title" className="text-lg font-extrabold text-slate-900">
               {baleId ? `Pedidos de ${selectedBale?.code ?? 'la compra seleccionada'}` : showArchived ? `Historial de ${terms.purchasePluralLower} en archivo` : `Pedidos de ${terms.purchasePluralLower} vigentes`}
@@ -117,7 +117,7 @@ function SalesPage() {
               />
             ))}
           </div>
-          {list.hasMore && <button type="button" disabled={list.isFetching} onClick={list.loadMore} className="mt-4 min-h-12 w-full rounded-2xl bg-white px-5 text-brand-900 ring-1 ring-brand-200 disabled:opacity-60 sm:w-auto">{list.isFetching ? 'Cargando…' : 'Cargar más pedidos'}</button>}
+          {list.hasMore && <button type="button" disabled={list.isFetching} onClick={list.loadMore} className="mt-4 min-h-12 w-full rounded-2xl bg-white px-5 text-sm font-bold text-brand-900 ring-1 ring-brand-200 disabled:opacity-60 sm:w-auto">{list.isFetching ? 'Cargando…' : 'Cargar más pedidos'}</button>}
         </section>
       </div>
     </div>

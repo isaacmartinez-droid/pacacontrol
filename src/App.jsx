@@ -4,6 +4,7 @@ import BusinessAccountRoute from './components/auth/BusinessAccountRoute'
 import BusinessOnboardingGate from './components/auth/BusinessOnboardingGate'
 import AppShell from './components/layout/AppShell'
 import FullDataRoute from './components/layout/FullDataRoute'
+import ScrollManager from './components/layout/ScrollManager'
 import { AlertsProvider } from './context/AlertsContext'
 import { PacaDataProvider } from './context/PacaDataContext'
 import AuthPage from './pages/AuthPage'
@@ -49,6 +50,8 @@ function StoreShell() {
 
 function App() {
   return (
+    <>
+    <ScrollManager />
     <Routes>
       <Route path="acceder" element={<AuthPage />} />
       <Route path="bienvenida/:token" element={<ActivateAccountPage />} />
@@ -94,6 +97,7 @@ function App() {
         </Route>
       </Route>
     </Routes>
+    </>
   )
 }
 

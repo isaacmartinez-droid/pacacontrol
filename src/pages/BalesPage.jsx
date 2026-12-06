@@ -55,7 +55,7 @@ export default function BalesPage() {
         <article className="overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-slate-100">
           <div className="flex flex-wrap items-center justify-between gap-3 bg-brand-900 p-5 text-white">
             <div><h2 className="text-2xl font-extrabold">{bale.code}</h2><p className="mt-2 text-xs text-brand-100">{formatShortDate(bale.purchaseDate)} · {bale.status}</p></div>
-            {!bale.isArchived && <Link to={'/pacas/' + bale.id + '/editar'} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-brand-900"><Pencil size={15} />Editar {terms.purchaseSingularLower}</Link>}
+            {!bale.isArchived && <Link to={'/pacas/' + bale.id + '/editar'} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-brand-900"><Pencil size={15} />Editar {terms.purchaseSingularLower}</Link>}
           </div>
           {bale.isArchived && <p className="bg-slate-100 px-5 py-3 text-sm text-slate-600">En archivo desde {formatShortDate(bale.archivedAt)}. Su inventario no se ofrece en ventas nuevas. {bale.archivedReason}</p>}
           <dl className="divide-y divide-slate-100 px-5">
@@ -96,7 +96,7 @@ function Detail({ label, value, warning }) { return <div className="flex flex-wr
 function OtherExpenseDetails({ total, items }) {
   return <div className="py-3">
     <details>
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm text-slate-500">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm text-slate-500">
         <span>Otros gastos de compra <span className="ml-1 text-xs text-brand-700">Ver detalle</span></span>
         <b className="text-brand-900">{formatCurrency(total)}</b>
       </summary>

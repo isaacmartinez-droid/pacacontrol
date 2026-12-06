@@ -84,7 +84,7 @@ function SidebarNavigation() {
           <button
             type="button"
             onClick={signOut}
-            className="mt-3 flex min-h-9 w-full items-center justify-center gap-2 rounded-xl bg-white/10 px-3 text-xs font-extrabold text-white transition hover:bg-white/15"
+            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-extrabold text-white transition hover:bg-white/15"
           >
             <LogOut aria-hidden="true" size={15} />
             Cerrar sesión

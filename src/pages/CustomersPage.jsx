@@ -61,6 +61,7 @@ function CustomersPage() {
                 <Search aria-hidden="true" size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="search"
+                  enterKeyHint="search"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Buscar por nombre"
@@ -74,7 +75,7 @@ function CustomersPage() {
                     type="button"
                     onClick={() => setFilter(item.id)}
                     aria-pressed={filter === item.id}
-                    className={`min-h-10 rounded-xl px-4 text-sm font-extrabold transition ${filter === item.id ? 'bg-brand-900 text-white shadow-lg shadow-brand-900/15' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-brand-50'}`}
+                    className={`min-h-11 rounded-xl px-4 text-sm font-extrabold transition ${filter === item.id ? 'bg-brand-900 text-white shadow-lg shadow-brand-900/15' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-brand-50'}`}
                   >
                     {item.label} <span className="ml-1 opacity-75">{item.count}</span>
                   </button>
@@ -92,7 +93,7 @@ function CustomersPage() {
               <Link
                 to={`/clientes/${customer.id}`}
                 key={customer.id}
-                className="rounded-3xl bg-white p-4 shadow-soft ring-1 ring-slate-100"
+                className="block rounded-3xl bg-white p-4 shadow-soft ring-1 ring-slate-100"
               >
                 <div className="flex items-start gap-3">
                   <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-base font-extrabold text-brand-700">

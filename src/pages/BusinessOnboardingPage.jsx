@@ -238,7 +238,7 @@ export default function BusinessOnboardingPage() {
               {saveState === 'saving' || saveState === 'pending' ? <LoaderCircle className="animate-spin" size={14} /> : saveState === 'error' ? <CircleAlert size={14} /> : <Save size={14} />}
               {saveState === 'saving' ? 'Guardando…' : saveState === 'pending' ? 'Cambio pendiente' : saveState === 'error' ? 'Sin guardar' : 'Avance guardado'}
             </span>
-            <button type="button" onClick={() => signOut()} className="inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-extrabold text-slate-600 hover:bg-slate-100"><LogOut size={16} />Salir</button>
+            <button type="button" onClick={() => signOut()} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-extrabold text-slate-600 hover:bg-slate-100"><LogOut size={16} />Salir</button>
           </div>
         </div>
       </header>

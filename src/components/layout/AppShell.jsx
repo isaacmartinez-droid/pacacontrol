@@ -26,7 +26,7 @@ function AppShell() {
                 type="button"
                 disabled={isLoading}
                 onClick={refresh}
-                className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-extrabold shadow-sm ring-1 ring-coral-100 disabled:opacity-60"
+                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-extrabold shadow-sm ring-1 ring-coral-100 disabled:opacity-60"
               >
                 <RefreshCw aria-hidden="true" className={isLoading ? 'animate-spin' : ''} size={15} />
                 Reintentar

@@ -8,6 +8,7 @@ import { usePacaData } from '../context/PacaDataContext'
 import { recordedCategories } from '../utils/recordedPreferences'
 import { getBusinessDateKey } from '../utils/dashboardFinancials'
 import { getBusinessTerms } from '../utils/businessProfile'
+import { closeKeyboardOnEnter } from '../utils/touch'
 import { useFormDraft, useSavedDraft } from '../hooks/useFormDraft'
 import { isPurchaseDraft, purchaseHasContent } from '../lib/formDrafts'
 import {
@@ -129,6 +130,7 @@ function NewBalePage() {
     setRegisteredBale(null)
     setFormError('')
     setForm(initialForm(data.settings))
+    window.scrollTo(0, 0)
   }
 
   async function submit(event) {
@@ -186,6 +188,7 @@ function NewBalePage() {
         categoryEntries,
       })
       draft.clear()
+      window.scrollTo(0, 0)
       setRegisteredBale({ ...bale, ...totals, categoryEntries })
     } catch (error) {
       draft.markFailed(error)
@@ -201,7 +204,7 @@ function NewBalePage() {
     <PageHeader eyebrow="Nueva inversión" title={`Registrar ${terms.purchaseSingularLower}`} description="Registra costos, categorías y cantidades para calcular precios recomendados." backTo="/pacas" />
     <div className="page-content py-6 md:py-8">
       <DraftNotice notice={draft.notice} listPath="/pacas" listLabel={`Ver ${terms.purchasePluralLower}`} onDiscard={startNewPurchase} disabled={isSaving} />
-      <form className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(19rem,0.65fr)] lg:gap-8" onSubmit={submit}>
+      <form className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(19rem,0.65fr)] lg:gap-8" onSubmit={submit} onKeyDown={closeKeyboardOnEnter}>
         <div className="space-y-5">
           <section className="rounded-3xl bg-white p-5 shadow-soft ring-1 ring-slate-100 sm:p-6">
             <div className="flex items-start gap-3"><span className="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-700"><PackagePlus size={21} /></span><div><h2 className="text-lg font-extrabold text-slate-900">Datos de la compra</h2><p className="mt-1 text-sm text-slate-500">Incluye todos los costos para calcular el costo real.</p></div></div>
@@ -215,7 +218,7 @@ function NewBalePage() {
             <div className="mt-5 rounded-2xl border border-slate-200 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><h3 className="font-extrabold text-slate-900">Otros gastos de la compra</h3><p className="mt-1 text-xs text-slate-500">Registra qué se pagó y cuánto. El total se calcula automáticamente.</p></div>
-                <button type="button" onClick={addOtherExpense} className="inline-flex min-h-10 items-center gap-1 rounded-xl bg-brand-50 px-3 text-xs font-extrabold text-brand-800"><Plus size={16} />Agregar otro gasto</button>
+                <button type="button" onClick={addOtherExpense} className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-brand-50 px-3 text-sm font-extrabold text-brand-800"><Plus size={16} />Agregar otro gasto</button>
               </div>
               {form.otherExpenseItems.length === 0 ? <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-500">No hay otros gastos en esta compra.</p> : <div className="mt-4 space-y-3">{form.otherExpenseItems.map((item, index) => <div key={item.id} className="grid items-end gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
                 <Field label={`Concepto de otro gasto ${index + 1}`}><input maxLength="160" value={item.concept} onChange={(event) => updateOtherExpense(item.id, 'concept', event.target.value)} placeholder="Ej. Empaque o carga" className="sale-input" /></Field>
@@ -227,16 +230,16 @@ function NewBalePage() {
           </section>
 
           <section className="rounded-3xl bg-white p-5 shadow-soft ring-1 ring-slate-100 sm:p-6">
-            <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">Clasificación del inventario</h2><p className="mt-1 text-sm text-slate-500">Escribe tus categorías o reutiliza las que ya registraste. Cada una puede tener un nivel de precio diferente.</p></div><button type="button" onClick={addEntry} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl bg-brand-50 px-3 text-xs font-extrabold text-brand-800"><Plus size={16} />Agregar más</button></div>
+            <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">Clasificación del inventario</h2><p className="mt-1 text-sm text-slate-500">Escribe tus categorías o reutiliza las que ya registraste. Cada una puede tener un nivel de precio diferente.</p></div><button type="button" onClick={addEntry} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-brand-50 px-3 text-sm font-extrabold text-brand-800"><Plus size={16} />Agregar más</button></div>
             <datalist id="categories">{recordedCategories(data).map((category) => <option key={category.id} value={category.name} />)}</datalist>
             <div className="mt-5 space-y-4">{form.entries.map((entry, index) => {
               const recommendedPrice = recommendationFor(entry)
               return <div key={entry.id} className="rounded-2xl border border-slate-200 p-4">
-                <div className="mb-3 flex justify-between"><b className="text-sm text-slate-700">Categoría {index + 1}</b>{form.entries.length > 1 && <button type="button" onClick={() => removeEntry(entry.id)} className="text-coral-600" aria-label="Quitar categoría"><Trash2 size={18} /></button>}</div>
+                <div className="mb-3 flex items-center justify-between"><b className="text-sm text-slate-700">Categoría {index + 1}</b>{form.entries.length > 1 && <button type="button" onClick={() => removeEntry(entry.id)} className="grid size-11 place-items-center text-coral-600" aria-label="Quitar categoría"><Trash2 size={18} /></button>}</div>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Field label="Nombre"><input list="categories" placeholder="Escribe una categoría" value={entry.name} onChange={(event) => updateEntry(entry.id, 'name', event.target.value)} className="sale-input" /></Field>
-                  <Field label={terms.inventoryUnitPlural}><input type="number" min="1" value={entry.quantity} onChange={(event) => updateEntry(entry.id, 'quantity', event.target.value)} className="sale-input" /></Field>
-                  <Field label="Dañadas"><input type="number" min="0" max={Number(entry.quantity) || undefined} value={entry.damagedPieces} onChange={(event) => updateEntry(entry.id, 'damagedPieces', event.target.value)} className="sale-input" /></Field>
+                  <Field label={terms.inventoryUnitPlural}><input type="number" inputMode="numeric" enterKeyHint="done" min="1" value={entry.quantity} onChange={(event) => updateEntry(entry.id, 'quantity', event.target.value)} className="sale-input" /></Field>
+                  <Field label="Dañadas"><input type="number" inputMode="numeric" enterKeyHint="done" min="0" max={Number(entry.quantity) || undefined} value={entry.damagedPieces} onChange={(event) => updateEntry(entry.id, 'damagedPieces', event.target.value)} className="sale-input" /></Field>
                 </div>
                 {Number(entry.damagedPieces) > 0 && <div className="mt-3"><Field label="Motivo del daño"><input placeholder="Ej. Manchas" value={entry.damageReason} onChange={(event) => updateEntry(entry.id, 'damageReason', event.target.value)} className="sale-input" /></Field></div>}
                 <div className="mt-3 grid items-end gap-3 sm:grid-cols-2">
@@ -262,7 +265,7 @@ function NewBalePage() {
 }
 
 const Field = ({ label, children }) => <label className="block text-sm font-bold text-slate-700"><span className="mb-2 block">{label}</span>{children}</label>
-const Money = ({ label, value, onChange, required }) => <Field label={label}><div className="relative"><span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">C$</span><input type="number" min="0" step="0.01" required={required} value={value} onChange={onChange} className="sale-input sale-input--currency" /></div></Field>
+const Money = ({ label, value, onChange, required }) => <Field label={label}><div className="relative"><span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">C$</span><input type="number" inputMode="decimal" enterKeyHint="done" min="0" step="0.01" required={required} value={value} onChange={onChange} className="sale-input sale-input--currency" /></div></Field>
 const Row = ({ label, value }) => <div className="flex justify-between gap-3"><dt className="text-brand-200">{label}</dt><dd className="text-right font-bold">{value}</dd></div>
 
 function Confirmation({ bale, onAgain, terms }) {

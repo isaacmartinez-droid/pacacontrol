@@ -57,7 +57,7 @@ function DamagedProductsPage() {
           <p className="mt-1 text-sm text-slate-500">Elige el registro de origen para descontar el inventario correcto.</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             <label className="text-sm font-bold text-slate-700">{terms.purchaseSingular}<select value={inventoryId} onChange={(event) => setInventoryId(event.target.value)} className="sale-input mt-2">{availableInventory.map((inventory) => <option key={inventory.id} value={inventory.id}>{inventory.baleCode} · {inventory.categoryName} · {inventory.availablePieces} disponibles</option>)}</select></label>
-            <label className="text-sm font-bold text-slate-700">Cantidad<input type="number" min="1" value={quantity} onChange={(event) => setQuantity(event.target.value)} className="sale-input mt-2" /></label>
+            <label className="text-sm font-bold text-slate-700">Cantidad<input type="number" inputMode="numeric" enterKeyHint="done" min="1" value={quantity} onChange={(event) => setQuantity(event.target.value)} className="sale-input mt-2" /></label>
             <label className="text-sm font-bold text-slate-700">Motivo<input value={reason} onChange={(event) => setReason(event.target.value)} className="sale-input mt-2" /></label>
           </div>
           {error && <p role="alert" className="mt-3 text-sm font-bold text-coral-600">{error}</p>}

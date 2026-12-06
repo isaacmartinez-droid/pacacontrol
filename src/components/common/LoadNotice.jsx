@@ -12,7 +12,7 @@ export default function LoadNotice({ error, onRetry, label = 'Cargando…' }) {
   return (
     <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-coral-50 p-4 text-sm text-slate-800 ring-1 ring-coral-100">
       <span>{error.message}</span>
-      <button type="button" onClick={onRetry} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 ring-1 ring-coral-100"><RefreshCw aria-hidden="true" size={16} />Reintentar</button>
+      <button type="button" onClick={onRetry} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 font-bold ring-1 ring-coral-100"><RefreshCw aria-hidden="true" size={16} />Reintentar</button>
     </div>
   )
 }

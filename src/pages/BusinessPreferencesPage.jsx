@@ -168,7 +168,7 @@ function BusinessPreferencesPage() {
       <div className="page-content py-6 md:py-8">
         <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
           <nav aria-label="Secciones de preferencias" className="grid grid-cols-3 gap-2 lg:grid-cols-1">
-            {tabs(terms).map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => { setActiveTab(id); setMessage(null) }} className={`flex min-h-12 items-center justify-center gap-2 rounded-2xl px-3 text-xs font-extrabold transition lg:justify-start lg:text-sm ${activeTab === id ? 'bg-brand-900 text-white shadow-lg shadow-brand-950/15' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}><Icon size={18} /><span>{label}</span></button>)}
+            {tabs(terms).map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => { setActiveTab(id); setMessage(null) }} className={`flex min-h-12 items-center justify-center gap-2 rounded-2xl px-3 text-sm font-extrabold transition lg:justify-start lg:text-sm ${activeTab === id ? 'bg-brand-900 text-white shadow-lg shadow-brand-950/15' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}><Icon size={18} /><span>{label}</span></button>)}
           </nav>
 
           <section className="rounded-3xl bg-white p-5 shadow-soft ring-1 ring-slate-100 sm:p-6">
@@ -194,7 +194,7 @@ function PricePreferences({ prices, updatePrice, isLoading, lastPrices }) {
     {!isLoading && !prices.length && <p className="mt-6 rounded-2xl bg-slate-50 p-5 text-sm text-slate-500">Todavía no hay categorías registradas en tus compras. Agrega una por nombre o registra tu primera compra.</p>}
     <div className="mt-6 space-y-4">{prices.map((rule) => <article key={rule.categoryId} className="rounded-2xl border border-slate-200 p-4">
       <h3 className="font-extrabold text-slate-900">{rule.name}</h3>
-      {lastPrices.has(rule.categoryId) && <div className="mt-2 text-xs text-slate-500"><p>Precios de la última venta registrada de esta categoría. Tú eliges el importe y el nivel.</p>{lastPrices.get(rule.categoryId).map((price) => <div key={price} className="mt-2"><p className="font-bold">{formatCurrency(price)}</p><div className="mt-2 flex flex-wrap gap-2">{levels.map(([field, label]) => <button key={field} type="button" aria-label={`Copiar ${formatCurrency(price)} a ${label} de ${rule.name}`} onClick={() => updatePrice(rule.categoryId, field, String(price))} className="min-h-9 rounded-lg bg-brand-50 px-3 font-bold text-brand-800">Copiar a {label}</button>)}</div></div>)}</div>}
+      {lastPrices.has(rule.categoryId) && <div className="mt-2 text-xs text-slate-500"><p>Precios de la última venta registrada de esta categoría. Tú eliges el importe y el nivel.</p>{lastPrices.get(rule.categoryId).map((price) => <div key={price} className="mt-2"><p className="font-bold">{formatCurrency(price)}</p><div className="mt-2 flex flex-wrap gap-2">{levels.map(([field, label]) => <button key={field} type="button" aria-label={`Copiar ${formatCurrency(price)} a ${label} de ${rule.name}`} onClick={() => updatePrice(rule.categoryId, field, String(price))} className="min-h-11 rounded-lg bg-brand-50 px-3 font-bold text-brand-800">Copiar a {label}</button>)}</div></div>)}</div>}
       <div className="mt-4 grid gap-3 sm:grid-cols-3">{levels.map(([field, label]) => <Money key={field} label={label} value={rule[field]} onChange={(value) => updatePrice(rule.categoryId, field, value)} />)}</div>
     </article>)}</div>
   </>
@@ -222,10 +222,10 @@ function DefaultPreferences({ settings, updateSetting, last, copyDefaults, terms
   </>
 }
 
-function CopyButton({ children, onClick }) { return <button type="button" onClick={onClick} className="mt-3 min-h-10 rounded-lg bg-brand-50 px-3 text-xs font-extrabold text-brand-800">{children}</button> }
+function CopyButton({ children, onClick }) { return <button type="button" onClick={onClick} className="mt-3 min-h-11 rounded-lg bg-brand-50 px-3 text-sm font-extrabold text-brand-800">{children}</button> }
 function DefaultsGroup({ title, description, action, children }) { return <article className="mt-5 rounded-2xl border border-slate-200 p-4"><h3 className="font-extrabold text-slate-900">{title}</h3><p className="mt-1 text-xs text-slate-500">{description}</p>{action}<div className="mt-4 grid gap-4 sm:grid-cols-2">{children}</div></article> }
 
 function Title({ icon: Icon, title, description }) { return <div className="flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700"><Icon size={21} /></span><div><h2 className="text-lg font-extrabold text-slate-900">{title}</h2><p className="mt-1 text-sm text-slate-500">{description}</p></div></div> }
-function Money({ label, value, onChange }) { return <label className="text-sm font-bold text-slate-700">{label}<div className="relative mt-2"><span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-slate-400">C$</span><input type="number" min="0" step="0.01" value={value} onChange={(event) => onChange(event.target.value)} className="sale-input sale-input--currency" /></div></label> }
+function Money({ label, value, onChange }) { return <label className="text-sm font-bold text-slate-700">{label}<div className="relative mt-2"><span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-slate-400">C$</span><input type="number" inputMode="decimal" enterKeyHint="done" min="0" step="0.01" value={value} onChange={(event) => onChange(event.target.value)} className="sale-input sale-input--currency" /></div></label> }
 
 export default BusinessPreferencesPage

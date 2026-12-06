@@ -168,12 +168,12 @@ export default function EditBalePage() {
           <div className="mt-5 rounded-2xl border border-slate-200 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h3 className="font-extrabold text-slate-900">Otros gastos de la compra</h3><p className="mt-1 text-xs text-slate-500">Cada monto nuevo debe quedar asociado a su concepto real.</p></div>
-              {form.otherExpenseMode === 'detailed' && <button type="button" onClick={addOtherExpense} className="inline-flex min-h-10 items-center gap-1 rounded-xl bg-brand-50 px-3 text-xs font-extrabold text-brand-800"><Plus size={16} />Agregar otro gasto</button>}
+              {form.otherExpenseMode === 'detailed' && <button type="button" onClick={addOtherExpense} className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-brand-50 px-3 text-sm font-extrabold text-brand-800"><Plus size={16} />Agregar otro gasto</button>}
             </div>
             {form.otherExpenseMode === 'legacy' ? <div className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
               <p><b>{formatCurrency(bale.otherExpenses)}</b> corresponde a un total histórico que no tenía conceptos guardados.</p>
               <p className="mt-1 text-xs">El sistema no supondrá en qué se gastó. Puedes conservarlo así o desglosarlo con información real.</p>
-              <button type="button" onClick={startBreakdown} className="mt-3 min-h-10 rounded-xl bg-white px-4 text-xs font-extrabold text-amber-900 ring-1 ring-amber-200">Desglosar este total</button>
+              <button type="button" onClick={startBreakdown} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-sm font-extrabold text-amber-900 ring-1 ring-amber-200">Desglosar este total</button>
             </div> : <>
               {form.otherExpenseItems.length === 0 ? <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-500">No hay otros gastos en esta compra.</p> : <div className="mt-4 space-y-3">{form.otherExpenseItems.map((item, index) => <div key={item.id} className="grid items-end gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
                 <Field label={`Concepto de otro gasto ${index + 1}`}><input maxLength="160" value={item.concept} onChange={(event) => updateOtherExpense(item.id, 'concept', event.target.value)} className="sale-input" /></Field>
@@ -193,7 +193,7 @@ export default function EditBalePage() {
           <div className="mt-5 space-y-3">{form.inventoryLines.map((line) => <div key={line.id} className="rounded-2xl bg-slate-50 p-4">
             <div><p className="font-extrabold text-slate-900">{line.categoryName}</p><p className="mt-1 text-xs text-slate-500">Mínimo permitido: {line.minimumPieces}</p></div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <Field label={`${terms.inventoryUnitPlural} recibidos`}><input type="number" min={line.minimumPieces} step="1" value={line.receivedPieces} onChange={(event) => updateInventory(line.id, 'receivedPieces', event.target.value)} className="sale-input" /></Field>
+              <Field label={`${terms.inventoryUnitPlural} recibidos`}><input type="number" inputMode="numeric" enterKeyHint="done" min={line.minimumPieces} step="1" value={line.receivedPieces} onChange={(event) => updateInventory(line.id, 'receivedPieces', event.target.value)} className="sale-input" /></Field>
               <Field label="Nivel de precio"><select value={line.priceLevel} onChange={(event) => updateInventory(line.id, 'priceLevel', event.target.value)} className="sale-input">{pricingLevels.map((level) => <option key={level.id} value={level.id}>{level.label}</option>)}</select></Field>
               {line.priceLevel === 'custom' && <Money label="Precio personalizado" value={line.customRecommendedPrice} onChange={(value) => updateInventory(line.id, 'customRecommendedPrice', value)} required />}
             </div>
@@ -215,5 +215,5 @@ function Field({ label, children }) {
 }
 
 function Money({ label, value, onChange, required = false }) {
-  return <Field label={label}><div className="relative"><span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-slate-400">C$</span><input type="number" min="0" step="0.01" required={required} value={value} onChange={(event) => onChange(event.target.value)} className="sale-input sale-input--currency" /></div></Field>
+  return <Field label={label}><div className="relative"><span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-slate-400">C$</span><input type="number" inputMode="decimal" enterKeyHint="done" min="0" step="0.01" required={required} value={value} onChange={(event) => onChange(event.target.value)} className="sale-input sale-input--currency" /></div></Field>
 }

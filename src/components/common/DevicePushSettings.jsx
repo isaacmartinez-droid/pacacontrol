@@ -120,7 +120,7 @@ export default function DevicePushSettings() {
               </>
             ) : <button type="button" onClick={enable} disabled={busy || !config?.configured || permission === 'denied'} className="flex min-h-11 items-center gap-2 rounded-xl bg-brand-900 px-4 text-sm font-bold text-white disabled:opacity-50"><BellRing aria-hidden="true" size={17} />Activar notificaciones</button>}
           </div>
-          <div className="mt-3 flex flex-wrap gap-3"><button type="button" disabled={busy} onClick={() => setInspection((current) => current + 1)} className="min-h-10 rounded-xl bg-white px-3 text-xs font-bold text-brand-800 disabled:opacity-50">Volver a comprobar</button>{permission === 'granted' && <button type="button" disabled={busy} onClick={testLocal} className="min-h-10 rounded-xl bg-white px-3 text-xs font-bold text-brand-800 disabled:opacity-50">Probar permiso del dispositivo</button>}</div>
+          <div className="mt-3 flex flex-wrap gap-3"><button type="button" disabled={busy} onClick={() => setInspection((current) => current + 1)} className="min-h-11 rounded-xl bg-white px-3 text-sm font-bold text-brand-800 disabled:opacity-50">Volver a comprobar</button>{permission === 'granted' && <button type="button" disabled={busy} onClick={testLocal} className="min-h-11 rounded-xl bg-white px-3 text-sm font-bold text-brand-800 disabled:opacity-50">Probar permiso del dispositivo</button>}</div>
           {subscriptionId && <p className="mt-3 text-xs font-bold text-brand-700">Dispositivo registrado para esta cuenta.</p>}
         </>
       )}

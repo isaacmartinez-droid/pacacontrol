@@ -94,7 +94,7 @@ export default function ProductIntroductionPage() {
       <section className="relative mx-auto flex w-full max-w-5xl flex-col">
         <header className="flex items-center justify-between gap-4">
           <BrandWordmark surface="dark" className="h-8 w-auto sm:h-9" />
-          <button type="button" onClick={skipTour} className="min-h-10 rounded-xl px-3 text-sm font-extrabold text-brand-100 transition hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={skipTour} className="min-h-11 rounded-xl px-3 text-sm font-extrabold text-brand-100 transition hover:bg-white/10 hover:text-white">
             Saltar recorrido
           </button>
         </header>

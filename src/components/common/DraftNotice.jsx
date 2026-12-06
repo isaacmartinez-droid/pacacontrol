@@ -9,7 +9,7 @@ export default function DraftNotice({ notice, listPath, listLabel, onDiscard, di
       <p>{isUncertain ? 'No pudimos confirmar si esto se guardó. Revisa la lista antes de registrarlo otra vez.' : 'Recuperamos lo que dejaste a medias.'}</p>
       <div className="mt-3 flex flex-wrap gap-3">
         {isUncertain && <Link to={listPath} className="inline-flex min-h-11 items-center rounded-xl bg-white px-4 font-bold">{listLabel}</Link>}
-        <button type="button" disabled={disabled} onClick={onDiscard} className="min-h-11 rounded-xl bg-white px-4 disabled:opacity-60">Empezar de nuevo</button>
+        <button type="button" disabled={disabled} onClick={onDiscard} className="min-h-11 rounded-xl bg-white px-4 font-bold disabled:opacity-60">Empezar de nuevo</button>
       </div>
     </div>
   )

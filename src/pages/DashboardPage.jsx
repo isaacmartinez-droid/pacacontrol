@@ -108,7 +108,7 @@ function DashboardPage() {
                   key={item.id}
                   aria-pressed={isSelected}
                   onClick={() => setSelectedPeriod(item.id)}
-                  className={`min-h-11 rounded-xl px-2 text-xs font-bold transition active:scale-95 ${
+                  className={`min-h-11 rounded-xl px-2 text-sm font-bold transition active:scale-95 ${
                     isSelected
                       ? 'bg-white text-brand-900 shadow-sm'
                       : 'text-brand-100 hover:bg-white/10 hover:text-white'

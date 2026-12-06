@@ -49,7 +49,7 @@ export default function AlertsPage() {
               <h2 id="alerts-title" className="text-lg font-extrabold text-slate-900">{notifications.length} alertas activas</h2>
               <p className="mt-1 text-xs text-slate-500">{unreadCount} sin leer. Leer una alerta no resuelve el problema.</p>
             </div>
-            {unreadCount > 0 && <button type="button" onClick={markAllAsRead} className="flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-xs font-bold text-brand-800 ring-1 ring-slate-200"><CheckCheck aria-hidden="true" size={16} />Marcar todas leídas</button>}
+            {unreadCount > 0 && <button type="button" onClick={markAllAsRead} className="flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-brand-800 ring-1 ring-slate-200"><CheckCheck aria-hidden="true" size={16} />Marcar todas leídas</button>}
           </div>
           <div role="group" aria-label="Filtrar alertas" className="my-4 flex gap-2">
             {[{ label: 'Todas', unread: false }, { label: 'Sin leer', unread: true }].map((filter) => (

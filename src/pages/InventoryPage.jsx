@@ -39,7 +39,7 @@ function InventoryPage() {
         </section>
 
         <section aria-labelledby="categories-title" className="max-w-4xl">
-          {selectedId && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-50 p-4 text-sm text-brand-800"><span>Categoría seleccionada desde la alerta</span><Link to="/inventario" className="font-bold underline">Ver todas las categorías</Link></div>}
+          {selectedId && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-50 p-4 text-sm text-brand-800"><span>Categoría seleccionada desde la alerta</span><Link to="/inventario" className="inline-flex min-h-11 items-center font-bold underline">Ver todas las categorías</Link></div>}
           <h2 id="categories-title" className="mb-3 text-lg font-extrabold text-slate-900">
             Por categoría
           </h2>

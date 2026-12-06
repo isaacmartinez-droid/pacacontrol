@@ -30,6 +30,9 @@
   text-rendering: optimizeLegibility;
 }
 
+/* Las reglas base van en capas: fuera de ellas ganarían a las utilidades de
+   Tailwind y los botones ignorarían su tamaño y peso de letra. */
+@layer base {
 * {
   box-sizing: border-box;
 }
@@ -42,6 +45,8 @@ body {
   min-height: 100vh;
   margin: 0;
   overflow-x: hidden;
+  /* Margen para el recorte de la cámara en horizontal. */
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 
 button,
@@ -56,6 +61,19 @@ button {
 :focus-visible {
   outline: 3px solid #5b86b6;
   outline-offset: 3px;
+}
+}
+
+.app-header {
+  padding-top: max(1rem, env(safe-area-inset-top));
+}
+
+.capture-bar {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.alert-strip {
+  bottom: calc(5.5rem + env(safe-area-inset-bottom));
 }
 
 .app-shell {
@@ -87,6 +105,7 @@ button {
   padding-inline: 1rem;
 }
 
+@layer components {
 .sale-input {
   width: 100%;
   min-height: 3rem;
@@ -96,8 +115,11 @@ button {
   padding: 0.75rem 1rem;
   color: #000f22;
   font: inherit;
-  font-size: 0.875rem;
+  /* Con menos de 16px, Safari de iPhone amplía la página al enfocar. */
+  font-size: 1rem;
   font-weight: 600;
+  /* Que un campo con error no quede bajo la cabecera o la barra fija. */
+  scroll-margin-block: 6rem;
   outline: none;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
@@ -112,11 +134,13 @@ button {
 }
 
 .sale-input--currency {
+  padding-right: 0.5rem;
   padding-left: 2.75rem;
 }
 
 .sale-input--icon {
   padding-left: 2.75rem;
+}
 }
 
 .no-scrollbar {

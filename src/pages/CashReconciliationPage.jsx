@@ -93,5 +93,5 @@ export default function CashReconciliationPage() {
   </div>
 }
 function Field({ label, children }) { return <label className="block text-sm font-bold"><span className="mb-2 block">{label}</span>{children}</label> }
-function Money({ label, name, form, setForm }) { return <Field label={label}><input className="sale-input" required type="number" min="0" step="0.01" value={form[name]} onChange={(e) => setForm({ ...form, [name]: e.target.value })} /></Field> }
+function Money({ label, name, form, setForm }) { return <Field label={label}><input className="sale-input" required type="number" inputMode="decimal" enterKeyHint="done" min="0" step="0.01" value={form[name]} onChange={(e) => setForm({ ...form, [name]: e.target.value })} /></Field> }
 function Metric({ label, amount }) { return <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-2 text-lg font-extrabold">{amount === null ? 'Por contar' : formatCurrency(amount)}</p></div> }

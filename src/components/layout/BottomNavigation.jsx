@@ -6,7 +6,11 @@ import { getBusinessTerms } from '../../utils/businessProfile'
 function BottomNavigation() {
   const { pathname } = useLocation()
   const { data } = usePacaData()
+  // Registrar venta usa ese espacio para el total y el botón de guardar.
+  const isHidden = pathname === '/ventas/nueva'
   const navigationItems = getNavigationItems(getBusinessTerms(data.businessProfile).purchasePlural)
+
+  if (isHidden) return null
 
   return (
     <nav
@@ -25,7 +29,7 @@ function BottomNavigation() {
                 aria-current={isActive ? 'page' : undefined}
                 className={
                   item.featured
-                    ? 'group -mt-6 flex min-h-16 w-[4.5rem] flex-col items-center justify-center gap-1 rounded-2xl bg-brand-900 text-white shadow-lg shadow-brand-900/20 transition hover:bg-brand-800 active:scale-95'
+                    ? 'group -mt-6 flex min-h-16 w-[4.5rem] flex-col items-center justify-center gap-1 rounded-2xl bg-brand-900 text-sm font-bold text-white shadow-lg shadow-brand-900/20 transition hover:bg-brand-800 active:scale-95'
                     : `flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-xl text-[0.69rem] font-semibold transition active:scale-95 ${
                         isActive
                           ? 'text-brand-800'
