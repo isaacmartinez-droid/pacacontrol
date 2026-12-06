@@ -9,6 +9,7 @@ func (s *Server) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/me", s.getMe)
 
 	// Dashboard y reportes.
+	mux.HandleFunc("GET /v1/dashboard", s.getDashboard)
 
 	// Listas y detalles.
 
