@@ -432,6 +432,9 @@ try {
 
   await page.goto(origin + '/pacas/nueva')
   await page.getByLabel(/Costo de compra/).fill('7000')
+  // Transporte y otros gastos quedan ocultos hasta pedirlos.
+  assert.equal(await page.getByLabel('Transporte').count(), 0)
+  await page.getByRole('button', { name: 'Agregar transporte u otros gastos', exact: true }).click()
   await page.getByRole('button', { name: 'Agregar otro gasto', exact: true }).click()
   await page.getByLabel('Concepto de otro gasto 1').fill('Empaque')
   await page.getByLabel('Monto de otro gasto 1').fill('125.50')

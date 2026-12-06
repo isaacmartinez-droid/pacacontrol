@@ -43,6 +43,7 @@ function NewBalePage() {
   const [formError, setFormError] = useState('')
   const [registeredBale, setRegisteredBale] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
+  const [showPurchaseExtras, setShowPurchaseExtras] = useState(false)
   const terms = getBusinessTerms(data.businessProfile)
 
   useEffect(() => {
@@ -194,6 +195,12 @@ function NewBalePage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Fecha de compra"><input type="date" required value={form.purchaseDate} onChange={(event) => update('purchaseDate', event.target.value)} className="auth-input" /></Field>
                 <MoneyField label="Costo de compra" required value={form.purchaseCost} onChange={(value) => update('purchaseCost', value)} />
+              </div>
+              {!(showPurchaseExtras || Number(form.transportCost) > 0 || form.otherExpenseItems.length > 0) ? (
+                <button type="button" onClick={() => setShowPurchaseExtras(true)} className="summary-card mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-2xl px-1 text-[13px] font-bold text-cs-accent"><Plus aria-hidden="true" size={15} />Agregar transporte u otros gastos</button>
+              ) : (
+              <>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <MoneyField label="Transporte" value={form.transportCost} onChange={(value) => update('transportCost', value)} />
               </div>
               <div className="mt-4 rounded-2xl bg-cs-sunken p-3 sm:p-4">
@@ -214,6 +221,8 @@ function NewBalePage() {
                 )}
                 {totals.otherExpenses > 0 && <p className="mt-3 text-right text-[13px] text-cs-muted">Total de otros gastos <b className="text-cs-ink tabular-nums">{formatCurrency(totals.otherExpenses)}</b></p>}
               </div>
+              </>
+              )}
             </Card>
 
             <Card title="¿Qué venía?" action={<button type="button" onClick={addEntry} className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-cs-accent-soft px-3.5 text-[13px] font-bold text-cs-on-accent-soft hover:bg-[#c8ebe9]"><Plus aria-hidden="true" size={16} strokeWidth={2.6} />Otra categoría</button>}>
@@ -224,11 +233,13 @@ function NewBalePage() {
                   return (
                     <article key={entry.id} className={`space-y-3 ${form.entries.length > 1 ? 'rounded-3xl bg-cs-sunken/60 p-3 sm:p-4' : ''}`}>
                       {form.entries.length > 1 && <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-extrabold">Categoría {index + 1}</h3><button type="button" onClick={() => removeEntry(entry.id)} className="summary-card grid size-11 place-items-center rounded-full text-cs-danger hover:bg-cs-danger-soft" aria-label={`Quitar categoría ${index + 1}`}><Trash2 aria-hidden="true" size={18} /></button></div>}
-                      <Field label="Nombre"><input list="categories" placeholder="Ej. Pantalones" value={entry.name} onChange={(event) => updateEntry(entry.id, 'name', event.target.value)} className="auth-input" /></Field>
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-3">
+                        <Field label="Nombre"><input list="categories" placeholder="Ej. Pantalones" value={entry.name} onChange={(event) => updateEntry(entry.id, 'name', event.target.value)} className="auth-input" /></Field>
                         <Field label={terms.inventoryUnitPlural}><input type="number" min="1" inputMode="numeric" value={entry.quantity} onChange={(event) => updateEntry(entry.id, 'quantity', event.target.value)} className="auth-input text-[17px] font-extrabold" /></Field>
-                        <Field label="Dañadas"><input type="number" min="0" inputMode="numeric" max={Number(entry.quantity) || undefined} value={entry.damagedPieces} onChange={(event) => updateEntry(entry.id, 'damagedPieces', event.target.value)} className="auth-input text-[17px] font-extrabold" /></Field>
                       </div>
+                      {entry.showDamage || Number(entry.damagedPieces) > 0
+                        ? <Field label="Dañadas"><input type="number" min="0" inputMode="numeric" max={Number(entry.quantity) || undefined} value={entry.damagedPieces} onChange={(event) => updateEntry(entry.id, 'damagedPieces', event.target.value)} className="auth-input text-[17px] font-extrabold" /></Field>
+                        : <button type="button" onClick={() => updateEntry(entry.id, 'showDamage', true)} className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-2xl px-1 text-[13px] font-bold text-cs-accent"><Plus aria-hidden="true" size={15} />¿Llegaron {terms.inventoryUnitPluralLower} dañadas?</button>}
                       {Number(entry.damagedPieces) > 0 && <Field label="Motivo del daño"><input placeholder="Ej. Manchas" value={entry.damageReason} onChange={(event) => updateEntry(entry.id, 'damageReason', event.target.value)} className="auth-input" /></Field>}
                       <div className="grid items-end gap-3 sm:grid-cols-2">
                         <Field label="Nivel de precio"><select value={entry.priceLevel} onChange={(event) => updateEntry(entry.id, 'priceLevel', event.target.value)} className="auth-input">{pricingLevels.map((level) => <option key={level.id} value={level.id}>{level.label}</option>)}</select></Field>
@@ -245,7 +256,17 @@ function NewBalePage() {
 
             <Card title="¿Cuánto quieres ganar?">
               <MoneyField label={`Ganancia deseada para ${terms.purchaseSingularLower}`} required value={form.targetProfitAmount} onChange={(value) => update('targetProfitAmount', value)} />
-              <p className="mt-2 text-[13px] leading-5 text-cs-muted">Se reparte entre las {terms.inventoryUnitPluralLower} que se pueden vender para calcular el precio recomendado.</p>
+              {Number(form.purchaseCost) > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2" aria-label="Ganancia rápida">
+                  {[30, 50, 100].map((percent) => {
+                    const amount = Math.round(totals.totalInvestment * percent / 100)
+                    return <button key={percent} type="button" onClick={() => update('targetProfitAmount', String(amount))} className={`summary-card min-h-11 rounded-2xl px-3.5 text-[13px] font-bold ring-1 ${Number(form.targetProfitAmount) === amount ? 'bg-cs-accent-soft text-cs-on-accent-soft ring-cs-accent' : 'bg-cs-surface text-cs-ink ring-cs-line'}`}>{percent} % · {formatCurrency(amount)}</button>
+                  })}
+                </div>
+              )}
+              {Number(form.purchaseCost) > 0 && (Number(form.targetProfitAmount) || 0) === 0
+                ? <p className="mt-2 rounded-2xl bg-cs-danger-soft p-3 text-[13px] font-semibold leading-5 text-cs-danger">Con ganancia en 0, el precio recomendado será igual a tu costo: no ganarías nada.</p>
+                : <p className="mt-2 text-[13px] leading-5 text-cs-muted">Se reparte entre las {terms.inventoryUnitPluralLower} que se pueden vender para calcular el precio recomendado.</p>}
             </Card>
           </div>
 
