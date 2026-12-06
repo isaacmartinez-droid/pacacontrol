@@ -1,0 +1,40 @@
+name: backend
+
+on:
+  push:
+    paths: ['backend/**', 'supabase/migrations/**', 'src/utils/**', '.github/workflows/backend.yml']
+  pull_request:
+    paths: ['backend/**', 'supabase/migrations/**', 'src/utils/**', '.github/workflows/backend.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Formato
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - name: go vet
+        run: go vet ./...
+      # Los casos de oro deben seguir coincidiendo con el JS actual.
+      - name: Casos de oro al día
+        working-directory: .
+        run: node backend/spec/generate-fixtures.mjs --check
+      # Arranca un Postgres temporal con supabase/migrations; no usa secretos.
+      - name: Pruebas
+        run: go test -race ./...
+      - name: Imagen
+        run: docker build -t controlshop-api .

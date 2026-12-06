@@ -1,0 +1,5 @@
+*.md
+spec/
+openapi/
+**/*_test.go
+.env*
