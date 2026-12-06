@@ -19,12 +19,13 @@ import RecentSaleCard from '../components/dashboard/RecentSaleCard'
 import SummaryCard from '../components/dashboard/SummaryCard'
 import Topbar from '../components/layout/Topbar'
 import SectionTitle from '../components/common/SectionTitle'
+import LoadNotice from '../components/common/LoadNotice'
 import { formatCurrency } from '../utils/currency'
 import { getBusinessHour } from '../utils/dates'
 import { useAuth } from '../context/AuthContext'
 import { usePacaData } from '../context/PacaDataContext'
-import { calculateDashboardFinancials } from '../utils/dashboardFinancials'
-import { calculateBaleFinancials, getActiveBale, getBaleSales } from '../utils/baleFinancials'
+import { useDashboardData } from '../hooks/useDashboardData'
+import { calculateBaleFinancials } from '../utils/baleFinancials'
 import { getBusinessTerms } from '../utils/businessProfile'
 
 const dashboardPeriods = [
@@ -35,8 +36,8 @@ const dashboardPeriods = [
 
 function DashboardPage() {
   const { user } = useAuth()
-  const { data, isLoading } = usePacaData()
-  const [selectedPeriod, setSelectedPeriod] = useState('month')
+  const { data } = usePacaData()
+  const [selectedPeriod, setSelectedPeriod] = useState(data.settings.dashboardPeriod)
   const [selectedBaleId, setSelectedBaleId] = useState('')
   const [currentHour, setCurrentHour] = useState(() => getBusinessHour())
   const firstName = getFirstName(user)
@@ -52,17 +53,11 @@ function DashboardPage() {
     setSelectedPeriod(data.settings.dashboardPeriod)
   }, [data.settings.dashboardPeriod])
 
-  const summary = {
-    availablePieces: data.categories.reduce((total, category) => total + category.availablePieces, 0),
-    damagedPieces: data.bales.filter((bale) => !bale.isArchived).reduce((total, bale) => total + bale.damagedPieces, 0),
-  }
-  const period = dashboardPeriods.find((item) => item.id === selectedPeriod)
-  const financials = calculateDashboardFinancials(data, selectedPeriod, new Date(), selectedBaleId)
+  const summary = useDashboardData(selectedPeriod, selectedBaleId)
+  const { isReady, isLoading, activeBale, automaticBale, activeBales, baleSales } = summary
+  const financials = summary.financials ?? {}
+  const period = dashboardPeriods.find((item) => item.id === summary.period)
   const hasProfit = financials.netResult >= 0
-  const activeBale = getActiveBale(data.bales, selectedBaleId)
-  const automaticBale = getActiveBale(data.bales)
-  const activeBales = data.bales.filter((bale) => !bale.isArchived)
-  const baleSales = getBaleSales(data.sales, activeBale?.id)
   const baleFinancials = activeBale ? calculateBaleFinancials(activeBale) : null
   const kpiCards = {
     netResult: {
@@ -133,13 +128,14 @@ function DashboardPage() {
             </h2>
             <span className="text-xs font-semibold text-slate-400">{period.label} · ventas, cobros y gastos</span>
           </div>
-          <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 md:grid-cols-4 md:gap-4">
+          {(!isReady || summary.error) && <div className="mb-3"><LoadNotice error={summary.error} onRetry={summary.refetch} label="Cargando tu resumen…" /></div>}
+          {isReady && <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 md:grid-cols-4 md:gap-4">
             {visibleKpis.map((card) => <SummaryCard key={card.label} {...card} />)}
-          </div>
+          </div>}
           <div className="mt-3 rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-100">
             <label className="block font-bold text-slate-700">{terms.purchaseSingular} para inversión y recuperación
               <select value={activeBales.some((bale) => bale.id === selectedBaleId) ? selectedBaleId : ''} onChange={(event) => setSelectedBaleId(event.target.value)} className="sale-input mt-2 max-w-md">
-                {activeBales.length > 0 && <option value="">Automática: {automaticBale?.code} · {automaticBale?.availablePieces > 0 ? 'más antigua con existencias' : 'sin existencias'}</option>}
+                {activeBales.length > 0 && <option value="">{automaticBale ? `Automática: ${automaticBale.code} · ${automaticBale.availablePieces > 0 ? 'más antigua con existencias' : 'sin existencias'}` : 'Automática'}</option>}
                 {!activeBales.length && <option value="">Sin registros activos</option>}
                 {activeBales.map((bale) => <option key={bale.id} value={bale.id}>{bale.code} · {formatCurrency(bale.purchaseCost + bale.acquisitionTransport + bale.otherExpenses)}</option>)}
               </select>
@@ -173,7 +169,7 @@ function DashboardPage() {
           </div>
         </section>
 
-        <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1.2fr)_minmax(22rem,0.8fr)] xl:gap-8">
+        {isReady && <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1.2fr)_minmax(22rem,0.8fr)] xl:gap-8">
           <section aria-labelledby="active-bale-title" key={activeBale?.id}>
             <div className="mb-3">
               <h2 id="active-bale-title" className="text-lg font-extrabold tracking-tight text-slate-900">
@@ -193,7 +189,7 @@ function DashboardPage() {
               {!isLoading && baleSales.length === 0 && <p className="rounded-2xl bg-white p-5 text-sm font-semibold text-slate-500">Este registro aún no tiene pedidos.</p>}
             </div>
           </section>
-        </div>
+        </div>}
       </div>
     </div>
   )

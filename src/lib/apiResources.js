@@ -1,0 +1,87 @@
+// Lecturas de la API en Go con la misma forma que produce PacaDataContext, para
+// que las pantallas y tarjetas actuales no tengan que cambiar.
+import { moneyFields } from './api.js'
+import { normalizeBusinessSettings } from '../utils/businessSettings.js'
+import { normalizeBusinessVocabulary } from '../utils/businessProfile.js'
+import { formatShortDate } from '../utils/dates.js'
+
+export const SALES_PAGE_SIZE = 30
+const MAX_PAGE_SIZE = 100
+
+const SALE_MONEY = ['total', 'merchandiseTotal', 'deliveryCost', 'deliveryCharge', 'estimatedMerchandiseCost', 'estimatedProfit', 'paidAmount', 'balance', 'firstPaymentAmount', 'secondPaymentAmount']
+const ITEM_MONEY = ['unitPrice', 'referenceUnitCost', 'recommendedUnitPrice']
+const PURCHASE_MONEY = ['purchaseCost', 'acquisitionTransport', 'otherExpenses', 'currentRevenue', 'collectedAmount', 'targetProfitAmount', 'estimatedUnitCost', 'baseRecommendedPrice']
+
+export function mapApiSale(sale) {
+  return {
+    ...moneyFields(sale, SALE_MONEY),
+    dateLabel: formatShortDate(sale.soldAt),
+    hasDeliveryStatus: true,
+    items: (sale.items ?? []).map((item) => moneyFields(item, ITEM_MONEY)),
+    additionalPayments: (sale.additionalPayments ?? []).map((payment) => moneyFields(payment, ['amount'])),
+  }
+}
+
+export function mapApiPurchase(purchase) {
+  return purchase ? moneyFields(purchase, PURCHASE_MONEY) : null
+}
+
+export async function fetchBusiness(api) {
+  const { settings, businessProfile } = await api.get('/v1/settings')
+  return {
+    settings: normalizeBusinessSettings(moneyFields(settings, ['defaultTargetProfitAmount', 'defaultDeliveryCost', 'defaultDeliveryCharge'])),
+    businessProfile: businessProfile && { ...businessProfile, vocabulary: normalizeBusinessVocabulary(businessProfile.vocabulary) },
+  }
+}
+
+export async function fetchDashboard(api, { period, baleId }) {
+  const data = await api.getDashboard({ period, baleId })
+  return { ...data, activeBale: mapApiPurchase(data.activeBale), recentSales: (data.recentSales ?? []).map(mapApiSale) }
+}
+
+// Recorre las páginas hasta reunir `count` ventas, para que actualizar no
+// recorte una lista que ya se había ampliado.
+export async function fetchSales(api, { count = SALES_PAGE_SIZE, cursor = null, ...filters }) {
+  const items = []
+  let nextCursor = cursor
+  do {
+    const page = await api.get('/v1/sales', { query: { ...filters, cursor: nextCursor, limit: Math.min(MAX_PAGE_SIZE, count - items.length) } })
+    items.push(...page.items.map(mapApiSale))
+    nextCursor = page.nextCursor
+  } while (nextCursor && items.length < count)
+  return { items, nextCursor }
+}
+
+// Añade la página siguiente. Una venta que cambió de sitio no se repite.
+export async function fetchMoreSales(api, filters, current) {
+  if (!current?.nextCursor) return current
+  const page = await fetchSales(api, { ...filters, cursor: current.nextCursor })
+  const known = new Set(current.items.map((sale) => sale.id))
+  return { items: [...current.items, ...page.items.filter((sale) => !known.has(sale.id))], nextCursor: page.nextCursor }
+}
+
+// null significa que la venta no existe o no es de este negocio.
+export async function fetchSale(api, id) {
+  try {
+    return mapApiSale(await api.get(`/v1/sales/${encodeURIComponent(id)}`))
+  } catch (error) {
+    if (error.status === 404 || error.status === 400) return null
+    throw error
+  }
+}
+
+// Todas las compras: alimentan los selectores.
+export async function fetchPurchases(api) {
+  const items = []
+  let cursor = null
+  do {
+    const page = await api.get('/v1/purchases', { query: { cursor, limit: MAX_PAGE_SIZE } })
+    items.push(...page.items.map(mapApiPurchase))
+    cursor = page.nextCursor
+  } while (cursor)
+  return items
+}
+
+export async function fetchAlerts(api, settings) {
+  return (await api.get('/v1/alerts', { query: settings })).items
+}

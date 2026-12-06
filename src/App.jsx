@@ -3,6 +3,7 @@ import ProtectedRoute from './components/auth/ProtectedRoute'
 import BusinessAccountRoute from './components/auth/BusinessAccountRoute'
 import BusinessOnboardingGate from './components/auth/BusinessOnboardingGate'
 import AppShell from './components/layout/AppShell'
+import FullDataRoute from './components/layout/FullDataRoute'
 import { AlertsProvider } from './context/AlertsContext'
 import { PacaDataProvider } from './context/PacaDataContext'
 import AuthPage from './pages/AuthPage'
@@ -56,32 +57,36 @@ function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<BusinessAccountRoute />}>
           <Route element={<StoreDataShell />}>
-            <Route path="configurar-negocio" element={<BusinessOnboardingPage />} />
+            <Route element={<FullDataRoute />}>
+              <Route path="configurar-negocio" element={<BusinessOnboardingPage />} />
+            </Route>
             <Route element={<BusinessOnboardingGate />}>
               <Route path="recorrido-inicial" element={<ProductIntroductionPage />} />
               <Route element={<StoreShell />}>
                 <Route index element={<DashboardPage />} />
-                <Route path="pacas" element={<BalesPage />} />
-                <Route path="pacas/nueva" element={<NewBalePage />} />
-                <Route path="pacas/:baleId/editar" element={<EditBalePage />} />
-                <Route path="inventario" element={<InventoryPage />} />
-                <Route path="ventas/nueva" element={<NewSalePage />} />
-                <Route path="ventas/:saleId/editar" element={<EditSalePage />} />
                 <Route path="ventas" element={<SalesPage />} />
                 <Route path="clientes/nuevo" element={<NewCustomerPage />} />
-                <Route path="clientes" element={<CustomersPage />} />
-                <Route path="clientes/:customerId" element={<CustomerDetailPage />} />
-                <Route path="clientes/:customerId/editar" element={<EditCustomerPage />} />
-                <Route path="gastos" element={<ExpensesPage />} />
-                <Route path="caja" element={<CashReconciliationPage />} />
                 <Route path="historial" element={<HistoryPage />} />
-                <Route path="productos-danados" element={<DamagedProductsPage />} />
-                <Route path="reportes" element={<ReportsPage />} />
                 <Route path="mas" element={<MorePage />} />
-                <Route path="primeros-pasos" element={<GettingStartedPage />} />
                 <Route path="alertas" element={<AlertsPage />} />
-                <Route path="preferencias" element={<BusinessPreferencesPage />} />
-                <Route path="ajustes" element={<SettingsPage />} />
+                <Route element={<FullDataRoute />}>
+                  <Route path="pacas" element={<BalesPage />} />
+                  <Route path="pacas/nueva" element={<NewBalePage />} />
+                  <Route path="pacas/:baleId/editar" element={<EditBalePage />} />
+                  <Route path="inventario" element={<InventoryPage />} />
+                  <Route path="ventas/nueva" element={<NewSalePage />} />
+                  <Route path="ventas/:saleId/editar" element={<EditSalePage />} />
+                  <Route path="clientes" element={<CustomersPage />} />
+                  <Route path="clientes/:customerId" element={<CustomerDetailPage />} />
+                  <Route path="clientes/:customerId/editar" element={<EditCustomerPage />} />
+                  <Route path="gastos" element={<ExpensesPage />} />
+                  <Route path="caja" element={<CashReconciliationPage />} />
+                  <Route path="productos-danados" element={<DamagedProductsPage />} />
+                  <Route path="reportes" element={<ReportsPage />} />
+                  <Route path="primeros-pasos" element={<GettingStartedPage />} />
+                  <Route path="preferencias" element={<BusinessPreferencesPage />} />
+                  <Route path="ajustes" element={<SettingsPage />} />
+                </Route>
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Route>

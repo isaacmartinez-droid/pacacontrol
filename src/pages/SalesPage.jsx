@@ -3,9 +3,10 @@ import { ShoppingBag } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
 import RecentSaleCard from '../components/dashboard/RecentSaleCard'
+import LoadNotice from '../components/common/LoadNotice'
 import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms } from '../utils/businessProfile'
-import { getBaleSales } from '../utils/baleFinancials'
+import { useSalesData } from '../hooks/useSalesData'
 
 function SalesPage() {
   const { data, updateSaleDeliveryStatus, completeSalePayment } = usePacaData()
@@ -14,10 +15,9 @@ function SalesPage() {
   const selectedId = searchParams.get('venta')
   const showArchived = searchParams.get('archivo') === '1'
   const baleId = searchParams.get('paca')
-  const selectedBale = data.bales.find((bale) => bale.id === baleId)
-  const scopedSales = baleId ? getBaleSales(data.sales, baleId) : data.sales
-  const visibleSales = scopedSales.filter((sale) => Boolean(sale.isArchived) === showArchived)
-  const selectedSale = selectedId ? scopedSales.find((sale) => sale.id === selectedId) : null
+  const list = useSalesData({ baleId, archived: showArchived, selectedId })
+  const { bales, sales: visibleSales, selectedSale } = list
+  const selectedBale = bales.find((bale) => bale.id === baleId)
   const salesPath = (archived = false) => {
     const params = new URLSearchParams()
     if (baleId) params.set('paca', baleId)
@@ -73,7 +73,7 @@ function SalesPage() {
               params.delete('venta')
               if (event.target.value) params.set('paca', event.target.value)
               else params.delete('paca')
-              const bale = data.bales.find((item) => item.id === event.target.value)
+              const bale = bales.find((item) => item.id === event.target.value)
               if (bale) {
                 if (bale.isArchived) params.set('archivo', '1')
                 else params.delete('archivo')
@@ -82,7 +82,7 @@ function SalesPage() {
             }}>
               <option value="">Todas las {terms.purchasePluralLower}</option>
               {baleId && !selectedBale && <option value={baleId}>Registro no disponible</option>}
-              {data.bales.map((bale) => <option key={bale.id} value={bale.id}>{bale.code}{bale.isArchived ? ' · en archivo' : ''}</option>)}
+              {bales.map((bale) => <option key={bale.id} value={bale.id}>{bale.code}{bale.isArchived ? ' · en archivo' : ''}</option>)}
             </select>
           </label>
           <nav className="mb-4 flex gap-2" aria-label="Archivo de pedidos">
@@ -104,8 +104,9 @@ function SalesPage() {
             </p>
           )}
           <div className="space-y-2.5 md:grid md:grid-cols-2 md:gap-4 md:space-y-0">
-            {!recentSales.length && <p className="rounded-2xl bg-white p-5 text-sm text-slate-500">No hay pedidos en esta sección.</p>}
-            {selectedId && !selectedSale && <p className="rounded-2xl bg-white p-5 text-sm text-slate-600">El pedido seleccionado ya no está disponible. Estos son todos los demás pedidos.</p>}
+            {(list.isLoading || list.error) && <LoadNotice error={list.error} onRetry={list.refetch} label="Cargando pedidos…" />}
+            {!recentSales.length && !list.isLoading && !list.error && <p className="rounded-2xl bg-white p-5 text-sm text-slate-500">No hay pedidos en esta sección.</p>}
+            {selectedId && !selectedSale && !list.isSelectedLoading && !list.error && <p className="rounded-2xl bg-white p-5 text-sm text-slate-600">El pedido seleccionado ya no está disponible. Estos son todos los demás pedidos.</p>}
             {recentSales.map((sale) => (
               <RecentSaleCard
                 key={sale.id}
@@ -116,6 +117,7 @@ function SalesPage() {
               />
             ))}
           </div>
+          {list.hasMore && <button type="button" disabled={list.isFetching} onClick={list.loadMore} className="mt-4 min-h-12 w-full rounded-2xl bg-white px-5 text-brand-900 ring-1 ring-brand-200 disabled:opacity-60 sm:w-auto">{list.isFetching ? 'Cargando…' : 'Cargar más pedidos'}</button>}
         </section>
       </div>
     </div>
