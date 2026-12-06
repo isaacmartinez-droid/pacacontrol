@@ -8,6 +8,7 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { BrandSymbol } from '../components/common/BrandLogo'
 import { usePacaData } from '../context/PacaDataContext'
+import { useBusinessSetup, useBusinessTemplates } from '../hooks/useBusinessSetup'
 import {
   BUSINESS_ONBOARDING_LAST_STEP,
   businessOnboardingSubmission,
@@ -62,17 +63,18 @@ export default function BusinessOnboardingPage() {
   const navigate = useNavigate()
   const { signOut } = useAuth()
   const {
-    completeBusinessOnboarding,
     data,
-    error: loadError,
+    error: dataError,
     isLoading,
     refresh,
-    saveBusinessOnboardingDraft,
   } = usePacaData()
+  const { completeBusinessOnboarding, saveBusinessOnboardingDraft } = useBusinessSetup()
+  const { templates: allTemplates, isLoading: isLoadingTemplates, error: templatesError } = useBusinessTemplates()
+  const loadError = dataError || templatesError
   const profile = data.businessProfile
   const templates = useMemo(
-    () => data.businessTemplates.filter((template) => template.key !== 'legacy_bales'),
-    [data.businessTemplates],
+    () => allTemplates.filter((template) => template.key !== 'legacy_bales'),
+    [allTemplates],
   )
   const [draft, setDraft] = useState(null)
   const [step, setStep] = useState(0)
@@ -122,7 +124,7 @@ export default function BusinessOnboardingPage() {
     return () => window.clearTimeout(autosaveTimer.current)
   }, [draft, phase, profile?.onboardingStatus, queueDraftSave, step])
 
-  if (isLoading && !profile) return <LoadingScreen />
+  if ((isLoading && !profile) || isLoadingTemplates) return <LoadingScreen />
   if (profile?.onboardingStatus === 'completed' && phase !== 'preparing') return <Navigate to="/ajustes" replace />
   if (loadError || (!isLoading && !profile)) {
     return (

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, BadgeDollarSign, BarChart3, Check, CircleAlert, LoaderCircle, Save, Settings2 } from 'lucide-react'
 import PageHeader from '../components/common/PageHeader'
+import LoadNotice from '../components/common/LoadNotice'
 import { usePacaData } from '../context/PacaDataContext'
+import { useBusinessSetup, usePreferencesData } from '../hooks/useBusinessSetup'
 import { getDashboardKpiOptions, normalizeBusinessSettings } from '../utils/businessSettings'
-import { recordedCategories, lastRecordedOperations } from '../utils/recordedPreferences'
 import { formatCurrency } from '../utils/currency'
 import { getBusinessTerms } from '../utils/businessProfile'
 
@@ -31,7 +32,9 @@ function priceDraft(categories) {
 }
 
 function BusinessPreferencesPage() {
-  const { data, isLoading, saveBusinessSettings, saveCategoryPrices, createCategory } = usePacaData()
+  const { data } = usePacaData()
+  const { saveBusinessSettings, saveCategoryPrices, createCategory } = useBusinessSetup()
+  const { categories, last, isReady, isLoading, error: loadError, refetch } = usePreferencesData()
   const terms = getBusinessTerms(data.businessProfile)
   const dashboardKpiOptions = useMemo(() => getDashboardKpiOptions(terms), [data.businessProfile])
   const [activeTab, setActiveTab] = useState('prices')
@@ -43,8 +46,6 @@ function BusinessPreferencesPage() {
   const [addingCategory, setAddingCategory] = useState(false)
   const dirtySettings = useRef(new Set())
   const dirtyPrices = useRef(new Set())
-  const categories = useMemo(() => recordedCategories(data), [data.categories, data.bales, data.baleInventory])
-  const last = useMemo(() => lastRecordedOperations(data), [data.sales, data.bales])
 
   useEffect(() => setSettings((current) => {
     const next = normalizeBusinessSettings(data.settings)
@@ -172,7 +173,8 @@ function BusinessPreferencesPage() {
           </nav>
 
           <section className="rounded-3xl bg-white p-5 shadow-soft ring-1 ring-slate-100 sm:p-6">
-            <fieldset disabled={isSaving || addingCategory || isLoading}>
+            {!isReady && <LoadNotice error={loadError} onRetry={refetch} />}
+            <fieldset hidden={!isReady} disabled={isSaving || addingCategory || isLoading}>
             {activeTab === 'prices' && <><PricePreferences prices={prices} updatePrice={updatePrice} isLoading={isLoading} lastPrices={last.prices} /><form onSubmit={addCategory} className="mt-6 rounded-2xl bg-slate-50 p-4"><label className="block text-sm font-bold text-slate-700">Nombre de la nueva categoría<input value={categoryName} onChange={(event) => setCategoryName(event.target.value)} maxLength={80} required placeholder="Escribe el nombre que utilizas" className="sale-input mt-2" /></label><button type="submit" disabled={addingCategory || isLoading || !categoryName.trim()} className="mt-3 min-h-11 rounded-xl border border-brand-200 bg-white px-4 text-sm font-extrabold text-brand-900 disabled:opacity-50">{addingCategory ? 'Agregando…' : 'Agregar más'}</button><p className="mt-2 text-xs text-slate-500">Agrega solo lo que vendes. El nombre se recuerda para tus próximas compras.</p></form></>}
             {activeTab === 'dashboard' && <DashboardPreferences settings={settings} options={dashboardKpiOptions} selectedKpis={selectedKpis} toggleKpi={toggleKpi} moveKpi={moveKpi} updateSetting={updateSetting} />}
             {activeTab === 'defaults' && <DefaultPreferences settings={settings} updateSetting={updateSetting} last={last} copyDefaults={copyDefaults} terms={terms} />}

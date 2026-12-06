@@ -219,6 +219,62 @@ export function isRejectedWrite(error) {
   return [400, 404, 409, 422].includes(error?.status) && !['request_in_progress', 'idempotency_key_reused'].includes(error.code)
 }
 
+// ---- Registros y reportes ----
+
+export const fetchDamagedProducts = (api, options) => fetchList(api, '/v1/damaged-products', (item) => item, options)
+
+// El historial conserva los nombres de la base, que son los que usa la pantalla.
+export const fetchHistory = (api, options) => fetchList(api, '/v1/history', (row) => ({
+  id: row.id, action: row.action, description: row.description, entity_type: row.entityType, entity_id: row.entityId,
+  before_state: row.beforeState, after_state: row.afterState, created_at: row.createdAt,
+}), options)
+
+export const fetchCashReconciliations = (api, options) => fetchList(api, '/v1/cash-reconciliations', (row) => moneyFields(row, ['expectedAmount', 'countedAmount', 'difference']), options)
+
+export async function fetchCashPreview(api, { startDate, endDate }) {
+  return moneyFields(await api.get('/v1/cash-reconciliations/preview', { query: { startDate, endDate } }), ['collected', 'cashExpenses'])
+}
+
+const DAILY_MONEY = ['salesTotal', 'cashTotal', 'transferTotal', 'cardTotal', 'otherTotal', 'estimatedCost', 'estimatedProfit', 'expensesTotal', 'netResult', 'ordersTotal', 'deliveryCostTotal', 'deliveryChargeTotal', 'pendingReceivables']
+export async function fetchDailySummaries(api) {
+  return (await api.get('/v1/daily-summaries', { query: { limit: 1 } })).items.map((row) => moneyFields(row, DAILY_MONEY))
+}
+
+export async function fetchLatestPurchase(api) {
+  return mapApiPurchase((await api.get('/v1/purchases', { query: { limit: 1 } })).items[0] ?? null)
+}
+
+// ---- Configuración ----
+
+export async function fetchBusinessTemplates(api) {
+  return (await api.get('/v1/business-templates')).items.map((template) => ({ ...template, vocabulary: normalizeBusinessVocabulary(template.vocabulary) }))
+}
+
+export function settingsBody(settings) {
+  const normalized = normalizeBusinessSettings(settings)
+  return {
+    ...normalized,
+    defaultTargetProfitAmount: String(normalized.defaultTargetProfitAmount),
+    defaultDeliveryCost: String(normalized.defaultDeliveryCost),
+    defaultDeliveryCharge: String(normalized.defaultDeliveryCharge),
+  }
+}
+
+// La cuenta con los nombres de la tabla profiles, que usa AuthContext.
+const mapApiAccount = (me) => ({
+  id: me.id, display_name: me.displayName, access_status: me.accessStatus, service_plan: me.servicePlan, account_role: me.accountRole,
+  legal_terms_version: me.legalTermsVersion, terms_accepted_at: me.termsAcceptedAt,
+  privacy_version: me.privacyVersion, privacy_accepted_at: me.privacyAcceptedAt,
+})
+
+export async function fetchAccount(api) {
+  return mapApiAccount(await api.getMe())
+}
+
+export async function acceptLegal(api, { termsVersion, privacyVersion }) {
+  return mapApiAccount(await api.post('/v1/me/legal-acceptance', { termsVersion, privacyVersion }))
+}
+
 export async function fetchAlerts(api, settings) {
   return (await api.get('/v1/alerts', { query: settings })).items
 }

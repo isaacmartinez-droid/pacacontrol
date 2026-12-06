@@ -47,6 +47,67 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         default: { $ref: '#/components/responses/Error' }
 
+  /v1/me/legal-acceptance:
+    post:
+      tags: [account]
+      operationId: acceptLegalTerms
+      summary: Aceptar los términos y la privacidad vigentes
+      description: No exige cuenta activa ni Idempotency-Key; repetirla es inofensivo.
+      x-replaces: accept_legal_terms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [termsVersion, privacyVersion]
+              properties:
+                termsVersion: { type: string, minLength: 1 }
+                privacyVersion: { type: string, minLength: 1 }
+      responses:
+        '200':
+          description: Cuenta actualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/business-templates:
+    get:
+      tags: [account]
+      operationId: listBusinessTemplates
+      summary: Plantillas de negocio activas
+      description: Por nombre y, dentro de cada una, de la versión más nueva a la más vieja.
+      responses:
+        '200':
+          description: Plantillas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, version, name, description, suggestedCategories, vocabulary]
+                      properties:
+                        key: { type: string }
+                        version: { type: integer }
+                        name: { type: string }
+                        description: { type: string }
+                        suggestedCategories: { type: array, items: { type: string } }
+                        vocabulary: { type: object, additionalProperties: true, description: Sin normalizar; el cliente completa lo que falte. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Error' }
+
   /v1/settings:
     get:
       tags: [account]

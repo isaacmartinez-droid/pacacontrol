@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabaseClient'
 import { disableDevicePush, readPushBinding } from '../lib/devicePush'
+import { getApi, isApiConfigured } from '../lib/api'
+import { acceptLegal, fetchAccount } from '../lib/apiResources'
 import { clearDrafts } from '../lib/formDrafts'
 import { LEGAL_TERMS_VERSION, PRIVACY_VERSION } from '../legal/legalContent'
 
@@ -21,6 +23,13 @@ function usernameToEmail(username) {
 }
 
 async function fetchProfile(userId) {
+  if (isApiConfigured) {
+    try {
+      return { data: await fetchAccount(await getApi()), error: null }
+    } catch (error) {
+      return error.status === 404 ? { data: null, error: null } : { data: null, error }
+    }
+  }
   const client = getSupabaseClient()
   const withRole = await client
     .from('profiles')
@@ -201,6 +210,11 @@ export function AuthProvider({ children }) {
         throw error
       },
       async acceptLegalTerms() {
+        if (isApiConfigured) {
+          const account = await acceptLegal(await getApi(), { termsVersion: LEGAL_TERMS_VERSION, privacyVersion: PRIVACY_VERSION })
+          setProfile(account)
+          return account
+        }
         const { data, error } = await getSupabaseClient()
           .rpc('accept_legal_terms', {
             p_terms_version: LEGAL_TERMS_VERSION,

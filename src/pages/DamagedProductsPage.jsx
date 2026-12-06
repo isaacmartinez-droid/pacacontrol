@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react'
 import { TriangleAlert } from 'lucide-react'
+import LoadMore from '../components/common/LoadMore'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import { usePacaData } from '../context/PacaDataContext'
+import { useInventoryData } from '../hooks/useInventoryData'
+import { useDamages } from '../hooks/useRecords'
 import { getBusinessTerms } from '../utils/businessProfile'
 
 function DamagedProductsPage() {
-  const { data, registerDamage } = usePacaData()
+  const { data } = usePacaData()
+  const { baleInventory } = useInventoryData()
   const terms = getBusinessTerms(data.businessProfile)
   const [showArchived, setShowArchived] = useState(false)
-  const damagedProducts = data.damagedProducts.filter((item) => Boolean(item.isArchived) === showArchived)
-  const damagedTotal = damagedProducts.reduce((total, item) => total + item.quantity, 0)
-  const availableInventory = data.baleInventory.filter((inventory) => inventory.isActive !== false && inventory.availablePieces > 0)
+  const { damagedProducts, total: damagedTotal, registerDamage, list } = useDamages(showArchived)
+  const availableInventory = baleInventory.filter((inventory) => inventory.isActive !== false && inventory.availablePieces > 0)
   const [inventoryId, setInventoryId] = useState(availableInventory[0]?.id ?? '')
   const [quantity, setQuantity] = useState(1)
   const [reason, setReason] = useState(`Daño descubierto después de registrar ${terms.purchaseSingularLower}`)
@@ -69,6 +73,7 @@ function DamagedProductsPage() {
             Detalle por categoría
           </h2>
           <div className="space-y-2.5">
+            {(list.isLoading || list.error) && <LoadNotice error={list.error} onRetry={list.refetch} />}
             {damagedProducts.map((item) => (
               <article
                 key={item.id}
@@ -84,6 +89,7 @@ function DamagedProductsPage() {
               </article>
             ))}
           </div>
+          <LoadMore list={list} label="Cargar más daños" />
         </section>
       </div>
     </div>

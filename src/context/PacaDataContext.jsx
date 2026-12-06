@@ -18,10 +18,6 @@ import { businessOnboardingSubmission, onboardingDraftForStorage } from '../util
 
 const PacaDataContext = createContext(null)
 
-// Con la API en Go, una descarga completa más vieja que esto se repite al
-// entrar en una pantalla que la necesita.
-const FULL_DATA_MAX_AGE_MS = 60000
-
 const asNumber = (value) => Number(value) || 0
 const deliveryStatuses = ['to_prepare', 'ready', 'on_the_way', 'delivered']
 const paymentStatuses = ['pending', 'partial', 'paid']
@@ -183,22 +179,19 @@ export function PacaDataProvider({ children }) {
 }
 
 function AccountPacaDataProvider({ userId, children }) {
-  const [state, setState] = useState({ isLoading: true, error: '', lastUpdatedAt: null, fullDataAt: 0, data: emptyData() })
+  const [state, setState] = useState({ isLoading: true, error: '', lastUpdatedAt: null, data: emptyData() })
   const [queryStore] = useState(createQueryStore)
-  const fullDataUsers = useRef(0)
-  const changedAt = useRef(0)
   const latestRequest = useRef(0)
   const pendingRequests = useRef(0)
   const lastRefreshAt = useRef(0)
 
-  // Descarga completa desde Supabase.
+  // Sin la API: descarga completa desde Supabase.
   const refreshAll = useCallback(async ({ silent = false } = {}) => {
     if (!userId) {
-      setState({ isLoading: false, error: '', lastUpdatedAt: null, fullDataAt: 0, data: emptyData() })
+      setState({ isLoading: false, error: '', lastUpdatedAt: null, data: emptyData() })
       return
     }
     if (silent && pendingRequests.current > 0) return
-    const startedAt = Date.now()
     const requestId = ++latestRequest.current
     pendingRequests.current += 1
     if (!silent) setState((current) => ({ ...current, isLoading: true, error: '' }))
@@ -238,7 +231,6 @@ function AccountPacaDataProvider({ userId, children }) {
         isLoading: false,
         error: '',
         lastUpdatedAt: lastRefreshAt.current,
-        fullDataAt: startedAt,
         data: {
           businessProfile: mapBusinessProfile(businessProfile.data),
           businessTemplates: businessTemplates.data.map(mapBusinessTemplate),
@@ -313,21 +305,10 @@ function AccountPacaDataProvider({ userId, children }) {
 
   const refreshFromApi = useCallback(async (options) => {
     if (!userId) return refreshAll()
-    changedAt.current = Date.now()
-    await Promise.all([
-      fullDataUsers.current > 0 ? refreshAll(options) : refreshBusiness(options),
-      queryStore.invalidate(),
-    ])
+    await Promise.all([refreshBusiness(options), queryStore.invalidate()])
   }, [userId, refreshAll, refreshBusiness, queryStore])
 
   const refresh = isApiConfigured ? refreshFromApi : refreshAll
-
-  // Momento desde el que debe ser una descarga completa para considerarla vigente.
-  const getFullDataRequiredAt = useCallback(() => Math.max(changedAt.current, Date.now() - FULL_DATA_MAX_AGE_MS), [])
-  const retainFullData = useCallback(() => {
-    fullDataUsers.current += 1
-    return () => { fullDataUsers.current -= 1 }
-  }, [])
 
   useEffect(() => { refresh() }, [refresh])
 
@@ -663,33 +644,14 @@ function AccountPacaDataProvider({ userId, children }) {
   }, [refresh])
 
   const value = useMemo(
-    () => ({ ...state, queryStore, refreshAll, retainFullData, getFullDataRequiredAt, refresh, createBale, updateBale, archiveBale, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive, createCustomer, updateCustomer, registerSale, updateSaleOrder, registerDamage, updateSaleDeliveryStatus, updateSalePayment, completeSalePayment, saveBusinessSettings, saveBusinessProfile, saveBusinessOnboardingDraft, completeBusinessOnboarding, saveCategoryPrices, createCategory }),
-    [state, queryStore, refreshAll, retainFullData, getFullDataRequiredAt, refresh, createBale, updateBale, archiveBale, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive, createCustomer, updateCustomer, registerSale, updateSaleOrder, registerDamage, updateSaleDeliveryStatus, updateSalePayment, completeSalePayment, saveBusinessSettings, saveBusinessProfile, saveBusinessOnboardingDraft, completeBusinessOnboarding, saveCategoryPrices, createCategory],
+    () => ({ ...state, queryStore, refresh, createBale, updateBale, archiveBale, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive, createCustomer, updateCustomer, registerSale, updateSaleOrder, registerDamage, updateSaleDeliveryStatus, updateSalePayment, completeSalePayment, saveBusinessSettings, saveBusinessProfile, saveBusinessOnboardingDraft, completeBusinessOnboarding, saveCategoryPrices, createCategory }),
+    [state, queryStore, refresh, createBale, updateBale, archiveBale, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive, createCustomer, updateCustomer, registerSale, updateSaleOrder, registerDamage, updateSaleDeliveryStatus, updateSalePayment, completeSalePayment, saveBusinessSettings, saveBusinessProfile, saveBusinessOnboardingDraft, completeBusinessOnboarding, saveCategoryPrices, createCategory],
   )
   return <PacaDataContext.Provider value={value}>{children}</PacaDataContext.Provider>
 }
 
 function emptyData() {
   return { businessProfile: null, businessTemplates: [], categories: [], bales: [], sales: [], customers: [], expenses: [], monthlyExpenses: [], baleOtherExpenses: [], damagedProducts: [], dailySummaries: [], baleInventory: [], settings: { ...defaultBusinessSettings, dashboardKpis: [...defaultBusinessSettings.dashboardKpis] } }
-}
-
-// Pide la descarga completa mientras la pantalla esté montada y avisa cuando
-// está lista. Después no vuelve a bloquear: un formulario abierto no se pierde.
-export function useFullData() {
-  const { fullDataAt, refreshAll, retainFullData, getFullDataRequiredAt } = usePacaData()
-  const [requiredAt] = useState(getFullDataRequiredAt)
-  const isReady = !isApiConfigured || fullDataAt >= requiredAt
-  const needsLoad = useRef(!isReady)
-  useEffect(() => {
-    if (!isApiConfigured) return undefined
-    const release = retainFullData()
-    if (needsLoad.current) {
-      needsLoad.current = false
-      refreshAll()
-    }
-    return release
-  }, [refreshAll, retainFullData])
-  return isReady
 }
 
 export function usePacaData() {

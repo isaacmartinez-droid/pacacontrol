@@ -3,7 +3,6 @@ import ProtectedRoute from './components/auth/ProtectedRoute'
 import BusinessAccountRoute from './components/auth/BusinessAccountRoute'
 import BusinessOnboardingGate from './components/auth/BusinessOnboardingGate'
 import AppShell from './components/layout/AppShell'
-import FullDataRoute from './components/layout/FullDataRoute'
 import ScrollManager from './components/layout/ScrollManager'
 import { AlertsProvider } from './context/AlertsContext'
 import { PacaDataProvider } from './context/PacaDataContext'
@@ -60,9 +59,7 @@ function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<BusinessAccountRoute />}>
           <Route element={<StoreDataShell />}>
-            <Route element={<FullDataRoute />}>
-              <Route path="configurar-negocio" element={<BusinessOnboardingPage />} />
-            </Route>
+            <Route path="configurar-negocio" element={<BusinessOnboardingPage />} />
             <Route element={<BusinessOnboardingGate />}>
               <Route path="recorrido-inicial" element={<ProductIntroductionPage />} />
               <Route element={<StoreShell />}>
@@ -82,14 +79,12 @@ function App() {
                 <Route path="historial" element={<HistoryPage />} />
                 <Route path="mas" element={<MorePage />} />
                 <Route path="alertas" element={<AlertsPage />} />
-                <Route element={<FullDataRoute />}>
-                  <Route path="caja" element={<CashReconciliationPage />} />
-                  <Route path="productos-danados" element={<DamagedProductsPage />} />
-                  <Route path="reportes" element={<ReportsPage />} />
-                  <Route path="primeros-pasos" element={<GettingStartedPage />} />
-                  <Route path="preferencias" element={<BusinessPreferencesPage />} />
-                  <Route path="ajustes" element={<SettingsPage />} />
-                </Route>
+                <Route path="caja" element={<CashReconciliationPage />} />
+                <Route path="productos-danados" element={<DamagedProductsPage />} />
+                <Route path="reportes" element={<ReportsPage />} />
+                <Route path="primeros-pasos" element={<GettingStartedPage />} />
+                <Route path="preferencias" element={<BusinessPreferencesPage />} />
+                <Route path="ajustes" element={<SettingsPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Route>

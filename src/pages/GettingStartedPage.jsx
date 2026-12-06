@@ -16,6 +16,7 @@ import {
 import { Link } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
 import { usePacaData } from '../context/PacaDataContext'
+import { useBusinessProgress } from '../hooks/useRecords'
 import { getBusinessTerms } from '../utils/businessProfile'
 
 function GuideStep({ number, icon: Icon, title, description, detail, to, action, complete }) {
@@ -45,10 +46,7 @@ function GuideStep({ number, icon: Icon, title, description, detail, to, action,
 export default function GettingStartedPage() {
   const { data } = usePacaData()
   const terms = getBusinessTerms(data.businessProfile)
-  const hasPurchase = data.bales.length > 0
-  const hasCustomer = data.customers.length > 0
-  const hasSale = data.sales.length > 0
-  const hasFollowUp = data.sales.some((sale) => sale.balance > 0 || (sale.fulfillmentMethod === 'delivery' && sale.deliveryStatus !== 'delivered'))
+  const { hasPurchase, hasInventory, hasCustomer, hasSale, hasFollowUp } = useBusinessProgress()
   const completedSteps = [hasPurchase, hasCustomer, hasSale, hasFollowUp].filter(Boolean).length
 
   return (
@@ -90,7 +88,7 @@ export default function GettingStartedPage() {
             detail="El inventario se actualiza cada vez que registras una compra, una venta o un daño."
             to="/inventario"
             action="Ver mi inventario"
-            complete={hasPurchase && data.baleInventory.length > 0}
+            complete={hasPurchase && hasInventory}
           />
           <GuideStep
             number="3"

@@ -1,6 +1,8 @@
 import { ArrowUp, BadgeDollarSign, CalendarDays, CircleDollarSign, PackageCheck, PieChart, ReceiptText, Truck } from 'lucide-react'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import { usePacaData } from '../context/PacaDataContext'
+import { useReports } from '../hooks/useRecords'
 import { getEffectiveCostPerSellablePiece, getSoldPercentage, getTotalInvestment } from '../utils/calculations'
 import { formatCurrency } from '../utils/currency'
 import { formatShortDate } from '../utils/dates'
@@ -9,8 +11,8 @@ import { getBusinessTerms, inventoryQuantityLabel } from '../utils/businessProfi
 function ReportsPage() {
   const { data } = usePacaData()
   const terms = getBusinessTerms(data.businessProfile)
-  const bale = data.bales[0]
-  const summary = data.dailySummaries[0]
+  const { bale, summary, isReady, error, refetch } = useReports()
+  if (!isReady) return <div><PageHeader eyebrow="Resultados" title="Reportes y ganancias" backTo="/mas" /><div className="page-content py-5"><LoadNotice error={error} onRetry={refetch} /></div></div>
   return <div>
     <PageHeader eyebrow="Resultados" title="Reportes y ganancias" description="Consulta cierres diarios y el rendimiento de tus inversiones." backTo="/mas" />
     <div className="page-content grid items-start gap-5 py-5 md:py-8 lg:grid-cols-2 lg:gap-8">
