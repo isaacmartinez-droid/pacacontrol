@@ -1,5 +1,5 @@
 -- SOLO PARA un proyecto de PRUEBAS nuevo y vacío (staging). Nunca en producción.
--- Instalación inicial generada desde 41 migraciones. NO ejecutar en clientes.
+-- Instalación inicial generada desde 41 migraciones. Rechaza bases que ya tengan tablas de la app.
 -- Una sola transacción: cualquier fallo revierte toda la instalación.
 begin;
 do $staging_guard$

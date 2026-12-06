@@ -1,11 +1,14 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 
 const migrationsDirectory = new URL('../supabase/migrations/', import.meta.url)
-const outputUrl = new URL('../supabase/setup/install_staging.sql', import.meta.url)
+const isProduction = process.argv.includes('--production')
+const outputUrl = new URL(isProduction ? '../supabase/setup/install_production_new.sql' : '../supabase/setup/install_staging.sql', import.meta.url)
 const names = (await readdir(migrationsDirectory)).filter((name) => name.endsWith('.sql')).sort()
 
-const header = `-- SOLO PARA un proyecto de PRUEBAS nuevo y vacío (staging). Nunca en producción.
--- Instalación inicial generada desde ${names.length} migraciones. NO ejecutar en clientes.
+const header = `${isProduction
+  ? '-- SOLO PARA un proyecto de PRODUCCIÓN NUEVO y VACÍO. Nunca sobre una base con datos.'
+  : '-- SOLO PARA un proyecto de PRUEBAS nuevo y vacío (staging). Nunca en producción.'}
+-- Instalación inicial generada desde ${names.length} migraciones. Rechaza bases que ya tengan tablas de la app.
 -- Una sola transacción: cualquier fallo revierte toda la instalación.
 begin;
 do $staging_guard$
@@ -36,4 +39,4 @@ for (const name of names) {
 }
 
 await writeFile(outputUrl, `${header}\n${sections.join('\n\n')}\ncommit;\n`, 'utf8')
-console.log(`Generado install_staging.sql con ${names.length} migraciones.`)
+console.log(`Generado ${isProduction ? 'install_production_new.sql' : 'install_staging.sql'} con ${names.length} migraciones.`)
