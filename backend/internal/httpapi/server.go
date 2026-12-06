@@ -30,7 +30,7 @@ func (s *Server) Handler() http.Handler {
 	public.HandleFunc("GET /healthz", s.health)
 
 	private := http.NewServeMux()
-	private.HandleFunc("GET /v1/me", s.getMe)
+	s.registerRoutes(private)
 
 	public.Handle("/v1/", s.verifier.Middleware(writeError)(private))
 	public.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
