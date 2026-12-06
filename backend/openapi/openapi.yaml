@@ -65,7 +65,6 @@ paths:
       tags: [account]
       operationId: replaceSettings
       summary: Guardar preferencias
-      x-status: proposed
       x-replaces: upsert business_settings
       parameters:
         - $ref: '#/components/parameters/OptionalIdempotencyKey'
@@ -189,7 +188,6 @@ paths:
       operationId: createSale
       summary: Registrar una venta
       description: "Cliente nuevo, venta, pago e inventario se guardan en la misma transacción."
-      x-status: proposed
       x-replaces: register_sale_with_items
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -236,7 +234,6 @@ paths:
       operationId: replaceSale
       summary: Corregir artículos, cliente, entrega y notas
       description: "Sustituye todo el pedido y conserva los pagos. `affected` incluye también los lotes y clientes anteriores."
-      x-status: proposed
       x-replaces: update_sale_order
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -306,7 +303,6 @@ paths:
       tags: [sales]
       operationId: createCustomer
       summary: Crear un cliente
-      x-status: proposed
       x-replaces: insert customers
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -353,7 +349,6 @@ paths:
       tags: [sales]
       operationId: replaceCustomer
       summary: Editar un cliente
-      x-status: proposed
       x-replaces: update customers
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -418,7 +413,6 @@ paths:
       operationId: createPurchase
       summary: Registrar una compra
       description: "Crea las categorías que no existan y registra los daños iniciales."
-      x-status: proposed
       x-replaces: create_bale_with_expense_details
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -440,6 +434,37 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/purchases/options:
+    get:
+      tags: [inventory]
+      operationId: listPurchaseOptions
+      summary: Lo mínimo de cada compra, para selectores
+      description: Sin paginar. Activas primero; dentro de cada grupo, de la más antigua a la más reciente.
+      responses:
+        '200':
+          description: Compras
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, code, purchaseDate, isArchived, availablePieces, investment]
+                      properties:
+                        id: { type: string, format: uuid }
+                        code: { type: string }
+                        purchaseDate: { type: string, format: date }
+                        isArchived: { type: boolean }
+                        availablePieces: { type: integer }
+                        investment: { $ref: '#/components/schemas/Money' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         default: { $ref: '#/components/responses/Error' }
 
   /v1/purchases/{id}:
@@ -465,7 +490,6 @@ paths:
       operationId: replacePurchase
       summary: Corregir una compra
       description: "`inventoryLines` debe incluir todos los lotes de la compra."
-      x-status: proposed
       x-replaces: update_bale_with_expense_details
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -519,7 +543,6 @@ paths:
       operationId: listDamagedProducts
       summary: Daños registrados
       description: Orden `reportedAt desc, id asc`.
-      x-status: proposed
       parameters:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
@@ -547,7 +570,6 @@ paths:
       tags: [inventory]
       operationId: createDamagedProduct
       summary: Registrar un daño
-      x-status: proposed
       x-replaces: register_damaged_product
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -605,7 +627,6 @@ paths:
       tags: [money]
       operationId: createExpense
       summary: Registrar un gasto
-      x-status: proposed
       x-replaces: insert expenses
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -634,7 +655,6 @@ paths:
       tags: [money]
       operationId: getExpenseSummary
       summary: Totales del mes y metas mensuales
-      x-status: proposed
       parameters:
         - name: month
           in: query
@@ -680,7 +700,6 @@ paths:
       operationId: createCashReconciliation
       summary: Guardar un arqueo
       description: "El servidor calcula los cobros y gastos al guardar."
-      x-status: proposed
       x-replaces: save_cash_reconciliation
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -710,7 +729,6 @@ paths:
       operationId: previewCashReconciliation
       summary: Cobros y gastos en efectivo de un período
       description: Sustituye el cálculo que hoy recorre todas las ventas. El cliente suma sus montos manuales. No guarda nada.
-      x-status: proposed
       parameters:
         - { name: startDate, in: query, required: true, schema: { type: string, format: date } }
         - { name: endDate, in: query, required: true, description: No puede ser futura ni anterior a `startDate`., schema: { type: string, format: date } }
@@ -738,7 +756,6 @@ paths:
       tags: [summary]
       operationId: listDailySummaries
       summary: Últimos cierres diarios
-      x-status: proposed
       parameters:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 60, default: 14 } }
       responses:
@@ -762,7 +779,6 @@ paths:
       operationId: listHistory
       summary: Historial de cambios
       description: Orden `createdAt desc, id asc`.
-      x-status: proposed
       parameters:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
@@ -791,7 +807,6 @@ paths:
       operationId: paySaleBalance
       summary: Cobrar el saldo pendiente
       description: "Solo admite el saldo completo, como hoy. Si `amount` no coincide con el saldo actual, `409 balance_changed`."
-      x-status: proposed
       x-replaces: complete_sale_payment
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -822,7 +837,6 @@ paths:
       tags: [sales]
       operationId: setSaleDeliveryStatus
       summary: Cambiar el estado de entrega
-      x-status: proposed
       x-replaces: update_sale_delivery_status
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -854,7 +868,6 @@ paths:
       operationId: setPurchaseArchived
       summary: Archivar o reactivar una compra
       description: "Si ya está en ese estado, no cambia nada ni agrega historial."
-      x-status: proposed
       x-replaces: set_bale_archived
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -886,7 +899,6 @@ paths:
       operationId: createCategory
       summary: Agregar una categoría
       description: "Si ya existe con ese nombre, sin distinguir mayúsculas, la marca como elegida y la devuelve."
-      x-status: proposed
       x-replaces: insert o update categories
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -916,7 +928,6 @@ paths:
       operationId: setCategoryPrices
       summary: Guardar precios por categoría
       description: "Solo cambia las categorías enviadas."
-      x-status: proposed
       x-replaces: save_category_price_rules
       parameters:
         - $ref: '#/components/parameters/OptionalIdempotencyKey'
@@ -945,7 +956,6 @@ paths:
       tags: [money]
       operationId: replaceExpense
       summary: Corregir un gasto
-      x-status: proposed
       x-replaces: update_business_expense
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -976,7 +986,6 @@ paths:
       tags: [money]
       operationId: createMonthlyExpense
       summary: Agregar una meta mensual
-      x-status: proposed
       x-replaces: insert monthly_expense_commitments
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -1005,7 +1014,6 @@ paths:
       tags: [money]
       operationId: replaceMonthlyExpense
       summary: Editar, pausar o activar una meta
-      x-status: proposed
       x-replaces: update monthly_expense_commitments
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -1036,7 +1044,6 @@ paths:
       tags: [account]
       operationId: updateBusinessProfile
       summary: Editar nombre, actividad y vocabulario
-      x-status: proposed
       x-replaces: update_business_profile
       parameters:
         - $ref: '#/components/parameters/OptionalIdempotencyKey'
@@ -1065,7 +1072,6 @@ paths:
       tags: [account]
       operationId: saveOnboardingDraft
       summary: Guardar el avance del asistente
-      x-status: proposed
       x-replaces: save_business_onboarding_draft
       parameters:
         - $ref: '#/components/parameters/OptionalIdempotencyKey'
@@ -1095,7 +1101,6 @@ paths:
       operationId: completeOnboarding
       summary: Terminar la configuración inicial
       description: "Si ya estaba completa, devuelve el perfil sin cambiarlo."
-      x-status: proposed
       x-replaces: complete_business_onboarding
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'

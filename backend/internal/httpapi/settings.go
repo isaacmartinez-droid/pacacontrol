@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"math"
@@ -236,9 +237,25 @@ func normalizeVocabulary(raw []byte) vocabularyDTO {
 // ---- handler ----
 
 func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
-	resp := settingsResponse{Settings: defaultSettings()}
+	var resp settingsResponse
 	err := s.asActiveUser(r.Context(), db.Snapshot, func(tx pgx.Tx) error {
-		ctx := r.Context()
+		var err error
+		resp, err = loadSettingsResponse(r.Context(), tx)
+		return err
+	})
+	if err != nil {
+		s.handleDataError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+// loadSettingsResponse lee las preferencias y el perfil del negocio de la
+// cuenta actual. La usan GET /v1/settings y las escrituras que responden
+// SettingsResponse.
+func loadSettingsResponse(ctx context.Context, tx pgx.Tx) (settingsResponse, error) {
+	resp := settingsResponse{Settings: defaultSettings()}
+	err := func() error {
 		var (
 			kpis                     []string
 			period, method, status   string
@@ -330,10 +347,6 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		p.CompletedAt = utcTime(p.CompletedAt)
 		resp.BusinessProfile = &p
 		return nil
-	})
-	if err != nil {
-		s.handleDataError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, resp)
+	}()
+	return resp, err
 }

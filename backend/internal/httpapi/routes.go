@@ -36,8 +36,28 @@ func (s *Server) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/customers", s.createCustomer)
 
 	// Escrituras: ventas y clientes.
+	mux.HandleFunc("POST /v1/sales", s.createSale)
+	mux.HandleFunc("PUT /v1/sales/{id}", s.replaceSale)
+	mux.HandleFunc("POST /v1/sales/{id}/payments", s.paySaleBalance)
+	mux.HandleFunc("PUT /v1/sales/{id}/delivery-status", s.setSaleDeliveryStatus)
+	mux.HandleFunc("PUT /v1/customers/{id}", s.replaceCustomer)
 
 	// Escrituras: compras, mermas, gastos y caja.
+	mux.HandleFunc("POST /v1/purchases", s.createPurchase)
+	mux.HandleFunc("PUT /v1/purchases/{id}", s.replacePurchase)
+	mux.HandleFunc("PUT /v1/purchases/{id}/archive", s.setPurchaseArchived)
+	mux.HandleFunc("POST /v1/damaged-products", s.createDamagedProduct)
+	mux.HandleFunc("POST /v1/expenses", s.createExpense)
+	mux.HandleFunc("PUT /v1/expenses/{id}", s.replaceExpense)
+	mux.HandleFunc("POST /v1/monthly-expenses", s.createMonthlyExpense)
+	mux.HandleFunc("PUT /v1/monthly-expenses/{id}", s.replaceMonthlyExpense)
+	mux.HandleFunc("POST /v1/cash-reconciliations", s.createCashReconciliation)
 
 	// Escrituras: configuración, categorías y onboarding.
+	mux.HandleFunc("PUT /v1/settings", s.replaceSettings)
+	mux.HandleFunc("POST /v1/categories", s.createCategory)
+	mux.HandleFunc("PUT /v1/categories/prices", s.setCategoryPrices)
+	mux.HandleFunc("PUT /v1/business-profile", s.updateBusinessProfile)
+	mux.HandleFunc("PUT /v1/onboarding/draft", s.saveOnboardingDraft)
+	mux.HandleFunc("POST /v1/onboarding/complete", s.completeOnboarding)
 }
