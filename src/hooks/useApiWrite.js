@@ -1,25 +1,31 @@
 import { useCallback, useRef } from 'react'
 import { usePacaData } from '../context/PacaDataContext'
-import { getApi } from '../lib/api'
+import { ApiError, getApi } from '../lib/api'
 import { isRejectedWrite, sendWrite } from '../lib/apiResources'
 
 // Envía una escritura corta. Si no hubo respuesta y se repite lo mismo, usa la
-// misma clave para no duplicar. Las ventas usan además un borrador (useSaleForm).
+// misma clave para no duplicar. Ventas y compras usan además un borrador.
 export function useApiWrite() {
   const { refresh } = usePacaData()
-  const pending = useRef(null)
+  const unconfirmed = useRef({})
   return useCallback(async (method, path, body) => {
     const serialized = JSON.stringify(body)
-    const isRetry = pending.current?.method === method && pending.current.path === path && pending.current.body === serialized
-    const request = isRetry ? pending.current : { method, path, key: crypto.randomUUID(), body: serialized }
-    pending.current = request
+    const previous = unconfirmed.current[method]
+    const isRetry = previous?.path === path && previous.body === serialized
+    if (previous && !isRetry && method === 'POST') {
+      // Cambió los datos sin saber si lo anterior se guardó: se avisa una vez.
+      unconfirmed.current[method] = null
+      throw new ApiError(0, 'unconfirmed', 'No pudimos confirmar el envío anterior. Revisa si ya se guardó; si no, vuelve a intentarlo.')
+    }
+    const request = isRetry ? previous : { method, path, key: crypto.randomUUID(), body: serialized }
+    unconfirmed.current[method] = request
     try {
       const result = await sendWrite(await getApi(), request)
-      pending.current = null
+      unconfirmed.current[method] = null
       await refresh({ silent: true })
       return result
     } catch (error) {
-      if (isRejectedWrite(error)) pending.current = null
+      if (isRejectedWrite(error)) unconfirmed.current[method] = null
       throw error
     }
   }, [refresh])

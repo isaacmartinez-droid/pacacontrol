@@ -3,6 +3,7 @@ import { AlertTriangle, CircleCheck, CreditCard, PackageCheck, PackageX, Plus, S
 import { Link } from 'react-router-dom'
 import DraftNotice from '../components/common/DraftNotice'
 import EmptyState from '../components/common/EmptyState'
+import FieldError from '../components/common/FieldError'
 import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import CustomerPicker from '../components/sales/CustomerPicker'
@@ -298,7 +299,6 @@ function completedFromSale(sale) {
 
 function ChoiceButton({ selected, onClick, icon: Icon, label }) { return <button type="button" aria-pressed={selected} onClick={onClick} className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-extrabold ${selected ? 'border-brand-700 bg-brand-50 text-brand-900' : 'border-slate-200 text-slate-600'}`}><Icon size={18} />{label}</button> }
 function FormSection({ icon: Icon, title, description, children }) { return <section className="rounded-3xl bg-white p-5 shadow-soft ring-1 ring-slate-100 sm:p-6"><div className="mb-5 flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700"><Icon size={21} /></span><div><h2 className="text-lg font-extrabold text-slate-900">{title}</h2><p className="mt-1 text-sm text-slate-500">{description}</p></div></div>{children}</section> }
-function FieldError({ children }) { return children ? <span className="mt-2 block text-sm font-semibold text-red-700">{children}</span> : null }
 function Field({ label, error, children }) { return <div><label className="block text-sm font-bold text-slate-700"><span className="mb-2 block">{label}</span>{children}</label><FieldError>{error}</FieldError></div> }
 function MoneyField({ label, error, inputProps, min = 0, value, onChange, required = false }) { return <Field label={label} error={error}><div className="relative"><span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-sm font-bold text-slate-400">C$</span><input {...inputProps} type="number" inputMode="decimal" enterKeyHint="done" min={min} step="0.01" required={required} value={value} onChange={(event) => onChange(event.target.value)} className="sale-input sale-input--currency" /></div></Field> }
 function SummaryRow({ label, value }) { return <div className="flex justify-between gap-4"><dt className="text-brand-200">{label}</dt><dd className="text-right font-bold">{value}</dd></div> }

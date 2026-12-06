@@ -2,8 +2,12 @@ import { useEffect, useState } from 'react'
 import { Archive, CircleAlert, LoaderCircle, Plus, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import EmptyState from '../components/common/EmptyState'
+import FieldError from '../components/common/FieldError'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import { usePacaData } from '../context/PacaDataContext'
+import { useFieldError } from '../hooks/useFieldError'
+import { usePurchase, useSavePurchase } from '../hooks/usePurchases'
 import { formatCurrency } from '../utils/currency'
 import { inventoryPricingLevels as pricingLevels } from '../utils/pricing'
 import { getBusinessTerms } from '../utils/businessProfile'
@@ -14,15 +18,15 @@ const blankOtherExpense = (amount = '') => ({ id: crypto.randomUUID(), concept: 
 export default function EditBalePage() {
   const { baleId } = useParams()
   const navigate = useNavigate()
-  const { data, isLoading, updateBale, archiveBale } = usePacaData()
+  const { data } = usePacaData()
+  const { bale, inventory, otherExpenseItems: storedOtherExpenses, isLoading, error, refetch } = usePurchase(baleId, { fresh: true })
+  const { updateBale, archiveBale } = useSavePurchase()
   const terms = getBusinessTerms(data.businessProfile)
-  const bale = data.bales.find((item) => item.id === baleId)
-  const inventory = data.baleInventory.filter((item) => item.baleId === baleId)
-  const storedOtherExpenses = data.baleOtherExpenses.filter((item) => item.baleId === baleId)
   const [form, setForm] = useState(null)
-  const [message, setMessage] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const { message, fail, clear, fieldProps, textFor } = useFieldError({ paused: isSaving })
+  const setMessage = (text, field) => text ? fail(text, field) : clear()
 
   useEffect(() => {
     if (bale && !form) {
@@ -96,11 +100,11 @@ export default function EditBalePage() {
     let otherExpenseItems = null
     if (form.otherExpenseMode === 'detailed') {
       otherExpenseItems = []
-      for (const item of form.otherExpenseItems) {
+      for (const [index, item] of form.otherExpenseItems.entries()) {
         const concept = clean(item.concept)
         const amount = Number(item.amount)
         if (!concept || concept.length > 160 || !Number.isFinite(amount) || amount <= 0) {
-          return setMessage('Cada otro gasto necesita un concepto y un monto mayor que cero.')
+          return setMessage('Cada otro gasto necesita un concepto y un monto mayor que cero.', `otherExpenseItems[${index}].${concept ? 'amount' : 'concept'}`)
         }
         otherExpenseItems.push({ concept, amount })
       }
@@ -114,17 +118,19 @@ export default function EditBalePage() {
       otherExpenseItems,
       inventoryLines: form.inventoryLines.map((line) => ({ ...line, receivedPieces: Number(line.receivedPieces) })),
     }
-    if (!values.purchaseDate || values.purchaseCost <= 0) return setMessage('Revisa la fecha y el costo de compra.')
-    if (values.targetProfitAmount < 0) return setMessage('La ganancia deseada no puede ser negativa.')
-    if (values.inventoryLines.some((line) => !Number.isInteger(line.receivedPieces) || line.receivedPieces < line.minimumPieces)) return setMessage(`Una cantidad no puede ser menor que sus ${terms.inventoryUnitPluralLower} vendidos y dañados.`)
-    if (values.inventoryLines.some((line) => line.priceLevel === 'custom' && !(Number(line.customRecommendedPrice) > 0))) return setMessage('Escribe el precio personalizado de cada categoría marcada como personalizada.')
+    if (!values.purchaseDate || values.purchaseCost <= 0) return setMessage('Revisa la fecha y el costo de compra.', values.purchaseDate ? 'purchaseCost' : 'purchaseDate')
+    if (values.targetProfitAmount < 0) return setMessage('La ganancia deseada no puede ser negativa.', 'targetProfitAmount')
+    const lowLine = values.inventoryLines.findIndex((line) => !Number.isInteger(line.receivedPieces) || line.receivedPieces < line.minimumPieces)
+    if (lowLine >= 0) return setMessage(`Una cantidad no puede ser menor que sus ${terms.inventoryUnitPluralLower} vendidos y dañados.`, `inventoryLines[${lowLine}].receivedPieces`)
+    const unpriced = values.inventoryLines.findIndex((line) => line.priceLevel === 'custom' && !(Number(line.customRecommendedPrice) > 0))
+    if (unpriced >= 0) return setMessage('Escribe el precio personalizado de cada categoría marcada como personalizada.', `inventoryLines[${unpriced}].customRecommendedPrice`)
 
     setIsSaving(true)
     try {
       await updateBale(baleId, values)
       navigate(`/pacas?paca=${encodeURIComponent(baleId)}`, { replace: true })
     } catch (error) {
-      setMessage(error.message || `No fue posible editar la ${terms.purchaseSingularLower}.`)
+      setMessage(error.message || `No fue posible editar la ${terms.purchaseSingularLower}.`, error.field)
     } finally {
       setIsSaving(false)
     }
@@ -147,8 +153,9 @@ export default function EditBalePage() {
     }
   }
 
+  if (error && !form) return <div><PageHeader title={`Editar ${terms.purchaseSingularLower}`} backTo="/pacas" /><div className="page-content py-6"><LoadNotice error={error} onRetry={refetch} /></div></div>
   if (!bale && !isLoading) return <div><PageHeader title={`${terms.purchaseSingular} no encontrada`} backTo="/pacas" /><div className="page-content py-6"><EmptyState icon={CircleAlert} title="Este registro no está disponible" description="Puede no pertenecer a esta cuenta." /></div></div>
-  if (!form) return <div><PageHeader title={`Cargando ${terms.purchaseSingularLower}…`} backTo="/pacas" /></div>
+  if (!form || !bale) return <div><PageHeader title={`Cargando ${terms.purchaseSingularLower}…`} backTo="/pacas" /></div>
 
   const detailedTotal = form.otherExpenseItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
 
@@ -159,10 +166,10 @@ export default function EditBalePage() {
         <section className="rounded-3xl bg-white p-5 shadow-soft ring-1 ring-slate-100 sm:p-6">
           <h2 className="text-lg font-extrabold text-slate-900">Datos de la {terms.purchaseSingularLower}</h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <Field label="Fecha de compra"><input type="date" required value={form.purchaseDate} onChange={(event) => update('purchaseDate', event.target.value)} className="sale-input" /></Field>
-            <Money label="Costo de compra" value={form.purchaseCost} onChange={(value) => update('purchaseCost', value)} required />
-            <Money label="Transporte" value={form.transportCost} onChange={(value) => update('transportCost', value)} />
-            <Money label={`Ganancia deseada para toda la ${terms.purchaseSingularLower}`} value={form.targetProfitAmount} onChange={(value) => update('targetProfitAmount', value)} required />
+            <Field label="Fecha de compra" error={textFor('purchaseDate')}><input {...fieldProps('purchaseDate')} type="date" required value={form.purchaseDate} onChange={(event) => update('purchaseDate', event.target.value)} className="sale-input" /></Field>
+            <Money inputProps={fieldProps('purchaseCost')} error={textFor('purchaseCost')} label="Costo de compra" value={form.purchaseCost} onChange={(value) => update('purchaseCost', value)} required />
+            <Money inputProps={fieldProps('transportCost')} error={textFor('transportCost')} label="Transporte" value={form.transportCost} onChange={(value) => update('transportCost', value)} />
+            <Money inputProps={fieldProps('targetProfitAmount')} error={textFor('targetProfitAmount')} label={`Ganancia deseada para toda la ${terms.purchaseSingularLower}`} value={form.targetProfitAmount} onChange={(value) => update('targetProfitAmount', value)} required />
           </div>
 
           <div className="mt-5 rounded-2xl border border-slate-200 p-4">
@@ -176,8 +183,8 @@ export default function EditBalePage() {
               <button type="button" onClick={startBreakdown} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-sm font-extrabold text-amber-900 ring-1 ring-amber-200">Desglosar este total</button>
             </div> : <>
               {form.otherExpenseItems.length === 0 ? <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-500">No hay otros gastos en esta compra.</p> : <div className="mt-4 space-y-3">{form.otherExpenseItems.map((item, index) => <div key={item.id} className="grid items-end gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
-                <Field label={`Concepto de otro gasto ${index + 1}`}><input maxLength="160" value={item.concept} onChange={(event) => updateOtherExpense(item.id, 'concept', event.target.value)} className="sale-input" /></Field>
-                <Money label={`Monto de otro gasto ${index + 1}`} value={item.amount} onChange={(value) => updateOtherExpense(item.id, 'amount', value)} required />
+                <Field label={`Concepto de otro gasto ${index + 1}`} error={textFor(`otherExpenseItems[${index}].concept`)}><input {...fieldProps(`otherExpenseItems[${index}].concept`)} maxLength="160" value={item.concept} onChange={(event) => updateOtherExpense(item.id, 'concept', event.target.value)} className="sale-input" /></Field>
+                <Money inputProps={fieldProps(`otherExpenseItems[${index}].amount`)} error={textFor(`otherExpenseItems[${index}].amount`)} label={`Monto de otro gasto ${index + 1}`} value={item.amount} onChange={(value) => updateOtherExpense(item.id, 'amount', value)} required />
                 <button type="button" onClick={() => removeOtherExpense(item.id)} aria-label={`Quitar otro gasto ${index + 1}`} className="mb-1 grid size-11 place-items-center rounded-xl text-coral-600 hover:bg-red-50"><Trash2 size={18} /></button>
               </div>)}</div>}
               <p className="mt-4 text-right text-sm font-extrabold text-brand-900">Total de otros gastos: {formatCurrency(detailedTotal)}</p>
@@ -190,12 +197,12 @@ export default function EditBalePage() {
         <section className="rounded-3xl bg-white p-5 shadow-soft ring-1 ring-slate-100 sm:p-6">
           <h2 className="text-lg font-extrabold text-slate-900">{terms.inventoryUnitPlural} por categoría</h2>
           <p className="mt-1 text-sm text-slate-500">Puedes corregir o aumentar cantidades y cambiar su nivel de precio. Nunca pueden quedar por debajo de lo vendido o dañado.</p>
-          <div className="mt-5 space-y-3">{form.inventoryLines.map((line) => <div key={line.id} className="rounded-2xl bg-slate-50 p-4">
+          <div className="mt-5 space-y-3">{form.inventoryLines.map((line, index) => <div key={line.id} className="rounded-2xl bg-slate-50 p-4">
             <div><p className="font-extrabold text-slate-900">{line.categoryName}</p><p className="mt-1 text-xs text-slate-500">Mínimo permitido: {line.minimumPieces}</p></div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <Field label={`${terms.inventoryUnitPlural} recibidos`}><input type="number" inputMode="numeric" enterKeyHint="done" min={line.minimumPieces} step="1" value={line.receivedPieces} onChange={(event) => updateInventory(line.id, 'receivedPieces', event.target.value)} className="sale-input" /></Field>
+              <Field label={`${terms.inventoryUnitPlural} recibidos`} error={textFor(`inventoryLines[${index}].receivedPieces`)}><input {...fieldProps(`inventoryLines[${index}].receivedPieces`)} type="number" inputMode="numeric" enterKeyHint="done" min={line.minimumPieces} step="1" value={line.receivedPieces} onChange={(event) => updateInventory(line.id, 'receivedPieces', event.target.value)} className="sale-input" /></Field>
               <Field label="Nivel de precio"><select value={line.priceLevel} onChange={(event) => updateInventory(line.id, 'priceLevel', event.target.value)} className="sale-input">{pricingLevels.map((level) => <option key={level.id} value={level.id}>{level.label}</option>)}</select></Field>
-              {line.priceLevel === 'custom' && <Money label="Precio personalizado" value={line.customRecommendedPrice} onChange={(value) => updateInventory(line.id, 'customRecommendedPrice', value)} required />}
+              {line.priceLevel === 'custom' && <Money inputProps={fieldProps(`inventoryLines[${index}].customRecommendedPrice`)} error={textFor(`inventoryLines[${index}].customRecommendedPrice`)} label="Precio personalizado" value={line.customRecommendedPrice} onChange={(value) => updateInventory(line.id, 'customRecommendedPrice', value)} required />}
             </div>
           </div>)}</div>
         </section>
@@ -210,10 +217,10 @@ export default function EditBalePage() {
   </div>
 }
 
-function Field({ label, children }) {
-  return <label className="block text-sm font-bold text-slate-700"><span className="mb-2 block">{label}</span>{children}</label>
+function Field({ label, error, children }) {
+  return <div><label className="block text-sm font-bold text-slate-700"><span className="mb-2 block">{label}</span>{children}</label><FieldError>{error}</FieldError></div>
 }
 
-function Money({ label, value, onChange, required = false }) {
-  return <Field label={label}><div className="relative"><span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-slate-400">C$</span><input type="number" inputMode="decimal" enterKeyHint="done" min="0" step="0.01" required={required} value={value} onChange={(event) => onChange(event.target.value)} className="sale-input sale-input--currency" /></div></Field>
+function Money({ label, error, inputProps, value, onChange, required = false }) {
+  return <Field label={label} error={error}><div className="relative"><span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-slate-400">C$</span><input {...inputProps} type="number" inputMode="decimal" enterKeyHint="done" min="0" step="0.01" required={required} value={value} onChange={(event) => onChange(event.target.value)} className="sale-input sale-input--currency" /></div></Field>
 }

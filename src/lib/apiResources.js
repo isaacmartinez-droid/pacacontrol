@@ -71,6 +71,17 @@ const mapApiCustomer = (customer) => ({
 export const fetchCustomers = (api, options) => fetchList(api, '/v1/customers', mapApiCustomer, options)
 export const customerBody = ({ name, phone, isPriority }) => ({ name: name.trim(), phone: phone.trim(), isPriority: Boolean(isPriority) })
 
+const mapApiExpense = (expense) => ({ ...moneyFields(expense, ['amount']), dateLabel: formatShortDate(expense.expenseDate) })
+export const fetchExpenses = (api, options) => fetchList(api, '/v1/expenses', mapApiExpense, options)
+
+export async function fetchExpenseSummary(api, { month }) {
+  const summary = await api.get('/v1/expenses/summary', { query: { month } })
+  return {
+    ...moneyFields(summary, ['spent', 'reserve', 'reserveRemaining', 'salesProfit', 'netResult']),
+    monthlyExpenses: summary.monthlyExpenses.map((item) => moneyFields(item, ['monthlyAmount'])),
+  }
+}
+
 // null significa que no existe o no es de este negocio.
 async function fetchOne(api, path, id, mapItem) {
   try {
@@ -82,6 +93,13 @@ async function fetchOne(api, path, id, mapItem) {
 }
 
 export const fetchSale = (api, id) => fetchOne(api, '/v1/sales', id, mapApiSale)
+const FINANCIALS_MONEY = ['investment', 'operatingExpenses', 'revenue', 'collected', 'pending', 'target', 'investmentRemaining', 'targetRemaining', 'cashResult', 'result', 'projectedProfit', 'requiredAveragePrice']
+export const fetchPurchase = (api, id) => fetchOne(api, '/v1/purchases', id, (purchase) => ({
+  ...mapApiPurchase(purchase),
+  financials: moneyFields(purchase.financials, FINANCIALS_MONEY),
+  inventory: purchase.inventory.map(mapApiInventory),
+  otherExpenseItems: purchase.otherExpenseItems.map((item) => moneyFields(item, ['amount'])),
+}))
 export const fetchCustomer = (api, id) => fetchOne(api, '/v1/customers', id, mapApiCustomer)
 
 // Lo mínimo de cada compra para los selectores, de la más reciente a la más
@@ -104,12 +122,13 @@ export async function fetchPurchases(api) {
 }
 
 const INVENTORY_MONEY = ['customRecommendedPrice', 'targetProfitAmount', 'estimatedUnitCost', 'baseRecommendedPrice', 'recommendedUnitPrice']
+const mapApiInventory = (item) => moneyFields(item, INVENTORY_MONEY)
 
 export async function fetchInventory(api) {
   const { categories, baleInventory } = await api.get('/v1/inventory')
   return {
     categories: categories.map((category) => ({ ...category, prices: moneyFields(category.prices, ['economic', 'standard', 'premium']) })),
-    baleInventory: baleInventory.map((item) => moneyFields(item, INVENTORY_MONEY)),
+    baleInventory: baleInventory.map(mapApiInventory),
   }
 }
 
@@ -138,6 +157,48 @@ export function buildSaleRequest(order) {
       ...(order.paymentStatus === 'partial' ? { paidAmount: String(order.paidAmount) } : {}),
     }),
   }
+}
+
+const customPrice = ({ priceLevel, customRecommendedPrice }) => priceLevel === 'custom' ? { customRecommendedPrice: String(customRecommendedPrice) } : {}
+const otherExpenses = (items) => items.map(({ concept, amount }) => ({ concept, amount: String(amount) }))
+
+export function buildPurchaseRequest(values) {
+  return {
+    path: '/v1/purchases',
+    key: crypto.randomUUID(),
+    body: JSON.stringify({
+      purchaseDate: values.purchaseDate,
+      purchaseCost: String(values.purchaseCost),
+      transportCost: String(values.transportCost),
+      targetProfitAmount: String(values.targetProfitAmount),
+      otherExpenseItems: otherExpenses(values.otherExpenseItems),
+      categoryEntries: values.categoryEntries.map((entry) => ({
+        name: entry.name,
+        quantity: entry.quantity,
+        damagedPieces: entry.damagedPieces,
+        ...(entry.damagedPieces > 0 ? { damageReason: entry.damageReason } : {}),
+        priceLevel: entry.priceLevel,
+        ...customPrice(entry),
+      })),
+    }),
+  }
+}
+
+// otherExpenseItems nulo conserva el total guardado sin desglose.
+export function purchaseUpdateBody(values) {
+  return {
+    purchaseDate: values.purchaseDate,
+    purchaseCost: String(values.purchaseCost),
+    transportCost: String(values.transportCost),
+    targetProfitAmount: String(values.targetProfitAmount),
+    notes: values.notes,
+    otherExpenseItems: values.otherExpenseItems && otherExpenses(values.otherExpenseItems),
+    inventoryLines: values.inventoryLines.map((line) => ({ id: line.id, receivedPieces: line.receivedPieces, priceLevel: line.priceLevel, ...customPrice(line) })),
+  }
+}
+
+export function expenseBody({ concept, amount, expenseDate, category, paymentMethod, baleId, notes }) {
+  return { concept: concept.trim(), amount: String(amount), expenseDate, category, paymentMethod: paymentMethod ?? 'unknown', baleId: baleId || null, notes: notes?.trim() ?? '' }
 }
 
 export function sendWrite(api, { method = 'POST', path, key, body }) {

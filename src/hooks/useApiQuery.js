@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { getApi } from '../lib/api'
 import { usePacaData } from '../context/PacaDataContext'
 
 // Lee un recurso de la API. `name` y `params` identifican la consulta y
 // `fetcher(api, params, anterior)` la carga. Con `keepPrevious` sigue mostrando
-// el resultado anterior mientras llega el de los nuevos parámetros.
-export function useApiQuery(name, params, fetcher, { keepPrevious = false, enabled = true } = {}) {
+// el resultado anterior mientras llega el de los nuevos parámetros. Con `fresh`
+// espera a tener datos de los últimos segundos.
+export function useApiQuery(name, params, fetcher, { keepPrevious = false, enabled = true, fresh = false } = {}) {
   const { queryStore } = usePacaData()
   const key = JSON.stringify([name, params])
   const latest = useRef({ params, fetcher })
   latest.current = { params, fetcher }
   const previous = useRef(undefined)
+  const [freshSince] = useState(() => fresh ? Date.now() - 15000 : 0)
 
   const subscribe = useCallback((listener) => queryStore.subscribe(key, listener), [queryStore, key])
   const snapshot = useSyncExternalStore(subscribe, () => queryStore.getSnapshot(key))
@@ -25,7 +27,8 @@ export function useApiQuery(name, params, fetcher, { keepPrevious = false, enabl
 
   const loadWith = useCallback((loader) => queryStore.load(key, loader && (async (current) => loader(await getApi(), latest.current.params, current))), [queryStore, key])
   // null es una respuesta válida ("no existe"), distinta de "sin cargar".
-  const data = snapshot.data === undefined && keepPrevious ? previous.current : snapshot.data
+  const current = snapshot.updatedAt >= freshSince ? snapshot.data : undefined
+  const data = current === undefined && keepPrevious ? previous.current : current
   return {
     data,
     error: snapshot.error,

@@ -1,27 +1,23 @@
 import { useState } from 'react'
 import { Archive, PackagePlus, Pencil, RotateCcw } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import { usePacaData } from '../context/PacaDataContext'
-import { calculateBaleFinancials, getActiveBale } from '../utils/baleFinancials'
+import { usePurchaseScreen, useSavePurchase } from '../hooks/usePurchases'
 import { formatCurrency } from '../utils/currency'
 import { formatShortDate } from '../utils/dates'
 import { getPricingLevel } from '../utils/pricing'
 import { getBusinessTerms } from '../utils/businessProfile'
 
 export default function BalesPage() {
-  const { data, archiveBale, isLoading } = usePacaData()
+  const { data } = usePacaData()
+  const { archiveBale } = useSavePurchase()
   const [params, setParams] = useSearchParams()
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const terms = getBusinessTerms(data.businessProfile)
-  const selected = data.bales.find((item) => item.id === params.get('paca'))
-  const archived = params.get('archivo') === '1' || Boolean(selected?.isArchived)
-  const bales = data.bales.filter((item) => item.isArchived === archived)
-  const bale = selected ?? (archived ? bales[0] : getActiveBale(data.bales))
-  const inventory = data.baleInventory.filter((item) => item.baleId === bale?.id)
-  const otherExpenseItems = data.baleOtherExpenses.filter((item) => item.baleId === bale?.id)
-  const finances = bale ? calculateBaleFinancials(bale, inventory, data.expenses) : null
+  const { bale, bales, archived, inventory, otherExpenseItems, finances, counts, isLoading, error, refetch } = usePurchaseScreen({ selectedId: params.get('paca'), showArchived: params.get('archivo') === '1' })
 
   async function changeArchive() {
     if (!window.confirm(bale.isArchived ? `¿Reactivar ${terms.purchaseSingularLower}? Su inventario volverá a estar disponible.` : `¿Archivar ${terms.purchaseSingularLower}? Su inventario dejará de estar disponible. Se conservarán ventas, pagos, gastos e historial.`)) return
@@ -42,11 +38,11 @@ export default function BalesPage() {
         <Link to="/historial" className="inline-flex min-h-12 items-center rounded-2xl bg-white px-5 text-sm font-bold text-brand-900">Historial de cambios</Link>
       </div>
       <nav className="flex gap-2" aria-label={`Estado de ${terms.purchasePluralLower}`}>
-        <Link to="/pacas" className={tabClass(!archived)}>Vigentes ({data.bales.filter((item) => !item.isArchived).length})</Link>
-        <Link to="/pacas?archivo=1" className={tabClass(archived)}>En archivo ({data.bales.filter((item) => item.isArchived).length})</Link>
+        <Link to="/pacas" className={tabClass(!archived)}>Vigentes ({counts.active})</Link>
+        <Link to="/pacas?archivo=1" className={tabClass(archived)}>En archivo ({counts.archived})</Link>
       </nav>
       {message && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{message}</p>}
-      {!bale ? <p className="rounded-2xl bg-white p-5 text-sm text-slate-500">{isLoading ? `Cargando ${terms.purchasePluralLower}…` : archived ? `No hay registros en el archivo de ${terms.purchasePluralLower}.` : `No hay ${terms.purchasePluralLower} vigentes. Registra una nueva o reactiva una desde En archivo.`}</p> : <>
+      {error ? <LoadNotice error={error} onRetry={refetch} /> : !bale ? <p className="rounded-2xl bg-white p-5 text-sm text-slate-500">{isLoading ? `Cargando ${terms.purchasePluralLower}…` : archived ? `No hay registros en el archivo de ${terms.purchasePluralLower}.` : `No hay ${terms.purchasePluralLower} vigentes. Registra una nueva o reactiva una desde En archivo.`}</p> : <>
         <label className="block max-w-md text-sm font-bold text-slate-700">{terms.purchaseSingular} seleccionada
           <select value={bale.id} onChange={(event) => setParams({ paca: event.target.value, ...(archived ? { archivo: '1' } : {}) })} className="sale-input mt-2">
             {bales.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.status}</option>)}
