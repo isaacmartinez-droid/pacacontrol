@@ -2,6 +2,8 @@ import { Outlet, Route, Routes } from 'react-router-dom'
 import ProtectedRoute from './components/auth/ProtectedRoute'
 import BusinessAccountRoute from './components/auth/BusinessAccountRoute'
 import BusinessOnboardingGate from './components/auth/BusinessOnboardingGate'
+import CommercialStatusBanner from './components/auth/CommercialStatusBanner'
+import SupportAccessNotice from './components/auth/SupportAccessNotice'
 import AppShell from './components/layout/AppShell'
 import { AlertsProvider } from './context/AlertsContext'
 import { PacaDataProvider } from './context/PacaDataContext'
@@ -31,6 +33,7 @@ import EditBalePage from './pages/EditBalePage'
 import EditCustomerPage from './pages/EditCustomerPage'
 import EditSalePage from './pages/EditSalePage'
 import ActivateAccountPage from './pages/ActivateAccountPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
 import GettingStartedPage from './pages/GettingStartedPage'
 import ProductIntroductionPage from './pages/ProductIntroductionPage'
 
@@ -43,7 +46,7 @@ function StoreDataShell() {
 }
 
 function StoreShell() {
-  return <AlertsProvider><AppShell /></AlertsProvider>
+  return <AlertsProvider><CommercialStatusBanner /><SupportAccessNotice /><AppShell /></AlertsProvider>
 }
 
 function App() {
@@ -52,6 +55,7 @@ function App() {
       <Route path="acceder" element={<AuthPage />} />
       <Route path="bienvenida/:token" element={<ActivateAccountPage />} />
       <Route path="activar" element={<ActivateAccountPage />} />
+      <Route path="restablecer/:token" element={<ResetPasswordPage />} />
       <Route path="legal" element={<LegalPage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<BusinessAccountRoute />}>

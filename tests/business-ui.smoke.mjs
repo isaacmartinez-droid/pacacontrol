@@ -54,6 +54,7 @@ const errors = []
 let baleRegistrationCalls = 0
 let baleRegistrationBody
 let saleRegistrationBody
+const deliveryStatusCalls = []
 let onboardingDraftCalls = 0
 let onboardingCompletionBody
 let accountRole = 'owner'
@@ -95,6 +96,7 @@ try {
     if (table === 'activate-account') result = body?.action === 'preview' ? { invitation: { business_name: null, owner_name: 'Ana Pérez', username: 'ana.perez', legal_terms_version: LEGAL_TERMS_VERSION, privacy_version: PRIVACY_VERSION } } : { activated: true, username: 'ana.perez', ownerName: 'Ana Pérez' }
     else if (table === 'profiles') result = [{ id: owner, display_name: 'Isaac', account_role: accountRole, access_status: 'active', service_plan: accountRole === 'admin' ? 'internal' : 'trial', legal_terms_version: LEGAL_TERMS_VERSION, privacy_version: PRIVACY_VERSION, terms_accepted_at: soldAt, privacy_accepted_at: soldAt }]
     else if (table === 'business_profiles') result = [businessProfile]
+    else if (table === 'support_sessions') result = [{ id: 'support-1', reason: 'Revisamos un saldo reportado por el negocio', started_at: new Date(Date.now() - 3600000).toISOString() }]
     else if (table === 'business_templates') result = businessTemplates
     else if (table === 'update_business_profile') {
       Object.assign(businessProfile, {
@@ -205,6 +207,11 @@ try {
     } else if (table === 'register_sale_with_items') {
       saleRegistrationBody = body
       result = { id: 'numeric-input-test-sale' }
+    } else if (table === 'update_sale_delivery_status') {
+      deliveryStatusCalls.push(body)
+      const order = orders.find((item) => item.id === body.p_sale_id)
+      if (order) order.delivery_status = body.p_delivery_status
+      result = { id: body.p_sale_id, delivery_status: body.p_delivery_status }
     } else if (table === 'update_sale_order') {
       const order = orders.find((item) => item.id === body.p_sale_id)
       const quantity = body.p_items.reduce((sum, item) => sum + item.price_lines.reduce((n, line) => n + line.quantity, 0), 0)
@@ -221,46 +228,97 @@ try {
   await page.route('https://admin-ui-test.example/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Portal administrativo separado</h1>' }))
 
   await page.goto(origin)
-  await page.getByRole('heading', { name: 'Tu resumen' }).waitFor()
-  await page.getByRole('link', { name: /Inversión de esta paca: C\$7,000/ }).waitFor()
-  assert.equal(await page.locator('#summary-title').locator('..').locator('..').evaluate((element) => element.scrollWidth <= element.clientWidth), true)
+  await page.getByRole('heading', { name: 'Vendiste hoy' }).waitFor()
+  await page.getByText(/El equipo de soporte de ControlShop revisó tu cuenta en/).waitFor()
+  await page.getByText(/Motivo: Revisamos un saldo reportado por el negocio/).waitFor()
+  await page.getByRole('button', { name: 'Ocultar aviso de soporte', exact: true }).click()
+  assert.equal(await page.getByText(/El equipo de soporte de ControlShop revisó/).count(), 0)
+  await page.reload()
+  await page.getByRole('heading', { name: 'Vendiste hoy' }).waitFor()
+  await page.waitForTimeout(300)
+  assert.equal(await page.getByText(/El equipo de soporte de ControlShop revisó/).count(), 0, 'el aviso descartado no vuelve a aparecer')
+  console.log('OK: el negocio ve cuándo y por qué soporte revisó su cuenta en solo lectura, y puede ocultar el aviso.')
+  // Inicio organizado por preguntas: cómo voy, atención, dinero y movimiento.
+  for (const heading of ['Vendiste hoy', 'Requiere tu atención', 'Tu dinero', 'Paca en venta', 'Últimos pedidos']) {
+    await page.getByRole('heading', { name: heading, exact: true }).waitFor()
+  }
+  assert.equal(await page.getByRole('button', { name: 'Esta semana', exact: true }).count(), 0, 'sin filtro de período')
+  const hero = page.locator('section[aria-labelledby="sales-today-title"]')
+  await hero.getByText('Esta semana', { exact: true }).waitFor()
+  await hero.getByText('Este mes', { exact: true }).waitFor()
+  assert.equal(await page.locator('#week-sales-title').count(), 1, 'una sola gráfica en la página')
+  await page.getByRole('link', { name: /^Te deben: C\$/ }).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
+  // La compra en venta es la más antigua con existencias y sus pedidos se filtran.
+  await page.getByText('PAC-0002', { exact: true }).waitFor()
+  assert.ok(await page.locator('section[aria-labelledby="recent-sales-title"] li').count() <= 3, 'últimos pedidos: máximo 3')
+  await page.getByRole('link', { name: 'Ver sus pedidos', exact: true }).click()
+  await page.waitForURL('**/ventas?paca=old-bale')
+  // La URL cambia un instante antes de dibujar Pedidos: esperar su título evita leer los nombres del inicio.
+  await page.getByText('Pedidos de PAC-0002', { exact: true }).waitFor()
+  await page.getByText('Otro cliente', { exact: true }).first().waitFor()
   assert.equal(await page.getByText('Clienta de prueba', { exact: true }).count(), 0)
-  await page.getByText('Otro cliente', { exact: true }).waitFor()
-  const baleSelector = page.getByLabel('Paca para inversión y recuperación')
-  await baleSelector.selectOption('new-bale')
-  await page.getByRole('link', { name: /Inversión de esta paca: C\$8,550/ }).waitFor()
+  await page.getByLabel('Paca de los pedidos').selectOption('new-bale')
+  await page.getByText('Clienta de prueba', { exact: true }).first().waitFor()
   assert.equal(await page.getByText('Otro cliente', { exact: true }).count(), 0)
-  await page.getByText('Clienta de prueba', { exact: true }).waitFor()
-  await page.getByRole('button', { name: 'Hoy', exact: true }).click()
-  await page.getByText('Clienta de prueba', { exact: true }).waitFor()
-  await page.getByRole('link', { name: 'Ver todos', exact: true }).click()
-  await page.waitForURL('**/ventas?paca=new-bale')
-  assert.equal(await page.getByText('Otro cliente', { exact: true }).count(), 0)
-  await page.getByLabel('Paca de los pedidos').selectOption('old-bale')
-  await page.getByText('Otro cliente', { exact: true }).waitFor()
-  assert.equal(await page.getByText('Clienta de prueba', { exact: true }).count(), 0)
-  console.log('OK: paca mas antigua por defecto; cambiar paca filtra pedidos y Ver todos conserva el filtro.')
+  console.log('OK: inicio por preguntas sin filtro de período; la paca en venta es la más antigua y Ver sus pedidos filtra.')
 
-  orders.push({ ...orders[1], id: 'extra-old-1' }, { ...orders[1], id: 'extra-old-2' })
-  await page.goto(origin)
-  await page.getByRole('heading', { name: 'Pedidos de PAC-0002', exact: true }).waitFor()
-  await page.waitForFunction(() => document.querySelectorAll('h3').length >= 3)
-  assert.equal(await page.getByText('Otro cliente', { exact: true }).count(), 3)
-  orders.splice(2)
+  // Cifras muy grandes en el teléfono más angosto: se ven completas, sin cortarse ni "…".
+  const bigOrder = orders[0]
+  const savedBigOrder = { ...bigOrder }
+  Object.assign(bigOrder, { total: 12345678.9, paid_amount: 1234567.5, first_payment_amount: 1234567.5, payment_status: 'partial' })
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.goto(origin + '/')
+  await page.getByRole('heading', { name: 'Tu dinero', exact: true }).waitFor()
+  await page.getByText(/^C\$12,345,/).first().waitFor()
+  const clipped = await page.evaluate(() => [...document.querySelectorAll('main *')]
+    .filter((element) => element.children.length === 0 && /C\$\d/.test(element.textContent ?? ''))
+    .filter((element) => element.scrollWidth > element.clientWidth + 1 || element.getBoundingClientRect().right > (element.closest('section, a')?.getBoundingClientRect().right ?? Infinity) + 0.5)
+    .map((element) => element.textContent))
+  assert.deepEqual(clipped, [], 'cifras cortadas en el inicio a 360 px')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
+  Object.assign(bigOrder, savedBigOrder)
+  await page.setViewportSize({ width: 390, height: 844 })
+  console.log('OK: en el teléfono más angosto las cifras grandes del inicio se ven completas.')
+
+  // Pedidos: filtros por lo que falta hacer y búsqueda por cliente.
+  await page.goto(origin + '/ventas')
+  await page.getByRole('button', { name: /^Entregados\s*2$/ }).waitFor()
+  await page.getByRole('button', { name: /^Por cobrar\s*0$/ }).click()
+  await page.getByText('No hay pedidos por cobrar.', { exact: true }).waitFor()
+  await page.waitForURL('**/ventas?estado=cobrar')
+  await page.getByRole('button', { name: /^Todos\s*2$/ }).click()
+  await page.getByPlaceholder('Buscar cliente').fill('otro')
+  await page.getByText('Otro cliente', { exact: true }).waitFor()
+  assert.equal(await page.getByText('Clienta de prueba', { exact: true }).count(), 0)
+  await page.getByPlaceholder('Buscar cliente').fill('')
+  await page.getByText('Clienta de prueba', { exact: true }).waitFor()
+  assert.equal(await page.getByText('Pagado', { exact: true }).count(), 2)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
+  console.log('OK: pedidos se filtran por cobrar, entregar o entregados, con contadores, y se buscan por cliente.')
+
   bales[1].available_pieces = 0
   await page.goto(origin)
   const banners = page.getByRole('complementary', { name: 'Avisos en pantalla' })
   await banners.getByText('Sin existencias en paca: PAC-0002', { exact: true }).waitFor()
   await banners.getByRole('button', { name: 'Cerrar aviso: Sin existencias en paca: PAC-0002', exact: true }).click()
   await page.reload()
-  await page.getByRole('link', { name: /Inversión de esta paca: C\$8,550/ }).waitFor()
+  await page.getByText('PAC-0003', { exact: true }).waitFor()
   assert.equal(await page.getByRole('complementary', { name: 'Avisos en pantalla' }).count(), 0)
-  await page.getByLabel('Paca para inversión y recuperación').selectOption('old-bale')
-  await page.getByRole('link', { name: /Inversión de esta paca: C\$7,000/ }).waitFor()
+  await page.getByText('Sin existencias en paca: PAC-0002', { exact: true }).waitFor()
   bales[1].available_pieces = 97
-  console.log('OK: muestra mas de dos pedidos; al agotarse avanza y permite consultar la paca agotada manualmente.')
+  console.log('OK: al agotarse una paca, el inicio pasa a la siguiente y lo muestra en Requiere tu atención.')
 
   await page.goto(origin + '/ventas/nueva')
+  // La compra de origen se propone sola: la más antigua con existencias.
+  await page.getByRole('heading', { name: '¿Qué vendiste?', exact: true }).waitFor()
+  assert.equal(await page.getByLabel('Paca de origen').inputValue(), 'old-bale-inventory')
+  assert.equal(await page.locator('.bottom-navigation').count(), 0, 'sin barra inferior durante la venta')
+  await page.getByRole('button', { name: 'Sumar uno a cantidad 1', exact: true }).click()
+  assert.equal(await page.getByLabel('Cantidad 1', { exact: true }).inputValue(), '2')
+  await page.getByRole('button', { name: 'Restar uno a cantidad 1', exact: true }).click()
+  assert.equal(await page.getByLabel('Cantidad 1', { exact: true }).inputValue(), '1')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
   await page.getByLabel('Paca de origen').selectOption('old-bale-inventory')
   const newPrice = page.getByLabel(/Precio por pieza/)
   await newPrice.fill('')
@@ -275,10 +333,13 @@ try {
   await page.getByRole('button', { name: 'Registrar pedido', exact: true }).click()
   await page.getByRole('heading', { name: 'Pedido registrado', exact: true }).waitFor()
   assert.deepEqual(saleRegistrationBody.p_items[0].price_lines, [{ quantity: 3, unit_price: 250 }])
+  // Venta de mostrador que el cliente se llevó: queda entregada, no "Por preparar".
+  assert.deepEqual(deliveryStatusCalls.at(-1), { p_sale_id: 'numeric-input-test-sale', p_delivery_status: 'delivered' })
+  await page.getByText(/Entregado en tienda/).waitFor()
   console.log('OK: precio y cantidad se vacian sin cero pegado y se envian como numeros al registrar.')
 
   await page.goto(origin + '/clientes/customer-1')
-  await page.getByRole('link', { name: 'Editar artículos y total' }).click()
+  await page.getByRole('link', { name: 'Editar artículos, cliente o entrega' }).first().click()
   const editPrice = page.getByLabel(/Precio por pieza/)
   await editPrice.fill('')
   assert.equal(await editPrice.inputValue(), '')
@@ -295,6 +356,19 @@ try {
 
   await page.goto(origin + '/gastos')
   await page.getByLabel('Concepto', { exact: true }).fill('Bolsas de prueba')
+  await page.getByLabel('Monto en córdobas').fill('99999999999999')
+  await page.getByText('El monto máximo es C$99,999,999.99.').waitFor()
+  await page.getByRole('button', { name: 'Guardar gasto pagado' }).click()
+  assert.equal(expenses.length, 0, 'un monto fuera del tope no debe enviarse')
+  // Sin red: el mensaje debe estar en español y no debe guardarse nada.
+  await page.getByLabel('Monto en córdobas').fill('200')
+  await page.route('https://paca-ui-test.supabase.co/rest/v1/expenses*', (route) => route.abort('internetdisconnected'))
+  await page.getByRole('button', { name: 'Guardar gasto pagado' }).click()
+  await page.getByText(/No pudimos conectar con el servidor/).waitFor()
+  assert.equal(await page.getByText(/Failed to fetch|TypeError/).count(), 0)
+  assert.equal(expenses.length, 0)
+  await page.unroute('https://paca-ui-test.supabase.co/rest/v1/expenses*')
+  console.log('OK: gastos rechaza montos fuera del tope y explica en español cuando no hay conexión.')
   await page.getByLabel('Monto en córdobas').fill('200')
   await page.getByRole('button', { name: 'Guardar gasto pagado' }).click()
   await page.getByText('Bolsas de prueba', { exact: true }).waitFor()
@@ -308,6 +382,15 @@ try {
   assert.equal(expenses[0].amount, 200)
   assert.equal(commitments[0].monthly_amount, 700)
   console.log('OK: registra gasto real y crea/corrige presupuesto mensual por separado.')
+
+  // Inicio: la ganancia estimada es la de las ventas; el resultado después de gastos va aparte.
+  await page.goto(origin + '/')
+  await page.getByText(/^Ganancia estimada C\$/).first().waitFor()
+  await page.getByText(/^Después de gastos del día \(C\$200\)/).waitFor()
+  await page.screenshot({ path: process.env.PACA_SHOT_DIR ? process.env.PACA_SHOT_DIR + '/inicio-ganancia.png' : undefined })
+  console.log('OK: el inicio separa la ganancia estimada de las ventas y el resultado después de gastos.')
+  await page.goto(origin + '/gastos')
+  await page.getByText('Bolsas de prueba', { exact: true }).waitFor()
 
   await page.getByRole('button', { name: 'Editar gasto', exact: true }).click()
   await page.getByLabel('Monto en córdobas').fill('150')
@@ -358,6 +441,9 @@ try {
 
   await page.goto(origin + '/pacas/nueva')
   await page.getByLabel(/Costo de compra/).fill('7000')
+  // Transporte y otros gastos quedan ocultos hasta pedirlos.
+  assert.equal(await page.getByLabel('Transporte').count(), 0)
+  await page.getByRole('button', { name: 'Agregar transporte u otros gastos', exact: true }).click()
   await page.getByRole('button', { name: 'Agregar otro gasto', exact: true }).click()
   await page.getByLabel('Concepto de otro gasto 1').fill('Empaque')
   await page.getByLabel('Monto de otro gasto 1').fill('125.50')
@@ -455,10 +541,25 @@ try {
     fulfillment_methods: ['pickup'], onboarding_status: 'pending', onboarding_step: 0,
     onboarding_draft: {}, completed_at: null,
   })
+  const draftCallsBeforeOpening = onboardingDraftCalls
   await page.goto(origin)
   await page.waitForURL('**/configurar-negocio')
   await page.getByRole('heading', { name: 'Cuéntanos sobre tu negocio', exact: true }).waitFor()
+  await page.waitForTimeout(1300)
+  assert.equal(onboardingDraftCalls, draftCallsBeforeOpening, 'abrir el asistente no guarda un borrador vacío')
   await page.getByLabel('Nombre del negocio').fill('Variedades Luna')
+  // Escritura real, tecla por tecla, cruzando varios autoguardados: no debe perder letras.
+  const typedDescription = 'Vendo ropa y calzado por redes sociales y en un local con entregas'
+  const consoleErrors = []
+  page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()) })
+  const draftCallsBeforeTyping = onboardingDraftCalls
+  const descriptionField = page.getByLabel(/Qué vendes/)
+  await descriptionField.click()
+  await descriptionField.pressSequentially(typedDescription, { delay: 45 })
+  await page.waitForTimeout(1200)
+  assert.equal(await descriptionField.inputValue(), typedDescription, 'la descripción no debe perder letras al escribir')
+  assert.ok(onboardingDraftCalls > draftCallsBeforeTyping, 'el autoguardado se ejecutó durante la escritura')
+  assert.deepEqual(consoleErrors.filter((text) => /Maximum update depth/.test(text)), [])
   await page.getByRole('button', { name: 'Continuar', exact: true }).click()
   await page.getByRole('heading', { name: '¿Qué tipo de negocio tienes?', exact: true }).waitFor()
   assert.equal(await page.getByText('Venta por pacas o lotes', { exact: true }).count(), 0)
@@ -475,14 +576,17 @@ try {
   await page.getByLabel('Nueva categoría').fill('Zapatos')
   await page.getByRole('button', { name: 'Agregar', exact: true }).click()
   await page.getByRole('button', { name: 'Continuar', exact: true }).click()
+  await page.getByText('Retiro o entrega directa y Envío o delivery', { exact: true }).waitFor()
+  await page.getByText(typedDescription, { exact: true }).waitFor()
+  await page.getByText('No por ahora', { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Preparar mi sistema', exact: true }).click()
   await page.getByRole('heading', { name: 'Estamos adaptando tu sistema', exact: true }).waitFor()
   await page.getByRole('heading', { name: 'Conoce cómo funciona ControlShop', exact: true }).waitFor()
   for (let step = 0; step < 5; step += 1) await page.getByRole('button', { name: 'Siguiente', exact: true }).click()
   await page.getByRole('button', { name: 'Ver mi guía de primeros pasos', exact: true }).click()
-  await page.getByRole('heading', { name: 'Empieza con lo importante', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'Primeros pasos', exact: true }).waitFor()
   await page.getByText('Registra una compra', { exact: true }).waitFor()
-  await page.getByText('Registra un pedido o venta', { exact: true }).waitFor()
+  await page.getByText('Registra una venta', { exact: true }).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
   assert.ok(onboardingDraftCalls >= 6)
   assert.equal(onboardingCompletionBody.p_business_name, 'Variedades Luna')
@@ -492,13 +596,13 @@ try {
   assert.equal(businessProfile.onboarding_status, 'completed')
   await page.getByRole('link', { name: 'Compras', exact: true }).waitFor()
   assert.equal(await page.getByText(/\bPacas?\b/i).count(), 0)
-  await page.getByRole('link', { name: 'Ir a mi resumen', exact: true }).click()
-  await page.getByRole('heading', { name: 'Tu resumen', exact: true }).waitFor()
+  await page.goto(origin + '/')
+  await page.getByRole('heading', { name: 'Vendiste hoy', exact: true }).waitFor()
   await page.goto(origin + '/primeros-pasos')
-  await page.getByRole('link', { name: 'Ver la presentación nuevamente', exact: true }).click()
+  await page.getByRole('link', { name: 'Ver la presentación otra vez', exact: true }).click()
   await page.getByRole('heading', { name: 'Conoce cómo funciona ControlShop', exact: true }).waitFor()
   await page.getByRole('button', { name: 'Saltar recorrido', exact: true }).click()
-  await page.getByRole('heading', { name: 'Tu resumen', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'Vendiste hoy', exact: true }).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
 
   await page.setViewportSize({ width: 768, height: 1024 })
@@ -506,7 +610,8 @@ try {
   await page.getByRole('heading', { name: 'Conoce cómo funciona ControlShop', exact: true }).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
   await page.goto(origin + '/primeros-pasos')
-  await page.getByRole('heading', { name: 'Empieza con lo importante', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'Primeros pasos', exact: true }).waitFor()
+
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
 
   await page.setViewportSize({ width: 1024, height: 768 })
@@ -533,7 +638,12 @@ try {
   await guest.goto(origin + '/acceder')
   await guest.getByRole('heading', { name: 'ControlShop', exact: true }).waitFor()
   assert.equal(await guest.getByRole('img', { name: 'ControlShop', exact: true }).evaluate((image) => image.complete && image.naturalWidth > 0), true)
+  // Teléfono: el saludo va sobre la tarjeta y la tarjeta dice "Inicia sesión".
+  await guest.getByText('Bienvenido a', { exact: true }).waitFor()
+  await guest.getByRole('heading', { name: 'Inicia sesión', exact: true }).waitFor()
+  await guest.setViewportSize({ width: 1366, height: 860 })
   await guest.getByRole('heading', { name: 'Bienvenido de nuevo', exact: true }).waitFor()
+  assert.equal(await guest.getByText('Bienvenido a', { exact: true }).isVisible(), false)
   assert.equal(await guest.getByRole('button', { name: /Crear.*cuenta/ }).count(), 0)
   await guest.close()
   console.log('OK: registro publico permanece cerrado aunque existan variables VITE antiguas.')
@@ -544,10 +654,15 @@ try {
 
   accountRole = 'admin'
   await page.reload()
+  await page.getByRole('heading', { name: 'Esta es una cuenta administrativa', exact: true }).waitFor()
+  await page.waitForTimeout(500)
+  assert.equal(new URL(page.url()).origin, origin, 'una cuenta interna no debe redirigirse automáticamente')
+  await page.getByRole('button', { name: 'Cerrar sesión y entrar con otra cuenta', exact: true }).waitFor()
+  await page.getByRole('link', { name: 'Abrir portal administrativo', exact: true }).click()
   await page.waitForURL('https://admin-ui-test.example/')
   await page.getByRole('heading', { name: 'Portal administrativo separado', exact: true }).waitFor()
   assert.deepEqual(errors, [])
-  console.log('OK: la app comercial no contiene /admin y deriva cuentas internas al portal independiente.')
+  console.log('OK: la app comercial no contiene /admin y una cuenta interna elige si abrir el portal, sin redirección automática.')
 } finally {
   await browser?.close()
   server.kill()

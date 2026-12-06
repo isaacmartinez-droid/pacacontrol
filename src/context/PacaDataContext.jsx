@@ -12,6 +12,7 @@ import {
 } from '../utils/businessSettings'
 import { mapBusinessProfile, mapBusinessTemplate, normalizeBusinessVocabulary } from '../utils/businessProfile'
 import { businessOnboardingSubmission, onboardingDraftForStorage } from '../utils/businessOnboarding'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 const PacaDataContext = createContext(null)
 
@@ -279,7 +280,7 @@ function AccountPacaDataProvider({ userId, children }) {
       })
     } catch (error) {
       if (requestId === latestRequest.current) {
-        setState((current) => ({ ...current, isLoading: false, error: error.message || 'No fue posible actualizar los datos.' }))
+        setState((current) => ({ ...current, isLoading: false, error: friendlyErrorMessage(error, 'No fue posible actualizar los datos.') }))
       }
     } finally {
       pendingRequests.current -= 1
@@ -353,7 +354,7 @@ function AccountPacaDataProvider({ userId, children }) {
   }, [refresh])
 
   const registerSale = useCallback(async ({ items, paymentMethod, customerId, fulfillmentMethod = 'pickup', paymentStatus = 'paid', paidAmount = null, deliveryCost = 0, deliveryCharge = 0 }) => {
-    const { error } = await getSupabaseClient().rpc('register_sale_with_items', {
+    const { data: createdSale, error } = await getSupabaseClient().rpc('register_sale_with_items', {
       p_items: items.map((item) => ({
         category_id: item.categoryId,
         bale_inventory_id: item.baleInventoryId,
@@ -369,6 +370,7 @@ function AccountPacaDataProvider({ userId, children }) {
     })
     if (error) throw error
     await refresh()
+    return Array.isArray(createdSale) ? createdSale[0] : createdSale
   }, [refresh])
 
   const updateBale = useCallback(async (baleId, values) => {

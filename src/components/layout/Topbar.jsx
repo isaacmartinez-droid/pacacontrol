@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Bell, CheckCheck, Store } from 'lucide-react'
+import { ArrowLeft, Bell, CheckCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAlerts } from '../../context/AlertsContext'
 import AlertItem from '../common/AlertItem'
@@ -30,23 +30,18 @@ function Topbar({ eyebrow, title, description, backTo }) {
   }, [showNotifications])
 
   return (
-    <header className="relative z-30 bg-brand-950 text-white">
-      <div aria-hidden="true" className="absolute -right-12 -top-16 size-40 rounded-full border-[28px] border-white/5" />
-      <div className="page-frame relative px-4 py-4 sm:px-5 md:px-8 md:py-5 xl:px-10">
-        <div className="flex items-start justify-between gap-4">
+    <header className="relative z-30 bg-cs-canvas text-cs-ink">
+      <div className="page-frame px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] sm:px-5 md:px-8 md:pt-6 xl:px-10">
+        <div className="flex items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
-            {backTo ? (
-              <Link to={backTo} aria-label="Regresar" title="Regresar" className="grid size-10 shrink-0 place-items-center rounded-2xl bg-white/10 text-brand-100 transition hover:bg-white/15 hover:text-white active:scale-95">
+            {backTo && (
+              <Link to={backTo} aria-label="Regresar" title="Regresar" className="topbar-button grid size-12 shrink-0 place-items-center rounded-full bg-cs-surface text-cs-ink shadow-cs-card transition hover:bg-cs-sunken active:scale-95">
                 <ArrowLeft aria-hidden="true" size={20} />
               </Link>
-            ) : (
-              <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-white/12 ring-1 ring-white/15">
-                <Store aria-hidden="true" size={20} strokeWidth={2.2} />
-              </span>
             )}
             <div className="min-w-0">
-              {eyebrow && <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-200">{eyebrow}</p>}
-              <h1 className="truncate text-xl font-extrabold tracking-tight text-white md:text-2xl">{title}</h1>
+              {eyebrow && <p className="text-[13px] font-semibold leading-5 text-cs-muted first-letter:uppercase">{eyebrow}</p>}
+              <h1 className="line-clamp-2 break-words text-[1.375rem] font-extrabold leading-7 tracking-tight md:text-2xl">{title}</h1>
             </div>
           </div>
 
@@ -58,43 +53,43 @@ function Topbar({ eyebrow, title, description, backTo }) {
               aria-expanded={showNotifications}
               aria-controls="notifications-panel"
               onClick={() => setShowNotifications((open) => !open)}
-              className="relative grid size-10 place-items-center rounded-2xl bg-white/10 text-white transition hover:bg-white/15 active:scale-95"
+              className="topbar-button relative grid size-12 place-items-center rounded-full bg-cs-surface text-cs-ink shadow-cs-card transition hover:bg-cs-sunken active:scale-95"
             >
-              <Bell aria-hidden="true" size={19} />
-              {unreadCount > 0 && <span className="absolute -right-1 -top-1 grid min-w-4 place-items-center rounded-full bg-coral-500 px-1 text-[0.62rem] font-extrabold leading-4 text-white ring-2 ring-brand-950">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+              <Bell aria-hidden="true" size={21} />
+              {unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-cs-danger px-1 text-[0.68rem] font-extrabold leading-5 text-white ring-2 ring-cs-canvas">{unreadCount > 99 ? '99+' : unreadCount}</span>}
             </button>
 
             {showNotifications && (
-              <section id="notifications-panel" aria-label="Alertas del negocio" className="absolute right-0 top-[calc(100%+0.75rem)] w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl bg-white text-slate-900 shadow-2xl shadow-brand-950/25 ring-1 ring-slate-200">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5">
+              <section id="notifications-panel" aria-label="Alertas del negocio" className="absolute right-0 top-[calc(100%+0.75rem)] w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-3xl bg-cs-surface text-cs-ink shadow-[0_12px_32px_rgba(11,27,58,0.18)] ring-1 ring-cs-line">
+                <div className="flex items-center justify-between gap-3 border-b border-cs-line px-4 py-3.5">
                   <div>
-                    <h2 className="text-sm font-extrabold">Alertas del negocio</h2>
-                    <p className="mt-0.5 text-xs text-slate-500">{notifications.length} activas · {unreadCount} sin leer</p>
+                    <h2 className="text-[15px] font-extrabold">Alertas del negocio</h2>
+                    <p className="mt-0.5 text-xs text-cs-muted">{notifications.length} activas · {unreadCount} sin leer</p>
                   </div>
                   {unreadCount > 0 && (
-                    <button type="button" onClick={markAllAsRead} className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs font-bold text-brand-700 hover:bg-brand-50">
+                    <button type="button" onClick={markAllAsRead} className="topbar-button inline-flex min-h-10 items-center gap-1 rounded-xl px-2 text-xs font-bold text-cs-accent hover:bg-cs-accent-soft">
                       <CheckCheck aria-hidden="true" size={15} /> Leer todas
                     </button>
                   )}
                 </div>
-                {error && <p role="status" className="bg-amber-50 px-4 py-3 text-xs text-amber-800">No pudimos actualizar las alertas. Los datos pueden estar desactualizados.</p>}
-                {isLoading ? <p role="status" className="p-5 text-sm text-slate-500">Revisando tu negocio…</p> : (
+                {error && <p role="status" className="bg-amber-50 px-4 py-3 text-xs text-amber-900">No pudimos actualizar las alertas. Los datos pueden estar desactualizados.</p>}
+                {isLoading ? <p role="status" className="p-5 text-sm text-cs-muted">Revisando tu negocio…</p> : (
                   notifications.length > 0 ? (
-                    <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
+                    <ul className="max-h-80 divide-y divide-cs-line overflow-y-auto">
                       {notifications.slice(0, 5).map((notification) => (
                         <li key={notification.id}>
                           <AlertItem notification={notification} onOpen={() => { markAsRead(notification.id); setShowNotifications(false) }} />
                         </li>
                       ))}
                     </ul>
-                  ) : !error && <p className="p-5 text-sm leading-6 text-slate-500">No hay alertas activas según tus límites actuales.</p>
+                  ) : !error && <p className="p-5 text-sm leading-6 text-cs-muted">No hay alertas activas según tus límites actuales.</p>
                 )}
-                <Link to="/alertas" onClick={() => setShowNotifications(false)} className="flex min-h-12 items-center justify-center border-t border-slate-100 px-4 text-sm font-bold text-brand-800 hover:bg-brand-50">Ver todas y configurar límites</Link>
+                <Link to="/alertas" onClick={() => setShowNotifications(false)} className="flex min-h-12 items-center justify-center border-t border-cs-line px-4 text-sm font-bold text-cs-accent hover:bg-cs-accent-soft">Ver todas y configurar límites</Link>
               </section>
             )}
           </div>
         </div>
-        {description && <p className="mt-3 max-w-2xl text-sm leading-6 text-brand-100">{description}</p>}
+        {description && <p className="mt-2 max-w-2xl text-sm leading-6 text-cs-muted">{description}</p>}
       </div>
     </header>
   )

@@ -3,6 +3,7 @@ import { CircleAlert, LoaderCircle, LogOut, ShieldCheck } from 'lucide-react'
 import LegalDocument from '../legal/LegalDocument'
 import { legalHighlights } from '../../legal/legalContent'
 import { useAuth } from '../../context/AuthContext'
+import { friendlyErrorMessage } from '../../utils/errorMessages'
 
 function LegalConsentGate() {
   const { acceptLegalTerms, signOut } = useAuth()
@@ -18,70 +19,39 @@ function LegalConsentGate() {
     try {
       await acceptLegalTerms()
     } catch (nextError) {
-      setError(nextError.message || 'No fue posible registrar la aceptacion.')
+      setError(friendlyErrorMessage(nextError, 'No fue posible registrar la aceptación.'))
       setIsSubmitting(false)
     }
   }
 
   return (
-    <main className="min-h-dvh bg-brand-50 px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-5xl">
-        <section className="rounded-3xl bg-white p-5 shadow-soft ring-1 ring-slate-100 sm:p-6">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-            <div className="max-w-2xl">
-              <span className="grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-800">
-                <ShieldCheck aria-hidden="true" size={24} />
-              </span>
-              <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-950">Acepta los terminos para continuar</h1>
-              <p className="mt-2 text-sm leading-6 text-slate-600">
-                Antes de entrar al sistema necesitamos registrar que conoces las condiciones de uso, privacidad, etapa gratuita o pagada, soporte y limites de responsabilidad.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={signOut}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-extrabold text-slate-600 transition hover:bg-slate-50"
-            >
-              <LogOut aria-hidden="true" size={17} />
-              Salir
+    <main className="min-h-dvh bg-cs-canvas px-4 py-5 text-cs-ink sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-3xl space-y-4">
+        <section className="rounded-3xl bg-cs-surface p-5 shadow-cs-card sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <span className="grid size-12 place-items-center rounded-2xl bg-cs-accent-soft text-cs-on-accent-soft"><ShieldCheck aria-hidden="true" size={24} /></span>
+            <button type="button" onClick={signOut} className="summary-card inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 text-sm font-bold text-cs-muted ring-1 ring-cs-line hover:bg-cs-sunken">
+              <LogOut aria-hidden="true" size={17} />Salir
             </button>
           </div>
+          <h1 className="mt-4 text-2xl font-extrabold tracking-tight">Acepta los términos para continuar</h1>
+          <p className="mt-2 text-[15px] leading-6 text-cs-muted">Antes de entrar necesitamos registrar que conoces las condiciones de uso, privacidad, etapa gratuita o pagada, soporte y límites de responsabilidad.</p>
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+            {legalHighlights.map((highlight) => <li key={highlight} className="rounded-2xl bg-cs-sunken p-3 text-sm font-semibold leading-6">{highlight}</li>)}
+          </ul>
+        </section>
 
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {legalHighlights.map((highlight) => (
-              <p key={highlight} className="rounded-2xl bg-brand-50 p-4 text-sm font-bold leading-6 text-brand-900">
-                {highlight}
-              </p>
-            ))}
-          </div>
+        <div className="max-h-[28rem] overflow-y-auto rounded-3xl bg-cs-sunken p-3 sm:p-4">
+          <LegalDocument compact />
+        </div>
 
-          <div className="mt-5 max-h-[32rem] overflow-y-auto rounded-3xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
-            <LegalDocument compact />
-          </div>
-
-          <label className="mt-5 flex items-start gap-3 rounded-2xl bg-slate-50 p-4 text-sm font-bold leading-6 text-slate-700">
-            <input
-              type="checkbox"
-              checked={accepted}
-              onChange={(event) => setAccepted(event.target.checked)}
-              className="mt-1 size-5 shrink-0 accent-brand-800"
-            />
-            <span>He leido y acepto los terminos de uso y la politica de privacidad vigentes.</span>
+        <section className="rounded-3xl bg-cs-surface p-5 shadow-cs-card sm:p-6">
+          <label className="flex cursor-pointer items-start gap-3 text-[15px] font-semibold leading-6">
+            <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#0a7778]" />
+            <span>He leído y acepto los términos de uso y la política de privacidad vigentes.</span>
           </label>
-
-          {error && (
-            <p role="alert" className="mt-4 flex gap-2 rounded-xl bg-coral-50 p-3 text-sm font-semibold text-coral-600">
-              <CircleAlert aria-hidden="true" size={18} />
-              {error}
-            </p>
-          )}
-
-          <button
-            type="button"
-            disabled={!accepted || isSubmitting}
-            onClick={handleAccept}
-            className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-950 px-5 text-sm font-extrabold text-white transition hover:bg-brand-900 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-          >
+          {error && <p role="alert" className="mt-4 flex gap-2 rounded-2xl bg-cs-danger-soft p-3 text-sm font-semibold text-cs-danger"><CircleAlert aria-hidden="true" className="shrink-0" size={18} />{error}</p>}
+          <button type="button" disabled={!accepted || isSubmitting} onClick={handleAccept} className="auth-primary mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-cs-accent px-5 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
             {isSubmitting ? <LoaderCircle aria-hidden="true" className="animate-spin" size={18} /> : <ShieldCheck aria-hidden="true" size={18} />}
             Aceptar y entrar
           </button>

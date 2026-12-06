@@ -17,6 +17,27 @@
   --color-coral-100: #ffe8dc;
   --color-coral-500: #e77850;
   --color-coral-600: #cf5e38;
+  /* Sistema de diseño ControlShop (rebranding). Se aplica pantalla por
+     pantalla; los colores brand-* anteriores siguen vigentes mientras tanto. */
+  --color-cs-canvas: #f4f6f8;
+  --color-cs-surface: #ffffff;
+  --color-cs-sunken: #eaeef2;
+  --color-cs-line: #dde3e9;
+  --color-cs-line-strong: #8794a8;
+  --color-cs-ink: #0b1b3a;
+  --color-cs-muted: #556179;
+  --color-cs-panel: #0b1f4d;
+  --color-cs-on-panel-muted: #b9c6e0;
+  --color-cs-accent: #0a7778;
+  --color-cs-accent-hover: #085f60;
+  --color-cs-accent-soft: #dcf2f1;
+  --color-cs-on-accent-soft: #065455;
+  --color-cs-danger: #b42318;
+  --color-cs-danger-soft: #fde8e6;
+  --color-cs-success: #15703b;
+  --color-cs-success-soft: #e2f4e8;
+  --color-cs-focus: #0a5bd6;
+  --shadow-cs-card: 0 1px 2px rgba(11, 27, 58, 0.04), 0 8px 24px rgba(11, 27, 58, 0.06);
   --shadow-soft: 0 8px 30px rgba(0, 15, 34, 0.08);
   --shadow-nav: 0 -8px 30px rgba(0, 15, 34, 0.1);
   --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -67,11 +88,17 @@ button {
 .app-content {
   min-height: 100vh;
   min-height: 100dvh;
-  padding-bottom: calc(6.75rem + env(safe-area-inset-bottom));
+  /* Espacio para la barra flotante (68px), su separación y el botón +. */
+  padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
 }
 
 .bottom-navigation {
-  padding-bottom: max(0.55rem, env(safe-area-inset-bottom));
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+}
+
+.bottom-nav-link:focus-visible {
+  outline: 3px solid var(--color-cs-focus);
+  outline-offset: 2px;
 }
 
 .page-frame {
@@ -133,23 +160,23 @@ button {
   overflow: hidden;
   border: 0;
   border-radius: 9999px;
-  background: #c0e6fd;
+  background: var(--color-cs-sunken);
   appearance: none;
 }
 
 .bale-progress::-webkit-progress-bar {
   border-radius: 9999px;
-  background: #c0e6fd;
+  background: var(--color-cs-sunken);
 }
 
 .bale-progress::-webkit-progress-value {
   border-radius: 9999px;
-  background: #5b86b6;
+  background: var(--color-cs-accent);
 }
 
 .bale-progress::-moz-progress-bar {
   border-radius: 9999px;
-  background: #5b86b6;
+  background: var(--color-cs-accent);
 }
 
 .bale-piece-grid {
@@ -190,3 +217,86 @@ button {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Campos y botones del sistema de diseño ControlShop (pantallas rediseñadas). */
+.auth-input {
+  width: 100%;
+  min-height: 3.25rem;
+  border: 1px solid var(--color-cs-line-strong);
+  border-radius: 1rem;
+  background: var(--color-cs-surface);
+  padding: 0.75rem 1rem;
+  color: var(--color-cs-ink);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.auth-input::placeholder {
+  color: var(--color-cs-muted);
+  font-weight: 500;
+}
+
+.auth-input:focus {
+  border-color: var(--color-cs-focus);
+  box-shadow: 0 0 0 3px rgba(10, 91, 214, 0.25);
+}
+
+.auth-primary:focus-visible,
+.auth-icon-button:focus-visible {
+  outline: 3px solid var(--color-cs-focus);
+  outline-offset: 2px;
+}
+
+/* Fondo del acceso: en teléfono y tablet, degradado oscuro de la marca para
+   que la tarjeta blanca del formulario resalte. En computadora, fondo claro. */
+.auth-backdrop {
+  background-color: #071736;
+  background-image:
+    radial-gradient(120% 60% at 50% 0%, rgba(10, 119, 120, 0.28) 0%, rgba(10, 119, 120, 0) 60%),
+    linear-gradient(165deg, #0b1f4d 0%, #071736 55%, #030b1c 100%);
+}
+@media (min-width: 64rem) {
+  .auth-backdrop { background: var(--color-cs-canvas); }
+}
+
+/* Activación de cuenta: el fondo oscuro se mantiene también en computadora. */
+@media (min-width: 64rem) {
+  .auth-backdrop.auth-backdrop-always {
+    background-color: #071736;
+    background-image:
+      radial-gradient(120% 60% at 50% 0%, rgba(10, 119, 120, 0.28) 0%, rgba(10, 119, 120, 0) 60%),
+      linear-gradient(165deg, #0b1f4d 0%, #071736 55%, #030b1c 100%);
+  }
+}
+
+/* Asistente de configuración. */
+.onboarding-choice:focus-visible,
+.onboarding-ghost:focus-visible {
+  outline: 3px solid var(--color-cs-focus);
+  outline-offset: 2px;
+}
+
+@keyframes onboarding-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(200%); }
+}
+.onboarding-progress { animation: onboarding-progress 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-progress { animation: none; width: 100%; }
+}
+
+.topbar-button:focus-visible {
+  outline: 3px solid var(--color-cs-focus);
+  outline-offset: 2px;
+}
+
+.summary-card:focus-visible {
+  outline: 3px solid var(--color-cs-focus);
+  outline-offset: 2px;
+}
+
+/* Campo de dinero con el prefijo C$ dentro: deja espacio a la izquierda. */
+.auth-input.auth-input--money { padding-left: 2.75rem; }

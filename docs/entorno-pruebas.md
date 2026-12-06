@@ -1,6 +1,19 @@
 # Entorno separado de pruebas
 
-Proyecto: `Sistema-Pacas-Pruebas`, referencia `zijfywqastacydmuqswv`.
+Proyecto: `controlshop-pruebas`, referencia `knzumcxqwanbctthxgdx`
+(organización `isaacmartinez-droid`, cuenta isaac.martinez@voov.io, East US).
+
+> El 1 de diciembre de 2026 se reemplazó el staging anterior
+> (`Sistema-Pacas-Pruebas`, `zijfywqastacydmuqswv`), que quedó pausado en una
+> cuenta sin acceso. Solo tenía datos de prueba. El nuevo se instaló desde cero
+> con `install_staging.sql` (38 migraciones) y tiene dos cuentas de prueba:
+> `isaac.martinez` (administrador) y `negocio.prueba` (negocio, plan demo).
+> El 5 de diciembre de 2026 se desplegó `activate-account` con
+> `ALLOWED_ACTIVATION_ORIGINS=http://127.0.0.1:5174,http://127.0.0.1:5175`.
+> Verificado: acepta solo esos orígenes y rechaza tokens inválidos. Falta probar
+> una activación completa con un enlace real. Las notificaciones push todavía
+> no están configuradas en este proyecto.
+
 No modificar `.env.local`, las variables de Vercel Production ni datos de clientes.
 La configuración local de pruebas está en `.env.staging.local`, excluida de Git.
 Solo contiene la URL, clave publicable y direcciones públicas de ambos portales:
@@ -11,7 +24,7 @@ no necesita contraseñas ni claves secretas.
 1. Confirmar el nombre del proyecto en Supabase antes de abrir SQL Editor.
 2. Ejecutar el contenido completo de
    [install_staging.sql](../supabase/setup/install_staging.sql).
-   Es una copia generada de las 34 migraciones en orden, con una sola transacción.
+   Es una copia generada de las 38 migraciones en orden, con una sola transacción.
    Rechaza bases donde ya exista alguna de las tablas de la app. No usar en clientes.
    Si falla, la transacción revierte; comunicar el error antes de reintentar.
 3. En Auth desactivar `Allow new users to sign up`, manteniendo Email habilitado.

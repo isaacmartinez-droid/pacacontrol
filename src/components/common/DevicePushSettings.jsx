@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { BellRing, Smartphone } from 'lucide-react'
+import { BellRing, ChevronDown, Smartphone } from 'lucide-react'
+
 import { useAuth } from '../../context/AuthContext'
 import { useAlerts } from '../../context/AlertsContext'
 import { getSupabaseClient } from '../../lib/supabaseClient'
 import { disableDevicePush, enableDevicePush, getDevicePushErrorMessage, pushAvailability, readPushBinding, testLocalDeviceNotification } from '../../lib/devicePush'
+import { friendlyErrorMessage } from '../../utils/errorMessages'
 
 export default function DevicePushSettings() {
   const { user } = useAuth()
@@ -93,40 +95,59 @@ export default function DevicePushSettings() {
       const result = await response.json()
       if (!response.ok) throw new Error(result.error)
       setMessage('Prueba enviada desde el servidor. Si no aparece, revisa los permisos y el modo No molestar del dispositivo.')
-    } catch (error) { setMessage(error.message || 'No se pudo enviar la prueba.') }
+    } catch (error) { setMessage(friendlyErrorMessage(error, 'No se pudo enviar la prueba.')) }
     finally { setBusy(false) }
   }
 
+  const secondary = 'summary-card inline-flex min-h-11 items-center rounded-2xl px-4 text-sm font-bold text-cs-accent ring-1 ring-cs-line hover:bg-cs-accent-soft disabled:opacity-50'
+  const primary = 'auth-primary inline-flex min-h-11 items-center gap-2 rounded-2xl bg-cs-accent px-4 text-sm font-extrabold text-white hover:bg-cs-accent-hover disabled:opacity-60'
+  const warning = 'rounded-2xl bg-amber-50 p-3 text-[13px] leading-5 text-amber-900'
+
   return (
-    <section aria-labelledby="device-push-title" className="mb-5 rounded-3xl bg-brand-50 p-5 ring-1 ring-brand-100">
-      <h2 id="device-push-title" className="flex items-center gap-2 text-lg font-extrabold text-brand-900"><Smartphone aria-hidden="true" size={21} />Avisos en este dispositivo</h2>
-      <p className="mt-2 text-sm leading-6 text-brand-800">Recibe notificaciones del teléfono o la computadora, incluso con la aplicación cerrada. Actívalas por separado en cada dispositivo.</p>
-      <p className="mt-2 text-xs font-bold text-brand-700">Dentro del programa los avisos aparecen en pantalla sin abrir la campana y no necesitan permiso del teléfono.</p>
-      {!availability.supported ? <p className="mt-3 text-sm leading-6 text-slate-600">{availability.reason || 'Comprobando compatibilidad…'}</p> : (
+    <section aria-labelledby="device-push-title" className="rounded-3xl bg-cs-surface p-4 shadow-cs-card sm:p-5">
+      <div className="flex items-start gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-cs-accent-soft text-cs-on-accent-soft"><Smartphone aria-hidden="true" size={20} /></span>
+        <div className="min-w-0">
+          <h2 id="device-push-title" className="text-[17px] font-bold">Avisos en este dispositivo</h2>
+          <p className="mt-0.5 text-[13px] leading-5 text-cs-muted">Notificaciones del teléfono o la computadora, incluso con la app cerrada. Se activan en cada dispositivo por separado. Dentro de la app los avisos salen en la campana sin pedir permiso.</p>
+        </div>
+      </div>
+      {!availability.supported ? <p className="mt-3 rounded-2xl bg-cs-sunken p-3 text-[13px] leading-5 text-cs-muted">{availability.reason || 'Comprobando compatibilidad…'}</p> : (
         <>
-          {config === null && <p role="status" className="mt-3 text-sm text-slate-600">Comprobando el servicio de avisos…</p>}
-          {config && !config.configured && <p role="status" className="mt-3 text-sm text-amber-800">Los avisos fuera de la aplicación todavía no están habilitados para este negocio. Las alertas de la campana siguen disponibles.</p>}
-          {config?.reason === 'server-configuration' && <p className="mt-2 text-xs text-amber-800">Falta completar la configuración privada de envío en el servidor. Conceder permiso al teléfono no basta.</p>}
-          {config?.reason === 'database-configuration' && <p className="mt-2 text-xs text-amber-800">El servidor no pudo consultar el estado de envíos. Revisa las tablas y permisos de push en Supabase.</p>}
-          {configError && <p role="alert" className="mt-3 text-sm text-amber-800">{configError}</p>}
-          <ul className="mt-3 space-y-1 text-xs text-slate-600"><li>Permiso del dispositivo: {permission === 'granted' ? 'permitido' : permission === 'denied' ? 'bloqueado' : 'sin solicitar'}.</li><li>Dispositivo registrado: {subscriptionId ? 'sí' : 'no'}.</li><li>Envío automático: {config?.schedulerHealthy ? 'revisión reciente confirmada' : 'no confirmado'}.</li></ul>
-          {config?.configured && !config.schedulerHealthy && <p role="status" className="mt-3 text-sm text-amber-800">La revisión automática del servidor todavía no está confirmada. Puedes probar los avisos; el envío automático requiere completar su configuración.</p>}
-          {permission === 'denied' && <p className="mt-3 text-sm text-amber-800">El permiso está bloqueado. Permite las notificaciones en la configuración de este sitio y vuelve a abrir esta pantalla.</p>}
-          <div className="mt-4 flex flex-wrap gap-3">
+          <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
+            <span className={`rounded-full px-2.5 py-1 ${permission === 'granted' ? 'bg-cs-success-soft text-cs-success' : permission === 'denied' ? 'bg-cs-danger-soft text-cs-danger' : 'bg-cs-sunken text-cs-muted'}`}>Permiso: {permission === 'granted' ? 'permitido' : permission === 'denied' ? 'bloqueado' : 'sin solicitar'}</span>
+            <span className={`rounded-full px-2.5 py-1 ${subscriptionId ? 'bg-cs-success-soft text-cs-success' : 'bg-cs-sunken text-cs-muted'}`}>Dispositivo registrado: {subscriptionId ? 'sí' : 'no'}</span>
+          </div>
+          {config === null && <p role="status" className="mt-3 text-[13px] text-cs-muted">Comprobando el servicio de avisos…</p>}
+          {config && !config.configured && <p role="status" className={`mt-3 ${warning}`}>Los avisos fuera de la aplicación todavía no están habilitados para este negocio. Las alertas de la campana siguen disponibles.</p>}
+          {permission === 'denied' && <p className={`mt-3 ${warning}`}>El permiso está bloqueado. Permite las notificaciones en la configuración de este sitio y vuelve a abrir esta pantalla.</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
             {subscriptionId ? (
               <>
-                <button type="button" disabled={busy || !config?.configured} onClick={testPush} className="min-h-11 rounded-xl bg-brand-900 px-4 text-sm font-bold text-white disabled:opacity-50">Enviar prueba</button>
-                <button type="button" disabled={busy} onClick={disable} className="min-h-11 rounded-xl bg-white px-4 text-sm font-bold text-brand-800 disabled:opacity-50">Desactivar aquí</button>
+                <button type="button" disabled={busy || !config?.configured} onClick={testPush} className={primary}>Enviar prueba</button>
+                <button type="button" disabled={busy} onClick={disable} className={secondary}>Desactivar aquí</button>
               </>
-            ) : <button type="button" onClick={enable} disabled={busy || !config?.configured || permission === 'denied'} className="flex min-h-11 items-center gap-2 rounded-xl bg-brand-900 px-4 text-sm font-bold text-white disabled:opacity-50"><BellRing aria-hidden="true" size={17} />Activar notificaciones</button>}
+            ) : <button type="button" onClick={enable} disabled={busy || !config?.configured || permission === 'denied'} className={primary}><BellRing aria-hidden="true" size={17} />Activar notificaciones</button>}
           </div>
-          <div className="mt-3 flex flex-wrap gap-3"><button type="button" disabled={busy} onClick={() => setInspection((current) => current + 1)} className="min-h-10 rounded-xl bg-white px-3 text-xs font-bold text-brand-800 disabled:opacity-50">Volver a comprobar</button>{permission === 'granted' && <button type="button" disabled={busy} onClick={testLocal} className="min-h-10 rounded-xl bg-white px-3 text-xs font-bold text-brand-800 disabled:opacity-50">Probar permiso del dispositivo</button>}</div>
-          {subscriptionId && <p className="mt-3 text-xs font-bold text-brand-700">Dispositivo registrado para esta cuenta.</p>}
+          <details className="group mt-2">
+            <summary className="summary-card flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl text-[13px] font-bold text-cs-muted hover:text-cs-ink"><ChevronDown aria-hidden="true" className="transition group-open:rotate-180" size={16} />Ver detalles</summary>
+            <div className="space-y-2 pb-1 text-[13px] leading-5 text-cs-muted">
+              <p>Envío automático: {config?.schedulerHealthy ? 'revisión reciente confirmada' : 'no confirmado'}.</p>
+              {config?.configured && !config.schedulerHealthy && <p>La revisión automática del servidor todavía no está confirmada. Puedes probar los avisos; el envío automático requiere completar su configuración.</p>}
+              {config?.reason === 'server-configuration' && <p>Falta completar la configuración privada de envío en el servidor. Conceder permiso al teléfono no basta.</p>}
+              {config?.reason === 'database-configuration' && <p>El servidor no pudo consultar el estado de envíos. Revisa las tablas y permisos de push en Supabase.</p>}
+              {configError && <p role="alert">{configError}</p>}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={busy} onClick={() => setInspection((current) => current + 1)} className={secondary}>Volver a comprobar</button>
+                {permission === 'granted' && <button type="button" disabled={busy} onClick={testLocal} className={secondary}>Probar permiso del dispositivo</button>}
+              </div>
+              <p className="text-xs">Los avisos muestran un resumen sin nombres ni importes. Al cerrar sesión se desactivan en este dispositivo.</p>
+            </div>
+          </details>
         </>
       )}
-      {busy && <p role="status" className="mt-3 text-sm text-brand-800">Procesando…</p>}
-      {message && <p role="status" className="mt-3 text-sm leading-6 text-brand-800">{message}</p>}
-      <p className="mt-3 text-xs leading-5 text-slate-500">Los avisos muestran un resumen sin nombres ni importes. Al cerrar sesión se desactivan en este dispositivo.</p>
+      {busy && <p role="status" className="mt-2 text-[13px] text-cs-muted">Procesando…</p>}
+      {message && <p role="status" className="mt-2 rounded-2xl bg-cs-sunken p-3 text-[13px] leading-5 text-cs-ink">{message}</p>}
     </section>
   )
 }

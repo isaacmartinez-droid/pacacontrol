@@ -5,8 +5,8 @@
 Para pruebas:
 
 ```powershell
-supabase functions deploy activate-account --project-ref zijfywqastacydmuqswv
-supabase secrets set --project-ref zijfywqastacydmuqswv ALLOWED_ACTIVATION_ORIGINS="http://127.0.0.1:5174,URL_DEL_FRONTEND_DE_PRUEBA"
+supabase functions deploy activate-account --project-ref knzumcxqwanbctthxgdx
+supabase secrets set --project-ref knzumcxqwanbctthxgdx ALLOWED_ACTIVATION_ORIGINS="http://127.0.0.1:5174,URL_DEL_FRONTEND_DE_PRUEBA"
 ```
 
 `supabase/config.toml` deja `verify_jwt = false` fijado para esta función. Es

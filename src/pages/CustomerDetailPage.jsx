@@ -1,71 +1,112 @@
 import { useMemo, useState } from 'react'
-import { CircleDollarSign, Clock3, Pencil, Phone, ReceiptText, TrendingDown, TrendingUp } from 'lucide-react'
+import { CircleCheck, Crown, Pencil, Phone, ReceiptText } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import EmptyState from '../components/common/EmptyState'
+import FitAmount from '../components/common/FitAmount'
 import PageHeader from '../components/common/PageHeader'
+import OrderCard from '../components/sales/OrderCard'
 import { usePacaData } from '../context/PacaDataContext'
 import { formatCurrency } from '../utils/currency'
-import { paymentMethods } from './NewSalePage'
-import { getBusinessTerms, inventoryQuantityLabel } from '../utils/businessProfile'
-
-const methodName = (id) => paymentMethods.find((method) => method.id === id)?.label ?? 'Sin registrar'
-const dateTime = (value) => value ? new Date(value).toLocaleString('es-NI', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Managua' }) : '—'
+import { customerInitials } from './CustomersPage'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 export default function CustomerDetailPage() {
   const { customerId } = useParams()
-  const { data, completeSalePayment, isLoading } = usePacaData()
-  const terms = getBusinessTerms(data.businessProfile)
+  const { data, completeSalePayment, updateSaleDeliveryStatus, isLoading } = usePacaData()
   const customer = data.customers.find((item) => item.id === customerId)
   const sales = useMemo(() => data.sales.filter((sale) => sale.customerId === customerId), [data.sales, customerId])
-  const [methodBySale, setMethodBySale] = useState({})
-  const [savingId, setSavingId] = useState('')
-  const [message, setMessage] = useState('')
+  const [updatingId, setUpdatingId] = useState('')
+  const [message, setMessage] = useState({ tone: '', text: '' })
   const totals = sales.reduce((sum, sale) => ({
     purchased: sum.purchased + sale.total,
     paid: sum.paid + sale.paidAmount,
     balance: sum.balance + sale.balance,
     profit: sum.profit + sale.estimatedProfit,
-  }), { purchased: 0, paid: 0, balance: 0, profit: 0 })
+    pendingOrders: sum.pendingOrders + (sale.balance > 0 ? 1 : 0),
+  }), { purchased: 0, paid: 0, balance: 0, profit: 0, pendingOrders: 0 })
 
-  async function completePayment(sale) {
-    setSavingId(sale.id)
-    setMessage('')
+  async function run(saleId, action, success) {
+    setUpdatingId(saleId)
+    setMessage({ tone: '', text: '' })
     try {
-      await completeSalePayment(sale.id, methodBySale[sale.id] ?? 'cash')
-      setMessage('Pago final registrado. La deuda y su alerta se actualizaron.')
-    } catch (error) { setMessage(error.message || 'No fue posible registrar el pago.') }
-    finally { setSavingId('') }
+      await action()
+      setMessage({ tone: 'ok', text: success })
+    } catch (error) {
+      setMessage({ tone: 'error', text: friendlyErrorMessage(error, 'No fue posible actualizar el pedido.') })
+    } finally {
+      setUpdatingId('')
+    }
   }
 
-  if (!customer && !isLoading) return <div><PageHeader eyebrow="Clientes" title="Cliente no encontrado" backTo="/clientes" /><div className="page-content py-6"><EmptyState icon={ReceiptText} title="Este cliente no está disponible" description="Puede haberse eliminado o no pertenecer a esta cuenta." /></div></div>
-  if (!customer) return <div><PageHeader eyebrow="Clientes" title="Cargando…" backTo="/clientes" /></div>
+  if (!customer && !isLoading) return <div className="min-h-full bg-cs-canvas"><PageHeader title="Cliente no encontrado" backTo="/clientes" /><div className="page-content py-4"><EmptyState icon={ReceiptText} title="Este cliente no está disponible" description="Puede haberse eliminado o no pertenecer a esta cuenta." /></div></div>
+  if (!customer) return <div className="min-h-full bg-cs-canvas"><PageHeader title="Cargando cliente…" backTo="/clientes" /></div>
 
-  return <div>
-    <PageHeader eyebrow="Historial del cliente" title={customer.name} description="Compras, pagos, delivery y resultado de cada pedido." backTo="/clientes" />
-    <div className="page-content space-y-5 py-5 md:py-8">
-      <section className="rounded-3xl bg-white p-5 shadow-soft ring-1 ring-slate-100">
-        <div className="flex flex-wrap items-center justify-between gap-3"><div>{customer.phone ? <a href={`tel:${customer.phone.replaceAll(' ', '')}`} className="inline-flex items-center gap-2 font-bold text-brand-700"><Phone size={17} />{customer.phone}</a> : <span className="text-sm text-slate-500">Sin teléfono registrado</span>}</div><div className="flex items-center gap-2">{customer.priority && <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-extrabold text-amber-700">Cliente prioritario</span>}<Link to={`/clientes/${customer.id}/editar`} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-extrabold text-brand-800"><Pencil size={14} />Editar</Link></div></div>
-        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4"><Metric label="Total comprado" value={totals.purchased} /><Metric label="Total pagado" value={totals.paid} /><Metric label="Saldo pendiente" value={totals.balance} warning={totals.balance > 0} /><Metric label="Ganancia estimada" value={totals.profit} warning={totals.profit < 0} /></div>
-      </section>
-      {message && <p role="status" className="rounded-xl bg-brand-50 p-4 text-sm font-bold text-brand-800">{message}</p>}
-      <section><h2 className="text-lg font-extrabold text-slate-900">Historial de pedidos</h2><p className="mt-1 text-sm text-slate-500">Los pagos completados permanecen aquí aunque desaparezca la alerta.</p>
-        {sales.length === 0 ? <div className="mt-4"><EmptyState icon={ReceiptText} title="Este cliente todavía no tiene compras" description="Sus pedidos aparecerán aquí cuando registres una venta." /></div> : <div className="mt-4 space-y-4">{sales.map((sale) => <SaleHistory key={sale.id} sale={sale} terms={terms} method={methodBySale[sale.id] ?? 'cash'} onMethod={(method) => setMethodBySale((current) => ({ ...current, [sale.id]: method }))} onComplete={() => completePayment(sale)} saving={savingId === sale.id} />)}</div>}
-      </section>
+  const phoneHref = customer.phone ? `tel:${customer.phone.replace(/[^\d+]/g, '')}` : ''
+
+  return (
+    <div className="min-h-full bg-cs-canvas text-cs-ink">
+      <PageHeader title={customer.name} backTo="/clientes" />
+      <div className="page-content grid items-start gap-4 pb-5 pt-3 md:pb-8 lg:grid-cols-[minmax(19rem,22rem)_minmax(0,1fr)] lg:gap-6">
+        <div className="space-y-4 lg:sticky lg:top-6">
+          <section className="rounded-3xl bg-cs-surface p-4 shadow-cs-card sm:p-5">
+            <div className="flex items-center gap-3">
+              <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-full bg-cs-accent-soft text-lg font-extrabold text-cs-on-accent-soft">{customerInitials(customer.name)}</span>
+              <div className="min-w-0">
+                <h2 className="sr-only">Datos de contacto</h2>
+                <p className={customer.phone ? 'text-[17px] font-bold tabular-nums' : 'text-[15px] text-cs-muted'}>{customer.phone || 'Sin teléfono registrado'}</p>                {customer.priority && <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800"><Crown aria-hidden="true" size={12} />Prioritario</span>}
+              </div>
+            </div>
+            <div className={`mt-4 grid gap-2 ${phoneHref ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {phoneHref && <a href={phoneHref} className="summary-card inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl text-sm font-bold text-cs-accent ring-1 ring-cs-line hover:bg-cs-accent-soft"><Phone aria-hidden="true" size={16} />Llamar</a>}
+              <Link to={`/clientes/${customer.id}/editar`} className="summary-card inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl text-sm font-bold text-cs-accent ring-1 ring-cs-line hover:bg-cs-accent-soft"><Pencil aria-hidden="true" size={15} />Editar datos</Link>
+            </div>
+          </section>
+
+          <section aria-label="Resumen del cliente" className="rounded-3xl bg-cs-surface p-4 shadow-cs-card sm:p-5">
+            {totals.balance > 0 ? (
+              <div className="rounded-2xl bg-amber-50 p-4 text-amber-900">
+                <p className="text-[13px] font-semibold">Te debe</p>
+                <FitAmount as="p" minSize={18} className="text-[1.75rem] font-extrabold leading-9 tabular-nums">{formatCurrency(totals.balance)}</FitAmount>
+                <p className="text-[13px]">En {totals.pendingOrders} {totals.pendingOrders === 1 ? 'pedido' : 'pedidos'}</p>
+              </div>
+            ) : (
+              <p className="flex items-center gap-2 rounded-2xl bg-cs-success-soft p-4 text-[15px] font-bold text-cs-success"><CircleCheck aria-hidden="true" size={20} />Está al día{sales.length === 0 ? '' : ': no te debe nada'}</p>
+            )}
+            <dl className="mt-3 grid grid-cols-2 gap-2">
+              <Metric label="Compró en total" value={formatCurrency(totals.purchased)} />
+              <Metric label="Te ha pagado" value={formatCurrency(totals.paid)} />
+              <Metric label="Pedidos" value={sales.length} />
+              <Metric label="Ganancia estimada" value={`${totals.profit < 0 ? '−' : ''}${formatCurrency(Math.abs(totals.profit))}`} danger={totals.profit < 0} />
+            </dl>
+          </section>
+        </div>
+
+        <section aria-labelledby="customer-orders-title" className="min-w-0">
+          <h2 id="customer-orders-title" className="mb-3 text-[17px] font-bold">Sus pedidos</h2>
+          {message.text && <p role={message.tone === 'error' ? 'alert' : 'status'} className={`mb-3 rounded-2xl p-3 text-sm font-semibold ${message.tone === 'error' ? 'bg-cs-danger-soft text-cs-danger' : 'bg-cs-success-soft text-cs-success'}`}>{message.text}</p>}
+          {sales.length === 0
+            ? <EmptyState icon={ReceiptText} title="Todavía no tiene compras" description="Sus pedidos aparecerán aquí cuando registres una venta a su nombre." action={{ to: '/ventas/nueva', label: 'Registrar venta' }} />
+            : <div className="grid gap-3 xl:grid-cols-2">{sales.map((sale) => (
+              <OrderCard
+                key={sale.id}
+                sale={sale}
+                hideCustomer
+                isUpdating={updatingId === sale.id}
+                onConfirmPayment={(saleId, method) => run(saleId, () => completeSalePayment(saleId, method), 'Pago registrado. La deuda se actualizó.')}
+                onAdvanceStatus={(saleId, status) => run(saleId, () => updateSaleDeliveryStatus(saleId, status), 'Estado de entrega actualizado.')}
+              />
+            ))}</div>}
+        </section>
+      </div>
     </div>
-  </div>
+  )
 }
 
-function Metric({ label, value, warning }) { return <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs text-slate-500">{label}</p><p className={`mt-1 text-lg font-extrabold ${warning ? 'text-coral-600' : 'text-slate-900'}`}>{formatCurrency(value)}</p></div> }
-function SaleHistory({ sale, terms, method, onMethod, onComplete, saving }) {
-  const ResultIcon = sale.estimatedProfit >= 0 ? TrendingUp : TrendingDown
-  return <article className="rounded-3xl bg-white p-5 shadow-soft ring-1 ring-slate-100">
-    <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-extrabold text-slate-900">{sale.pieces} {inventoryQuantityLabel(sale.pieces, terms)} · {sale.baleCodes.join(', ') || terms.purchaseSingular}</p><p className="mt-1 inline-flex items-center gap-1 text-xs text-slate-500"><Clock3 size={13} />{dateTime(sale.soldAt)}</p></div><div className="flex items-center gap-2">{!sale.hasArchivedInventory && <Link to={`/ventas/${sale.id}/editar`} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-extrabold text-brand-800"><Pencil size={13} />Editar artículos y total</Link>}<span className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${sale.balance > 0 ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-800'}`}>{sale.balance > 0 ? `Debe ${formatCurrency(sale.balance)}` : 'Pagado'}</span></div></div>
-    <dl className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5"><Detail label={terms.inventoryUnitPlural} value={formatCurrency(sale.merchandiseTotal)} /><Detail label="Entrega" value={sale.fulfillmentMethod === 'delivery' ? 'Envío' : 'Retiro en punto de venta'} /><Detail label="Cobro delivery" value={formatCurrency(sale.deliveryCharge)} /><Detail label="Costo delivery" value={formatCurrency(sale.deliveryCost)} /><Detail label={`Costo de ${terms.inventoryUnitPluralLower}`} value={formatCurrency(sale.estimatedMerchandiseCost)} /></dl>
-    {sale.items.length > 0 && <div className="mt-4 rounded-2xl bg-slate-50 p-4"><p className="text-xs font-extrabold uppercase tracking-wide text-slate-500">Artículos individuales</p><div className="mt-3 space-y-3">{sale.items.map((item, index) => { const content = <><span className="text-slate-700"><b>{index + 1}. {item.categoryName}</b><small className="mt-0.5 block text-slate-500">{item.baleCode} · {item.quantity} {inventoryQuantityLabel(item.quantity, terms)} × {formatCurrency(item.unitPrice)}</small></span><span className="text-right"><b className="text-slate-900">{formatCurrency(item.quantity * item.unitPrice)}</b>{item.recommendedUnitPrice > 0 && <small className="block text-slate-500">{sale.hasArchivedInventory ? 'Registro en archivo: solo consulta' : 'Tocar para editar cantidad y precio'}</small>}</span></>; return sale.hasArchivedInventory ? <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 text-sm last:border-0">{content}</div> : <Link key={item.id} to={`/ventas/${sale.id}/editar`} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 text-sm transition hover:text-brand-800 last:border-0 last:pb-0">{content}</Link> })}</div></div>}
-    <div className="mt-4 grid gap-3 sm:grid-cols-2"><Payment title="Primer pago" amount={sale.firstPaymentAmount} method={sale.firstPaymentMethod} at={sale.firstPaymentAt} /><Payment title="Segundo pago" amount={sale.secondPaymentAmount} method={sale.secondPaymentMethod} at={sale.secondPaymentAt} />{sale.additionalPayments?.map((payment, index) => <Payment key={payment.id} title={'Pago adicional ' + (index + 1)} amount={payment.amount} method={payment.method} at={payment.paidAt} />)}</div>
-    <div className={`mt-4 flex items-center justify-between rounded-2xl p-4 ${sale.estimatedProfit >= 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'}`}><span className="flex items-center gap-2 text-sm font-bold"><ResultIcon size={18} />{sale.estimatedProfit >= 0 ? 'Ganancia estimada' : 'Pérdida estimada'}</span><strong>{formatCurrency(sale.estimatedProfit)}</strong></div>
-    {sale.balance > 0 && <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-4 sm:flex-row"><label className="flex-1 text-xs font-bold text-slate-600">Método del pago final<select value={method} onChange={(event) => onMethod(event.target.value)} className="sale-input mt-2">{paymentMethods.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><button type="button" disabled={saving} onClick={onComplete} className="min-h-12 self-end rounded-xl bg-brand-900 px-5 text-sm font-extrabold text-white disabled:opacity-50"><CircleDollarSign size={18} className="mr-2 inline" />{saving ? 'Guardando…' : `Cobrar saldo ${formatCurrency(sale.balance)}`}</button></div>}
-  </article>
+function Metric({ label, value, danger = false }) {
+  return (
+    <div className="min-w-0 rounded-2xl bg-cs-sunken p-3">
+      <dt className="text-xs text-cs-muted">{label}</dt>
+      <FitAmount as="dd" className={`mt-0.5 text-[15px] font-extrabold leading-6 tabular-nums ${danger ? 'text-cs-danger' : ''}`}>{value}</FitAmount>
+    </div>
+  )
 }
-function Detail({ label, value }) { return <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">{label}</dt><dd className="mt-1 font-bold text-slate-900">{value}</dd></div> }
-function Payment({ title, amount, method, at }) { return <div className="rounded-2xl border border-slate-200 p-4"><p className="text-xs font-bold text-slate-500">{title}</p>{amount > 0 ? <><p className="mt-1 text-lg font-extrabold text-slate-900">{formatCurrency(amount)}</p><p className="mt-1 text-xs text-slate-600">{methodName(method)} · {dateTime(at)}</p></> : <p className="mt-2 text-sm font-semibold text-slate-400">No registrado</p>}</div> }

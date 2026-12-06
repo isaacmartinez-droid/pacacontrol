@@ -71,6 +71,10 @@ export function calculateDashboardFinancials(data, period = 'month', now = new D
   const pendingDeliveries = data.sales.filter((sale) => !sale.isArchived && sale.fulfillmentMethod === 'delivery' && sale.deliveryStatus !== 'delivered').length
 
   return {
+    ordersCount: periodSales.length,
+    // Ganancia estimada = suma de las ventas (antes de gastos generales).
+    // Resultado neto = esa ganancia menos los gastos registrados del periodo.
+    grossResult,
     netResult: grossResult - operatingExpenses,
     collected,
     receivables,
@@ -82,5 +86,44 @@ export function calculateDashboardFinancials(data, period = 'month', now = new D
     cashCollected,
     transferCollected,
     pendingDeliveries,
+  }
+}
+
+const weekDayLabels = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
+
+function shiftDateKey(key, days) {
+  const date = new Date(`${key}T12:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+// Ventas registradas por día de la semana actual (lunes a domingo, hora de
+// Nicaragua) y el mismo día de la semana anterior, para la gráfica del inicio.
+export function calculateWeekSales(sales, now = new Date()) {
+  const todayKey = getBusinessDateKey(now)
+  const mondayKey = getPeriodStartKey('week', now)
+  const totals = new Map()
+  for (const sale of sales) {
+    const key = getBusinessDateKey(sale.soldAt)
+    if (key) totals.set(key, (totals.get(key) ?? 0) + toNumber(sale.total))
+  }
+  const days = weekDayLabels.map((label, index) => {
+    const key = shiftDateKey(mondayKey, index)
+    return {
+      key,
+      label,
+      total: key <= todayKey ? totals.get(key) ?? 0 : 0,
+      previousTotal: totals.get(shiftDateKey(key, -7)) ?? 0,
+      isToday: key === todayKey,
+      isFuture: key > todayKey,
+    }
+  })
+  const weekTotal = days.reduce((sum, day) => sum + day.total, 0)
+  const previousToDate = days.filter((day) => !day.isFuture).reduce((sum, day) => sum + day.previousTotal, 0)
+  return {
+    days,
+    weekTotal,
+    previousToDate,
+    change: previousToDate > 0 ? (weekTotal - previousToDate) / previousToDate : null,
   }
 }

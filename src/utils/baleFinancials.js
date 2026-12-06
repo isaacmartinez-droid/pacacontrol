@@ -57,3 +57,13 @@ export function calculateBaleFinancials(bale, inventory = [], expenses = []) {
       ? Math.max(0, target - revenue) / number(bale.availablePieces) : 0,
   }
 }
+
+// Compra de origen por defecto al vender una categoría: la más antigua con
+// existencias (primero en entrar, primero en salir). La persona puede cambiarla.
+export function pickOldestInventory(baleInventory = [], bales = [], categoryId = '') {
+  const purchaseDate = (inventory) => bales.find((bale) => bale.id === inventory.baleId)?.purchaseDate ?? '9999-12-31'
+  const options = baleInventory
+    .filter((inventory) => inventory.isActive !== false && inventory.categoryId === categoryId && inventory.availablePieces > 0)
+    .sort((a, b) => String(purchaseDate(a)).localeCompare(String(purchaseDate(b))) || String(a.baleCode).localeCompare(String(b.baleCode)))
+  return options[0] ?? null
+}

@@ -1,61 +1,110 @@
-import { PackageCheck } from 'lucide-react'
+import { useState } from 'react'
+import { Search, TriangleAlert } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
+import FitAmount from '../components/common/FitAmount'
 import PageHeader from '../components/common/PageHeader'
 import { usePacaData } from '../context/PacaDataContext'
 import { formatCurrency } from '../utils/currency'
 import { getPricingLevel } from '../utils/pricing'
-import { getBusinessTerms } from '../utils/businessProfile'
+import { getBusinessTerms, inventoryQuantityLabel } from '../utils/businessProfile'
 
 function InventoryPage() {
   const { data } = usePacaData()
   const terms = getBusinessTerms(data.businessProfile)
   const [searchParams] = useSearchParams()
   const selectedId = searchParams.get('categoria')
-  const clothingCategories = data.categories
-  const visibleCategories = selectedId ? clothingCategories.filter((category) => category.id === selectedId) : clothingCategories
-  const totalPieces = clothingCategories.reduce(
-    (total, category) => total + category.availablePieces,
-    0,
-  )
+  const [query, setQuery] = useState('')
+  const purchaseDateOf = new Map(data.bales.map((bale) => [bale.id, bale.purchaseDate]))
+  const activeInventory = data.baleInventory.filter((inventory) => inventory.isActive !== false && inventory.availablePieces > 0)
+  // Una categoría creada sin inventario no trae cantidad: cuenta como 0.
+  const available = (category) => Number(category.availablePieces) || 0
+  const totalPieces = data.categories.reduce((total, category) => total + available(category), 0)
+  const suggestedValue = activeInventory.reduce((total, inventory) => total + inventory.availablePieces * (Number(inventory.recommendedUnitPrice) || 0), 0)
+  const normalizedQuery = query.trim().toLocaleLowerCase('es')
+  const visibleCategories = data.categories
+    .filter((category) => !selectedId || category.id === selectedId)
+    .filter((category) => !normalizedQuery || category.name.toLocaleLowerCase('es').includes(normalizedQuery))
+    // Primero lo que hay para vender (más piezas arriba); lo agotado al final.
+    .sort((a, b) => available(b) - available(a))
+  const inStockCount = data.categories.filter((category) => available(category) > 0).length
 
   return (
-    <div>
-      <PageHeader
-        eyebrow="Existencias"
-        title="Inventario"
-        description={`Una vista clara de ${terms.inventoryUnitPluralLower} disponibles, agrupados por categoría.`}
-        backTo="/mas"
-      />
-      <div className="page-content space-y-5 py-5 md:py-8">
-        <section className="max-w-3xl rounded-3xl bg-brand-900 p-5 text-white shadow-lg shadow-brand-900/15">
-          <p className="text-sm font-medium text-brand-100">Total disponible</p>
-          <div className="mt-2 flex items-end justify-between gap-4">
-            <p className="text-4xl font-extrabold tracking-tight">{totalPieces}</p>
-            <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-brand-100">
-              <PackageCheck aria-hidden="true" size={16} />
-              {terms.inventoryUnitPluralLower} en existencia
-            </span>
+    <div className="min-h-full bg-cs-canvas text-cs-ink">
+      <PageHeader title="Inventario" backTo="/mas" />
+      <div className="page-content space-y-4 pb-5 pt-3 md:pb-8">
+        <section aria-label="Total para vender" className="grid gap-px overflow-hidden rounded-3xl bg-cs-panel text-white sm:grid-cols-2">
+          <div className="p-5">
+            <p className="text-xs font-bold uppercase tracking-[0.06em] text-cs-on-panel-muted">Para vender</p>
+            <p className="mt-1 text-[2.25rem] font-extrabold leading-10 tabular-nums">{totalPieces}</p>
+            <p className="mt-1 text-[13px] text-cs-on-panel-muted">{inventoryQuantityLabel(totalPieces, terms)} en {inStockCount} {inStockCount === 1 ? 'categoría' : 'categorías'}</p>
+          </div>
+          <div className="border-t border-white/10 p-5 sm:border-l sm:border-t-0">
+            <p className="text-xs font-bold uppercase tracking-[0.06em] text-cs-on-panel-muted">A precio sugerido</p>
+            <FitAmount as="p" minSize={18} className="mt-1 text-[2.25rem] font-extrabold leading-10 tabular-nums">{formatCurrency(suggestedValue)}</FitAmount>
+            <p className="mt-1 text-[13px] text-cs-on-panel-muted">Si vendes todo lo disponible al precio sugerido</p>
           </div>
         </section>
 
-        <section aria-labelledby="categories-title" className="max-w-4xl">
-          {selectedId && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-50 p-4 text-sm text-brand-800"><span>Categoría seleccionada desde la alerta</span><Link to="/inventario" className="font-bold underline">Ver todas las categorías</Link></div>}
-          <h2 id="categories-title" className="mb-3 text-lg font-extrabold text-slate-900">
-            Por categoría
-          </h2>
-          <div className="overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-slate-100">
-            {selectedId && visibleCategories.length === 0 && <p className="p-5 text-sm text-slate-600">La categoría seleccionada no está disponible en los datos cargados.</p>}
-            {visibleCategories.map((category, index) => {
-              const categoryInventory = data.baleInventory.filter((inventory) => inventory.isActive !== false && inventory.categoryId === category.id && inventory.availablePieces > 0)
-              return <div key={category.id} className={index > 0 ? 'border-t border-slate-100' : ''}>
-                <div className="flex min-h-14 items-center justify-between gap-4 px-5 py-3">
-                  <div className="flex min-w-0 items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-sm font-extrabold text-brand-700">{category.name.charAt(0)}</span><p className="truncate text-sm font-semibold text-slate-700">{category.name}</p></div>
-                  <p className="shrink-0 text-sm font-extrabold text-slate-900">{category.availablePieces} <span className="font-medium text-slate-400">{terms.inventoryUnitPluralLower}</span></p>
-                </div>
-                {categoryInventory.length > 0 && <div className="space-y-2 bg-slate-50 px-5 py-3">{categoryInventory.map((inventory) => <div key={inventory.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 ring-1 ring-slate-100"><div><p className="text-sm font-bold text-slate-800">{inventory.baleCode} · {inventory.availablePieces} disponibles</p><p className="mt-0.5 text-xs text-slate-500">Costo {formatCurrency(inventory.estimatedUnitCost)} · {getPricingLevel(inventory.priceLevel).label}</p></div><div className="text-right"><p className="text-xs text-slate-500">Sugerido</p><p className="font-extrabold text-brand-800">{formatCurrency(inventory.recommendedUnitPrice)}</p></div></div>)}</div>}
-              </div>
-            })}
+        {selectedId ? (
+          <p className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-cs-accent-soft px-4 py-3 text-sm text-cs-on-accent-soft">
+            <span className="font-semibold">Mostrando la categoría de la alerta</span>
+            <Link to="/inventario" className="summary-card inline-flex min-h-11 items-center rounded-xl px-2 font-bold underline">Ver todas</Link>
+          </p>
+        ) : data.categories.length > 5 && (
+          <label className="flex min-h-12 items-center gap-2 rounded-2xl bg-cs-surface px-4 shadow-cs-card focus-within:ring-2 focus-within:ring-cs-focus">
+            <Search aria-hidden="true" className="shrink-0 text-cs-muted" size={19} />
+            <span className="sr-only">Buscar categoría</span>
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar categoría" className="min-w-0 flex-1 bg-transparent text-[15px] font-medium outline-none placeholder:text-cs-muted" />
+          </label>
+        )}
+
+        <section aria-labelledby="categories-title">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 id="categories-title" className="text-[17px] font-bold">Por categoría</h2>
+            <Link to="/productos-danados" className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[13px] font-bold text-cs-accent"><TriangleAlert aria-hidden="true" size={15} />Registrar un daño</Link>
           </div>
+          {visibleCategories.length === 0 ? (
+            <p className="rounded-3xl bg-cs-surface p-5 text-[15px] text-cs-muted shadow-cs-card">{selectedId ? 'La categoría de la alerta ya no está disponible.' : normalizedQuery ? 'Ninguna categoría coincide con la búsqueda.' : `Todavía no hay categorías. Se crean al registrar una ${terms.purchaseSingularLower}.`}</p>
+          ) : (
+            <ul className="grid items-start gap-3 lg:grid-cols-2">
+              {visibleCategories.map((category) => {
+                const lots = activeInventory
+                  .filter((inventory) => inventory.categoryId === category.id)
+                  .sort((a, b) => String(purchaseDateOf.get(a.baleId) ?? '9999-12-31').localeCompare(String(purchaseDateOf.get(b.baleId) ?? '9999-12-31')) || String(a.baleCode).localeCompare(String(b.baleCode)))
+                const pieces = available(category)
+                const soldOut = pieces <= 0
+                return (
+                  <li key={category.id} className={`min-w-0 rounded-3xl bg-cs-surface p-4 shadow-cs-card sm:p-5 ${soldOut ? 'opacity-70' : ''}`}>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h3 className="min-w-0 truncate text-[15px] font-bold">{category.name}</h3>
+                      {soldOut
+                        ? <span className="shrink-0 rounded-full bg-cs-sunken px-2.5 py-0.5 text-xs font-bold text-cs-muted">Sin existencias</span>
+                        : <p className="shrink-0 text-[15px]"><b className="tabular-nums">{pieces}</b> <span className="text-[13px] text-cs-muted">{inventoryQuantityLabel(pieces, terms)}</span></p>}
+                    </div>
+                    {lots.length > 0 && (
+                      <ul className="mt-3 divide-y divide-cs-line rounded-2xl bg-cs-sunken px-3">
+                        {lots.map((inventory, index) => (
+                          <li key={inventory.id} className="flex items-center justify-between gap-3 py-2.5">
+                            <span className="min-w-0">
+                              <span className="flex flex-wrap items-center gap-x-2 text-[13px] font-bold">
+                                {inventory.baleCode} · {inventory.availablePieces} disp.
+                                {index === 0 && lots.length > 1 && <span className="rounded-full bg-cs-accent-soft px-2 py-px text-[11px] font-bold text-cs-on-accent-soft" title="La venta rápida elige primero la compra más antigua">Se elige primero</span>}
+                              </span>
+                              <span className="block text-xs text-cs-muted">Costo {formatCurrency(inventory.estimatedUnitCost)} · {getPricingLevel(inventory.priceLevel).label}</span>
+                            </span>
+                            <span className="shrink-0 text-right">
+                              <span className="block text-[11px] text-cs-muted">Sugerido</span>
+                              <b className="text-[15px] tabular-nums">{formatCurrency(inventory.recommendedUnitPrice)}</b>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </section>
       </div>
     </div>

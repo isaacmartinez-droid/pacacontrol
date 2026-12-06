@@ -6,22 +6,82 @@ const AdminDataContext = createContext(null)
 
 export function AdminDataProvider({ children }) {
   const [accounts, setAccounts] = useState([])
+  const [commercialAccounts, setCommercialAccounts] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
+  const [commercialError, setCommercialError] = useState('')
 
   const reload = useCallback(async () => {
     setIsLoading(true)
     setError('')
     try {
-      const { data, error: nextError } = await getSupabaseClient().rpc('admin_list_accounts')
+      const client = getSupabaseClient()
+      const [{ data, error: nextError }, commercialResult] = await Promise.all([
+        client.rpc('admin_list_accounts'),
+        client.rpc('admin_list_commercial_accounts'),
+      ])
       if (nextError) throw nextError
       setAccounts((data ?? []).map(mapAccount))
+      if (commercialResult.error) {
+        // La consola sigue siendo útil mientras se despliega la migración
+        // comercial. No ocultamos el error: Cobros explica cómo corregirlo.
+        setCommercialAccounts([])
+        setCommercialError(commercialResult.error.message || 'No pudimos cargar los datos comerciales.')
+      } else {
+        setCommercialAccounts((commercialResult.data ?? []).map(mapCommercialAccount))
+        setCommercialError('')
+      }
     } catch (nextError) {
       setError(nextError?.message || 'No pudimos cargar las cuentas.')
     } finally {
       setIsLoading(false)
     }
   }, [])
+
+  const listBillingEntries = useCallback(async (ownerId) => {
+    const { data, error: nextError } = await getSupabaseClient().rpc('admin_list_account_billing_entries', { p_owner_id: ownerId })
+    if (nextError) throw nextError
+    return (data ?? []).map(mapBillingEntry)
+  }, [])
+
+  const confirmPayment = useCallback(async ({ ownerId, paymentMethod, paymentReference, internalNote, requestId }) => {
+    const { data, error: nextError } = await getSupabaseClient().rpc('admin_confirm_account_payment', {
+      p_owner_id: ownerId,
+      p_payment_method: paymentMethod,
+      p_payment_reference: paymentReference,
+      p_internal_note: internalNote || null,
+      p_request_id: requestId,
+      p_received_at: null,
+    })
+    if (nextError) throw nextError
+    await reload()
+    return data?.[0]
+  }, [reload])
+
+  const applyCredit = useCallback(async ({ ownerId, reason, internalNote, requestId }) => {
+    const { data, error: nextError } = await getSupabaseClient().rpc('admin_apply_account_month_credit', {
+      p_owner_id: ownerId,
+      p_credit_reason: reason,
+      p_internal_note: internalNote || null,
+      p_request_id: requestId,
+    })
+    if (nextError) throw nextError
+    await reload()
+    return data?.[0]
+  }, [reload])
+
+  const extendPeriod = useCallback(async ({ ownerId, days, reason, internalNote, requestId }) => {
+    const { data, error: nextError } = await getSupabaseClient().rpc('admin_extend_account_period', {
+      p_owner_id: ownerId,
+      p_extension_days: Number(days),
+      p_reason: reason,
+      p_internal_note: internalNote || null,
+      p_request_id: requestId,
+    })
+    if (nextError) throw nextError
+    await reload()
+    return data?.[0]
+  }, [reload])
 
   useEffect(() => {
     reload()
@@ -58,13 +118,57 @@ export function AdminDataProvider({ children }) {
     accounts,
     customerAccounts: accounts.filter((account) => !isInternalAccount(account)),
     internalAccounts: accounts.filter(isInternalAccount),
+    commercialAccounts,
+    commercialError,
     isLoading,
     error,
     reload,
     updateAccount,
-  }), [accounts, error, isLoading, reload, updateAccount])
+    listBillingEntries,
+    confirmPayment,
+    applyCredit,
+    extendPeriod,
+  }), [accounts, applyCredit, commercialAccounts, commercialError, confirmPayment, error, extendPeriod, isLoading, listBillingEntries, reload, updateAccount])
 
   return <AdminDataContext.Provider value={value}>{children}</AdminDataContext.Provider>
+}
+
+function mapCommercialAccount(row) {
+  return {
+    ownerId: row.owner_id,
+    displayName: row.display_name || 'Cuenta sin nombre',
+    email: row.email || '',
+    accessStatus: row.access_status,
+    planCode: row.plan_code,
+    billingStatus: row.billing_status,
+    currencyCode: row.currency_code || 'NIO',
+    monthlyAmountCents: Number(row.monthly_amount_cents || 0),
+    trialEndsAt: row.trial_ends_at || null,
+    currentPeriodEndsAt: row.current_period_ends_at || null,
+    founderEndsAt: row.founder_ends_at || null,
+    lastEntryType: row.last_entry_type || '',
+    lastEntryAt: row.last_entry_at || null,
+  }
+}
+
+function mapBillingEntry(row) {
+  return {
+    id: row.entry_id,
+    type: row.entry_type,
+    requestId: row.request_id,
+    planCode: row.pricing_plan_code || '',
+    amountCents: Number(row.amount_cents || 0),
+    currencyCode: row.currency_code || 'NIO',
+    paymentMethod: row.payment_method || '',
+    paymentReference: row.payment_reference || '',
+    receivedAt: row.received_at || null,
+    effectiveAt: row.effective_at || null,
+    periodStartsAt: row.covered_period_started_at || null,
+    periodEndsAt: row.covered_period_ends_at || null,
+    internalNote: row.internal_note || '',
+    createdByName: row.created_by_name || '',
+    createdAt: row.created_at || null,
+  }
 }
 
 export function useAdminData() {

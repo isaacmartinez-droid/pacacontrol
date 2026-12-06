@@ -100,3 +100,22 @@ test('incluye cobros adicionales del periodo sin volver a contar pagos anteriore
   assert.equal(result.collected, 200)
   assert.equal(result.transferCollected, 200)
 })
+
+test('la compra de origen por defecto es la más antigua con existencias de la categoría', async () => {
+  const { pickOldestInventory } = await import('./baleFinancials.js')
+  const bales = [
+    { id: 'b-new', purchaseDate: '2026-11-20' },
+    { id: 'b-old', purchaseDate: '2026-08-01' },
+    { id: 'b-oldest', purchaseDate: '2026-07-01' },
+  ]
+  const inventory = [
+    { id: 'i-new', baleId: 'b-new', baleCode: 'C-3', categoryId: 'p', availablePieces: 10 },
+    { id: 'i-old', baleId: 'b-old', baleCode: 'C-2', categoryId: 'p', availablePieces: 4 },
+    { id: 'i-empty', baleId: 'b-oldest', baleCode: 'C-1', categoryId: 'p', availablePieces: 0 },
+    { id: 'i-archived', baleId: 'b-oldest', baleCode: 'C-1', categoryId: 'p', availablePieces: 9, isActive: false },
+    { id: 'i-other', baleId: 'b-oldest', baleCode: 'C-1', categoryId: 'z', availablePieces: 9 },
+  ]
+  assert.equal(pickOldestInventory(inventory, bales, 'p').id, 'i-old')
+  assert.equal(pickOldestInventory(inventory, bales, 'z').id, 'i-other')
+  assert.equal(pickOldestInventory(inventory, bales, 'nada'), null)
+})
