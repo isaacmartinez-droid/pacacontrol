@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"context"
 	"net/http"
+	"sync"
 	"testing"
 	"time"
 
@@ -69,7 +70,7 @@ func seedDashboard(t *testing.T) {
 }
 
 func TestDashboard(t *testing.T) {
-	seedDashboard(t)
+	seedDashboardOnce(t)
 	ctx := context.Background()
 
 	// Ganancia estimada según la base, para no duplicar aquí su fórmula de costo.
@@ -186,4 +187,12 @@ func TestDashboard(t *testing.T) {
 			}
 		})
 	}
+}
+
+var dashboardSeed sync.Once
+
+// seedDashboardOnce comparte los datos entre pruebas: solo se crean una vez.
+func seedDashboardOnce(t *testing.T) {
+	t.Helper()
+	dashboardSeed.Do(func() { seedDashboard(t) })
 }

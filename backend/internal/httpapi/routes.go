@@ -18,6 +18,7 @@ func (s *Server) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/customers", s.listCustomers)
 	mux.HandleFunc("GET /v1/customers/{id}", s.getCustomer)
 	mux.HandleFunc("GET /v1/purchases", s.listPurchases)
+	mux.HandleFunc("GET /v1/purchases/options", s.listPurchaseOptions)
 	mux.HandleFunc("GET /v1/purchases/{id}", s.getPurchase)
 	mux.HandleFunc("GET /v1/inventory", s.getInventory)
 	mux.HandleFunc("GET /v1/expenses", s.listExpenses)
