@@ -11,11 +11,13 @@ const API_URL = (env.VITE_API_URL ?? '').replace(/\/+$/, '')
 export const isApiConfigured = Boolean(API_URL)
 
 export class ApiError extends Error {
-  constructor(status, code, message) {
+  constructor(status, code, message, { field, details } = {}) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.field = field
+    this.details = details
   }
 }
 
@@ -55,7 +57,7 @@ export function createApiClient({ baseUrl: rawBaseUrl = API_URL, getAccessToken,
 
     let response
     try {
-      response = await fetchImpl(url, { method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body) })
+      response = await fetchImpl(url, { method, headers, signal, body: body === undefined || typeof body === 'string' ? body : JSON.stringify(body) })
     } catch (error) {
       if (error?.name === 'AbortError') throw error
       throw new ApiError(0, 'network', FRIENDLY.network)
@@ -63,7 +65,7 @@ export function createApiClient({ baseUrl: rawBaseUrl = API_URL, getAccessToken,
     const payload = await response.json().catch(() => null)
     if (!response.ok) {
       const code = payload?.error?.code ?? 'http_error'
-      throw new ApiError(response.status, code, FRIENDLY[code] ?? payload?.error?.message ?? 'Ocurrió un error. Intenta de nuevo.')
+      throw new ApiError(response.status, code, FRIENDLY[code] ?? payload?.error?.message ?? 'Ocurrió un error. Intenta de nuevo.', payload?.error)
     }
     return payload
   }

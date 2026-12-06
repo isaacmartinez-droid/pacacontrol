@@ -89,6 +89,66 @@ export async function fetchPurchases(api) {
   return items
 }
 
+const INVENTORY_MONEY = ['customRecommendedPrice', 'targetProfitAmount', 'estimatedUnitCost', 'baseRecommendedPrice', 'recommendedUnitPrice']
+
+export async function fetchInventory(api) {
+  const { categories, baleInventory } = await api.get('/v1/inventory')
+  return {
+    categories: categories.map((category) => ({ ...category, prices: moneyFields(category.prices, ['economic', 'standard', 'premium']) })),
+    baleInventory: baleInventory.map((item) => moneyFields(item, INVENTORY_MONEY)),
+  }
+}
+
+// Todos los clientes: alimentan el selector de la venta.
+export async function fetchAllCustomers(api) {
+  const items = []
+  let cursor = null
+  do {
+    const page = await api.get('/v1/customers', { query: { cursor, limit: MAX_PAGE_SIZE } })
+    items.push(...page.items.map((customer) => moneyFields(customer, ['totalSpent', 'balance'])))
+    cursor = page.nextCursor
+  } while (cursor)
+  return items
+}
+
+// ---- Escrituras ----
+// Una petición guarda su clave y el cuerpo ya serializado: cada reintento debe
+// enviar exactamente los mismos bytes.
+const WRITE_TIMEOUT_MS = 20000
+
+export function buildSaleRequest(order) {
+  const hasDelivery = order.fulfillmentMethod === 'delivery'
+  return {
+    path: '/v1/sales',
+    key: crypto.randomUUID(),
+    body: JSON.stringify({
+      items: order.items.map((item) => ({
+        categoryId: item.categoryId,
+        baleInventoryId: item.baleInventoryId,
+        priceLines: item.priceLines.map((line) => ({ quantity: line.quantity, unitPrice: String(line.unitPrice) })),
+      })),
+      ...(order.customerId === 'new' ? { newCustomer: { name: order.newCustomer.name.trim(), phone: order.newCustomer.phone.trim() } }
+        : order.customerId !== 'walk-in' ? { customerId: order.customerId } : {}),
+      fulfillmentMethod: order.fulfillmentMethod,
+      ...(hasDelivery ? { deliveryCost: String(order.deliveryCost), deliveryCharge: String(order.deliveryCharge) } : {}),
+      paymentStatus: order.paymentStatus,
+      paymentMethod: order.paymentMethod,
+      ...(order.paymentStatus === 'partial' ? { paidAmount: String(order.paidAmount) } : {}),
+    }),
+  }
+}
+
+export function sendWrite(api, { path, key, body }) {
+  return api.post(path, body, { idempotencyKey: key, signal: AbortSignal.timeout(WRITE_TIMEOUT_MS) })
+}
+
+// true solo si el servidor evaluó la petición y no guardó nada. Sin respuesta,
+// con un fallo interno o con la sesión vencida, un intento anterior de la misma
+// clave pudo haberse guardado.
+export function isRejectedWrite(error) {
+  return [400, 404, 409, 422].includes(error?.status) && !['request_in_progress', 'idempotency_key_reused'].includes(error.code)
+}
+
 export async function fetchAlerts(api, settings) {
   return (await api.get('/v1/alerts', { query: settings })).items
 }

@@ -191,7 +191,7 @@ function NewBalePage() {
       window.scrollTo(0, 0)
       setRegisteredBale({ ...bale, ...totals, categoryEntries })
     } catch (error) {
-      draft.markFailed(error)
+      draft.markFailed(Boolean(error?.code))
       setFormError(error.message || `No fue posible registrar ${terms.purchaseSingularLower}.`)
     } finally {
       setIsSaving(false)

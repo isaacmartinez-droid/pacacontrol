@@ -68,6 +68,7 @@ function App() {
               <Route element={<StoreShell />}>
                 <Route index element={<DashboardPage />} />
                 <Route path="ventas" element={<SalesPage />} />
+                <Route path="ventas/nueva" element={<NewSalePage />} />
                 <Route path="clientes/nuevo" element={<NewCustomerPage />} />
                 <Route path="historial" element={<HistoryPage />} />
                 <Route path="mas" element={<MorePage />} />
@@ -77,7 +78,6 @@ function App() {
                   <Route path="pacas/nueva" element={<NewBalePage />} />
                   <Route path="pacas/:baleId/editar" element={<EditBalePage />} />
                   <Route path="inventario" element={<InventoryPage />} />
-                  <Route path="ventas/nueva" element={<NewSalePage />} />
                   <Route path="ventas/:saleId/editar" element={<EditSalePage />} />
                   <Route path="clientes" element={<CustomersPage />} />
                   <Route path="clientes/:customerId" element={<CustomerDetailPage />} />

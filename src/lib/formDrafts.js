@@ -20,9 +20,9 @@ export function readDraft(userId, name, isValid, { storage = defaultStorage(), n
 }
 
 // submittedAt indica que se envió sin recibir respuesta: pudo haberse guardado.
-export function writeDraft(userId, name, { form, submittedAt = 0 }, { storage = defaultStorage(), now = Date.now() } = {}) {
+export function writeDraft(userId, name, { form, submittedAt = 0, request }, { storage = defaultStorage(), now = Date.now() } = {}) {
   if (!userId || !storage) return
-  try { storage.setItem(keyFor(userId, name), JSON.stringify({ form, submittedAt, savedAt: now })) } catch { /* Sin espacio o almacenamiento bloqueado. */ }
+  try { storage.setItem(keyFor(userId, name), JSON.stringify({ form, submittedAt, request, savedAt: now })) } catch { /* Sin espacio o almacenamiento bloqueado. */ }
 }
 
 export function removeDraft(userId, name, { storage = defaultStorage() } = {}) {

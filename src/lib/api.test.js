@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ApiError, createApiClient, parseMoney } from './api.js'
-import { fetchMoreSales, fetchSale, fetchSales, mapApiSale } from './apiResources.js'
+import { buildSaleRequest, fetchMoreSales, fetchSale, fetchSales, isRejectedWrite, mapApiSale, sendWrite } from './apiResources.js'
 import { createQueryStore } from './queryStore.js'
 
 function fakeFetch(status, payload, calls = []) {
@@ -106,4 +106,30 @@ test('un fallo conserva los datos anteriores y permite reintentar', async () => 
   fail = false
   await store.load('a')
   assert.equal(store.getSnapshot('a').error, null)
+})
+
+test('la petición de venta sigue el contrato y solo incluye lo que corresponde', () => {
+  const order = { items: [{ categoryId: 'c', baleInventoryId: 'b', priceLines: [{ id: 'x', quantity: 2, unitPrice: 99.5 }] }], customerId: 'walk-in', newCustomer: { name: '', phone: '' }, fulfillmentMethod: 'pickup', deliveryCost: 0, deliveryCharge: 0, paymentStatus: 'paid', paymentMethod: 'cash', paidAmount: 199 }
+  const request = buildSaleRequest(order)
+  assert.match(request.key, /^[0-9a-f-]{36}$/)
+  assert.deepEqual(JSON.parse(request.body), { items: [{ categoryId: 'c', baleInventoryId: 'b', priceLines: [{ quantity: 2, unitPrice: '99.5' }] }], fulfillmentMethod: 'pickup', paymentStatus: 'paid', paymentMethod: 'cash' })
+  const full = JSON.parse(buildSaleRequest({ ...order, customerId: 'new', newCustomer: { name: ' Ana ', phone: '' }, fulfillmentMethod: 'delivery', deliveryCost: 30, paymentStatus: 'partial', paidAmount: 50 }).body)
+  assert.deepEqual(full.newCustomer, { name: 'Ana', phone: '' })
+  assert.equal(full.deliveryCost + full.paidAmount, '3050')
+  assert.equal('customerId' in full, false)
+})
+
+test('reintentar envía los mismos bytes y la misma clave', async () => {
+  const calls = []
+  const api = createApiClient({ baseUrl: 'https://api.example.test', fetchImpl: fakeFetch(201, { sale: {} }, calls) })
+  const request = { path: '/v1/sales', key: 'k', body: '{"a":1}' }
+  await sendWrite(api, request)
+  await sendWrite(api, JSON.parse(JSON.stringify(request)))
+  assert.deepEqual(calls.map(({ init }) => [init.body, init.headers['Idempotency-Key']]), [['{"a":1}', 'k'], ['{"a":1}', 'k']])
+})
+
+test('solo un rechazo del servidor descarta que la venta se haya guardado', () => {
+  for (const [status, code, expected] of [[422, 'customer_required', true], [409, 'insufficient_stock', true], [409, 'request_in_progress', false], [0, 'network', false], [500, 'internal', false], [401, 'unauthorized', false]]) {
+    assert.equal(isRejectedWrite(new ApiError(status, code, '')), expected, code)
+  }
 })

@@ -3,6 +3,7 @@ import { AlertTriangle, CircleCheck, CreditCard, PackageCheck, PackageX, Plus, S
 import { Link } from 'react-router-dom'
 import DraftNotice from '../components/common/DraftNotice'
 import EmptyState from '../components/common/EmptyState'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import { formatCurrency } from '../utils/currency'
 import { usePacaData } from '../context/PacaDataContext'
@@ -10,6 +11,7 @@ import { getBusinessTerms, inventoryQuantityLabel } from '../utils/businessProfi
 import { closeKeyboardOnEnter } from '../utils/touch'
 import { summarizePriceLines } from '../utils/pricing'
 import { useFormDraft, useSavedDraft } from '../hooks/useFormDraft'
+import { useSaleForm } from '../hooks/useSaleForm'
 import { isSaleDraft, saleHasContent } from '../lib/formDrafts'
 
 export const paymentMethods = [
@@ -35,9 +37,11 @@ const initialSaleForm = (settings = {}, categoryId = '') => ({
 })
 
 function NewSalePage() {
-  const { data, registerSale, createCustomer, isLoading, error } = usePacaData()
+  const { data } = usePacaData()
+  const source = useSaleForm()
+  const { isReady, isLoading, error } = source
   const terms = getBusinessTerms(data.businessProfile)
-  const categories = useMemo(() => data.categories.filter((category) => category.availablePieces > 0), [data.categories])
+  const categories = useMemo(() => source.categories.filter((category) => category.availablePieces > 0), [source.categories])
   const savedDraft = useSavedDraft('sale', isSaleDraft)
   const [form, setForm] = useState(() => ({ ...initialSaleForm(data.settings), ...savedDraft?.form }))
   const [settingsApplied, setSettingsApplied] = useState(Boolean(savedDraft))
@@ -47,7 +51,7 @@ function NewSalePage() {
   const draft = useFormDraft('sale', savedDraft, { form, hasContent: saleHasContent(form), paused: isSaving || Boolean(completedSale) })
 
   useEffect(() => {
-    if (!isLoading && !settingsApplied) {
+    if (isReady && !isLoading && !settingsApplied) {
       setForm((current) => ({
         ...current,
         items: current.items.map((item, index) => index === 0 && !item.categoryId ? { ...item, categoryId: categories[0]?.id ?? '' } : item),
@@ -58,7 +62,7 @@ function NewSalePage() {
       }))
       setSettingsApplied(true)
     }
-  }, [categories, data.settings, isLoading, settingsApplied])
+  }, [categories, data.settings, isReady, isLoading, settingsApplied])
 
   useEffect(() => {
     if (!categories.length) return
@@ -71,7 +75,7 @@ function NewSalePage() {
   }, [categories])
 
   const calculatedItems = useMemo(() => form.items.map((item) => {
-    const inventory = data.baleInventory.find((row) => row.id === item.baleInventoryId)
+    const inventory = source.baleInventory.find((row) => row.id === item.baleInventoryId)
     const priceLines = item.priceLines.map((line) => ({ ...line, quantity: Number(line.quantity) || 0, unitPrice: Number(line.unitPrice) || 0 }))
     const totals = summarizePriceLines(priceLines)
     return {
@@ -83,7 +87,7 @@ function NewSalePage() {
       merchandiseTotal: totals.merchandiseTotal,
       merchandiseCost: totals.quantity * (inventory?.estimatedUnitCost ?? 0),
     }
-  }), [categories, data.baleInventory, form.items])
+  }), [categories, source.baleInventory, form.items])
 
   const quantity = calculatedItems.reduce((sum, item) => sum + item.quantity, 0)
   const merchandiseTotal = calculatedItems.reduce((sum, item) => sum + item.merchandiseTotal, 0)
@@ -96,7 +100,7 @@ function NewSalePage() {
   const balance = Math.max(0, total - firstPayment)
   const estimatedProfit = total - merchandiseCost - deliveryCost
   const hasPriceWarning = calculatedItems.some((item) => item.priceLines.some((line) => line.unitPrice > 0 && line.unitPrice < (item.inventory?.recommendedUnitPrice ?? 0)))
-  const selectedCustomer = data.customers.find((customer) => customer.id === form.customerId)
+  const selectedCustomer = source.customers.find((customer) => customer.id === form.customerId)
   const customerName = form.customerId === 'new' ? form.newCustomerName.trim() || 'Cliente nuevo' : selectedCustomer?.name ?? 'Venta de mostrador'
 
   function update(field, value) {
@@ -112,7 +116,7 @@ function NewSalePage() {
         [field]: value,
         ...(field === 'categoryId' ? { baleInventoryId: '', priceLines: [blankPriceLine()] } : {}),
         ...(field === 'baleInventoryId' ? {
-          priceLines: [blankPriceLine(data.baleInventory.find((inventory) => inventory.id === value)?.recommendedUnitPrice || '')],
+          priceLines: [blankPriceLine(source.baleInventory.find((inventory) => inventory.id === value)?.recommendedUnitPrice || '')],
         } : {}),
       } : item),
     }))
@@ -163,8 +167,12 @@ function NewSalePage() {
     window.scrollTo(0, 0)
   }
 
+  // Con la API, un envío sin confirmar se repite igual antes de editar nada.
+  const isLocked = source.canResend && draft.notice === 'uncertain' && Boolean(draft.getPendingRequest())
+
   async function handleSubmit(event) {
     event.preventDefault()
+    if (isLocked) return send(null, draft.getPendingRequest())
     if (!calculatedItems.length) return setFormError('Agrega al menos un artículo.')
     if (calculatedItems.some((item) => !item.category || !item.inventory || item.inventory.isActive === false)) return setFormError(`Selecciona la categoría y ${terms.purchaseSingularLower} activa de cada artículo.`)
     if (new Set(calculatedItems.map((item) => item.baleInventoryId)).size !== calculatedItems.length) return setFormError(`No repitas la misma categoría y ${terms.purchaseSingularLower}; agrega sus precios dentro del mismo artículo.`)
@@ -179,36 +187,37 @@ function NewSalePage() {
     if (form.paymentStatus !== 'paid' && form.customerId === 'walk-in') return setFormError('Elige un cliente para dejar un saldo pendiente.')
     if (form.paymentStatus === 'partial' && (!(firstPayment > 0) || firstPayment >= total)) return setFormError('El primer pago debe ser mayor que cero y menor que el total.')
 
+    const order = {
+      items: calculatedItems.map((item) => ({ categoryId: item.categoryId, baleInventoryId: item.baleInventoryId, priceLines: item.normalizedPriceLines })),
+      customerId: form.customerId,
+      newCustomer: { name: form.newCustomerName, phone: form.newCustomerPhone },
+      fulfillmentMethod: form.fulfillmentMethod,
+      deliveryCost,
+      deliveryCharge,
+      paymentStatus: form.paymentStatus,
+      paymentMethod: form.paymentMethod,
+      paidAmount: firstPayment,
+    }
+    await send(order, source.createRequest(order))
+  }
+
+  async function send(order, request) {
     setIsSaving(true)
-    draft.markSubmitted()
+    setFormError('')
+    draft.markSubmitted(request)
     try {
-      let customerId = form.customerId
-      if (customerId === 'new') {
-        const customer = await createCustomer({ name: form.newCustomerName, phone: form.newCustomerPhone, isPriority: false })
-        customerId = customer.id
-        // Si la venta falla, el reintento usa este cliente en vez de crear otro.
-        setForm((current) => ({ ...current, customerId: customer.id }))
-      }
-      await registerSale({
-        items: calculatedItems.map((item) => ({ categoryId: item.categoryId, baleInventoryId: item.baleInventoryId, priceLines: item.normalizedPriceLines })),
-        customerId,
-        fulfillmentMethod: form.fulfillmentMethod,
-        deliveryCost,
-        deliveryCharge,
-        paymentStatus: form.paymentStatus,
-        paymentMethod: form.paymentMethod,
-        paidAmount: firstPayment,
-      })
+      // Si la venta falla, el reintento usa el cliente ya creado.
+      const sale = await source.submitSale(order, request, (customerId) => setForm((current) => ({ ...current, customerId })))
       draft.clear()
       window.scrollTo(0, 0)
-      setCompletedSale({
+      setCompletedSale(sale ? completedFromSale(sale) : {
         customerName, fulfillmentMethod: form.fulfillmentMethod, items: calculatedItems,
         quantity, total, firstPayment, balance,
         paymentMethod: paymentMethods.find((method) => method.id === form.paymentMethod)?.label,
         estimatedProfit,
       })
     } catch (saveError) {
-      draft.markFailed(saveError)
+      draft.markFailed(source.isRejected(saveError))
       setFormError(saveError.message || 'No fue posible registrar la venta.')
     } finally {
       setIsSaving(false)
@@ -221,14 +230,14 @@ function NewSalePage() {
   return <div>
     <PageHeader eyebrow="Salida de inventario" title="Registrar venta" description="Agrega todos los artículos del pedido, su forma de entrega y el primer pago." backTo="/ventas" />
     <div className="page-content py-6 md:py-8">
-      <DraftNotice notice={draft.notice} listPath="/ventas" listLabel="Ver pedidos" onDiscard={startNewSale} disabled={isSaving} />
-      {!isLoading && !error && !hasInventory ? <EmptyState icon={PackageX} title="No hay inventario disponible para vender" description={`Registra primero ${terms.purchaseSingularLower} con inventario.`} action={{ to: '/pacas/nueva', label: `Registrar ${terms.purchaseSingularLower}` }} /> :
+      <DraftNotice notice={draft.notice} listPath="/ventas" listLabel="Ver pedidos" onDiscard={startNewSale} onResend={isLocked ? () => send(null, draft.getPendingRequest()) : undefined} disabled={isSaving} />
+      {!isReady ? <LoadNotice error={error} onRetry={source.refetch} label="Cargando inventario…" /> : !isLoading && !error && !hasInventory && !isLocked ? <EmptyState icon={PackageX} title="No hay inventario disponible para vender" description={`Registra primero ${terms.purchaseSingularLower} con inventario.`} action={{ to: '/pacas/nueva', label: `Registrar ${terms.purchaseSingularLower}` }} /> :
       <form className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(19rem,0.65fr)] lg:gap-8" onSubmit={handleSubmit} onKeyDown={closeKeyboardOnEnter}>
-        <div className="space-y-5">
+        <div inert={isLocked || isSaving} className={`space-y-5 ${isLocked ? 'opacity-60' : ''}`}>
           <section className="rounded-3xl bg-white p-5 shadow-soft ring-1 ring-slate-100 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700"><ShoppingBag size={21} /></span><div><h2 className="text-lg font-extrabold text-slate-900">Artículos del pedido</h2><p className="mt-1 text-sm text-slate-500">Cada artículo conserva su categoría, compra de origen, cantidad y precio.</p></div></div><button type="button" onClick={addItem} className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-brand-900 px-4 text-sm font-extrabold text-white"><Plus size={16} />Agregar artículo</button></div>
             <div className="mt-5 space-y-4">{calculatedItems.map((item, itemIndex) => {
-              const baleOptions = data.baleInventory.filter((inventory) => inventory.isActive !== false && inventory.categoryId === item.categoryId && inventory.availablePieces > 0)
+              const baleOptions = source.baleInventory.filter((inventory) => inventory.isActive !== false && inventory.categoryId === item.categoryId && inventory.availablePieces > 0)
               return <article key={item.id} className="rounded-2xl border border-slate-200 p-4">
                 <div className="flex items-center justify-between gap-3"><h3 className="font-extrabold text-slate-900">Artículo {itemIndex + 1}</h3>{form.items.length > 1 && <button type="button" onClick={() => removeItem(item.id)} className="grid size-11 place-items-center rounded-lg text-coral-600" aria-label={`Quitar artículo ${itemIndex + 1}`}><Trash2 size={18} /></button>}</div>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2"><Field label="Categoría"><select value={item.categoryId} onChange={(event) => updateItem(item.id, 'categoryId', event.target.value)} className="sale-input">{categories.map((category) => <option key={category.id} value={category.id}>{category.name} · {category.availablePieces} disponibles</option>)}</select></Field><Field label={`${terms.purchaseSingular} de origen`}><select required value={item.baleInventoryId} onChange={(event) => updateItem(item.id, 'baleInventoryId', event.target.value)} className="sale-input"><option value="">Selecciona {terms.purchaseSingularLower}</option>{baleOptions.map((inventory) => <option key={inventory.id} value={inventory.id}>{inventory.baleCode} · {inventory.availablePieces} disponibles · sugerido {formatCurrency(inventory.recommendedUnitPrice)}</option>)}</select></Field></div>
@@ -244,26 +253,41 @@ function NewSalePage() {
             })}</div>
           </section>
 
-          <FormSection icon={Users} title="Cliente" description="También puedes asociar un cliente que retirará su compra en el punto de venta."><Field label="Cliente"><select value={form.customerId} onChange={(event) => update('customerId', event.target.value)} className="sale-input"><option value="walk-in">Venta de mostrador</option><option value="new">+ Crear cliente nuevo</option>{data.customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></Field>{form.customerId === 'new' && <div className="mt-4 grid gap-4 sm:grid-cols-2"><Field label="Nombre completo"><input value={form.newCustomerName} onChange={(event) => update('newCustomerName', event.target.value)} className="sale-input" /></Field><Field label="Teléfono"><input type="tel" value={form.newCustomerPhone} onChange={(event) => update('newCustomerPhone', event.target.value)} className="sale-input" /></Field></div>}</FormSection>
+          <FormSection icon={Users} title="Cliente" description="También puedes asociar un cliente que retirará su compra en el punto de venta."><Field label="Cliente"><select value={form.customerId} onChange={(event) => update('customerId', event.target.value)} className="sale-input"><option value="walk-in">Venta de mostrador</option><option value="new">+ Crear cliente nuevo</option>{source.customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></Field>{form.customerId === 'new' && <div className="mt-4 grid gap-4 sm:grid-cols-2"><Field label="Nombre completo"><input value={form.newCustomerName} onChange={(event) => update('newCustomerName', event.target.value)} className="sale-input" /></Field><Field label="Teléfono"><input type="tel" value={form.newCustomerPhone} onChange={(event) => update('newCustomerPhone', event.target.value)} className="sale-input" /></Field></div>}</FormSection>
 
           <FormSection icon={hasDelivery ? Truck : Store} title="Forma de entrega" description="El delivery solo se solicita cuando realmente habrá un envío."><div className="grid grid-cols-2 gap-2"><ChoiceButton selected={!hasDelivery} onClick={() => update('fulfillmentMethod', 'pickup')} icon={Store} label="Retiro en punto de venta" /><ChoiceButton selected={hasDelivery} onClick={() => update('fulfillmentMethod', 'delivery')} icon={Truck} label="Enviar al cliente" /></div>{hasDelivery && <div className="mt-4 grid gap-4 sm:grid-cols-2"><MoneyField label="Costo real del delivery" min="1" value={form.deliveryCost} onChange={(value) => update('deliveryCost', value)} required /><MoneyField label="Cobro de delivery al cliente" value={form.deliveryCharge} onChange={(value) => update('deliveryCharge', value)} /></div>}</FormSection>
 
           <FormSection icon={CreditCard} title="Primer pago" description="Puede quedar pendiente, pagarse una parte o completarse de una vez."><Field label="Estado"><select value={form.paymentStatus} onChange={(event) => update('paymentStatus', event.target.value)} className="sale-input"><option value="paid">Pago completo</option><option value="partial">Primer pago parcial</option><option value="pending">Sin pago inicial</option></select></Field>{form.paymentStatus !== 'pending' && <><fieldset className="mt-4"><legend className="mb-2 text-sm font-bold text-slate-700">Método</legend><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{paymentMethods.map((method) => <button key={method.id} type="button" aria-pressed={form.paymentMethod === method.id} onClick={() => update('paymentMethod', method.id)} className={`min-h-11 rounded-xl border px-3 text-sm font-bold ${form.paymentMethod === method.id ? 'border-brand-700 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-600'}`}>{method.label}</button>)}</div></fieldset>{form.paymentStatus === 'partial' && <div className="mt-4"><MoneyField label="Monto del primer pago" min="1" value={form.paidAmount} onChange={(value) => update('paidAmount', value)} required /></div>}</>}</FormSection>
         </div>
 
-        <aside className="rounded-3xl bg-brand-950 p-5 text-white shadow-lg shadow-brand-950/15 lg:sticky lg:top-8 sm:p-6"><h2 className="flex items-center gap-2 font-extrabold"><PackageCheck size={20} />Resumen financiero</h2><dl className="mt-5 space-y-3 border-y border-white/10 py-5 text-sm"><SummaryRow label="Artículos" value={calculatedItems.length} /><SummaryRow label={terms.inventoryUnitPlural} value={quantity} /><SummaryRow label="Total de productos" value={formatCurrency(merchandiseTotal)} /><SummaryRow label="Entrega" value={hasDelivery ? 'Envío' : 'Retiro en punto de venta'} /><SummaryRow label="Cobro delivery" value={formatCurrency(deliveryCharge)} /><SummaryRow label="Total a cobrar" value={formatCurrency(total)} /><SummaryRow label="Primer pago" value={formatCurrency(firstPayment)} /><SummaryRow label="Saldo" value={formatCurrency(balance)} /><SummaryRow label="Costo de productos" value={formatCurrency(merchandiseCost)} /><SummaryRow label="Costo delivery" value={formatCurrency(deliveryCost)} /></dl><p className="mt-5 text-xs font-bold uppercase tracking-wider text-brand-200">Ganancia estimada en córdobas</p><p className={`mt-1 text-3xl font-extrabold ${estimatedProfit < 0 ? 'text-coral-200' : 'text-white'}`}>{formatCurrency(estimatedProfit)}</p>{data.settings.warnBelowRecommended && hasPriceWarning && <p className="mt-3 text-xs font-semibold text-amber-100">Revisa los precios marcados antes de registrar.</p>}{formError && <p role="alert" className="mt-4 hidden rounded-xl bg-coral-500/15 p-3 text-sm font-semibold text-coral-100 lg:block">{formError}</p>}<button type="submit" disabled={isSaving || isLoading} className="mt-6 hidden lg:flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-extrabold text-brand-950 disabled:opacity-50"><PackageCheck size={19} />{isSaving ? 'Guardando…' : 'Registrar pedido'}</button></aside>
+        <aside className="rounded-3xl bg-brand-950 p-5 text-white shadow-lg shadow-brand-950/15 lg:sticky lg:top-8 sm:p-6"><h2 className="flex items-center gap-2 font-extrabold"><PackageCheck size={20} />Resumen financiero</h2><dl className="mt-5 space-y-3 border-y border-white/10 py-5 text-sm"><SummaryRow label="Artículos" value={calculatedItems.length} /><SummaryRow label={terms.inventoryUnitPlural} value={quantity} /><SummaryRow label="Total de productos" value={formatCurrency(merchandiseTotal)} /><SummaryRow label="Entrega" value={hasDelivery ? 'Envío' : 'Retiro en punto de venta'} /><SummaryRow label="Cobro delivery" value={formatCurrency(deliveryCharge)} /><SummaryRow label="Total a cobrar" value={formatCurrency(total)} /><SummaryRow label="Primer pago" value={formatCurrency(firstPayment)} /><SummaryRow label="Saldo" value={formatCurrency(balance)} /><SummaryRow label="Costo de productos" value={formatCurrency(merchandiseCost)} /><SummaryRow label="Costo delivery" value={formatCurrency(deliveryCost)} /></dl><p className="mt-5 text-xs font-bold uppercase tracking-wider text-brand-200">Ganancia estimada en córdobas</p><p className={`mt-1 text-3xl font-extrabold ${estimatedProfit < 0 ? 'text-coral-200' : 'text-white'}`}>{formatCurrency(estimatedProfit)}</p>{data.settings.warnBelowRecommended && hasPriceWarning && <p className="mt-3 text-xs font-semibold text-amber-100">Revisa los precios marcados antes de registrar.</p>}{formError && <p role="alert" className="mt-4 hidden rounded-xl bg-coral-500/15 p-3 text-sm font-semibold text-coral-100 lg:block">{formError}</p>}<button type="submit" disabled={isSaving || isLoading} className="mt-6 hidden lg:flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-extrabold text-brand-950 disabled:opacity-50"><PackageCheck size={19} />{isSaving ? 'Guardando…' : isLocked ? 'Comprobar envío' : 'Registrar pedido'}</button></aside>
 
         {/* En el teléfono el total y el botón están siempre a la vista. */}
         <div className="capture-bar fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white px-4 pt-3 shadow-nav lg:hidden">
           {formError && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{formError}</p>}
           <div className="flex items-center justify-between gap-3">
             <p className="min-w-0 text-xs font-semibold text-slate-600">Total · {quantity} {inventoryQuantityLabel(quantity, terms)}<b className="block truncate text-xl font-extrabold text-slate-900">{formatCurrency(total)}</b></p>
-            <button type="submit" disabled={isSaving || isLoading} className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-900 px-5 text-sm font-extrabold text-white disabled:opacity-50">{isSaving ? 'Guardando…' : 'Registrar pedido'}</button>
+            <button type="submit" disabled={isSaving || isLoading} className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-900 px-5 text-sm font-extrabold text-white disabled:opacity-50">{isSaving ? 'Guardando…' : isLocked ? 'Comprobar envío' : 'Registrar pedido'}</button>
           </div>
         </div>
       </form>}
     </div>
   </div>
+}
+
+// Resumen con lo que guardó el servidor, no con lo escrito en el formulario.
+function completedFromSale(sale) {
+  return {
+    customerName: sale.customerName,
+    fulfillmentMethod: sale.fulfillmentMethod,
+    items: sale.items.map((item) => ({ id: item.id, category: { name: item.categoryName }, inventory: { baleCode: item.baleCode }, priceLines: [item] })),
+    quantity: sale.pieces,
+    total: sale.total,
+    firstPayment: sale.firstPaymentAmount,
+    balance: sale.balance,
+    paymentMethod: paymentMethods.find((method) => method.id === sale.firstPaymentMethod)?.label,
+    estimatedProfit: sale.estimatedProfit,
+  }
 }
 
 function ChoiceButton({ selected, onClick, icon: Icon, label }) { return <button type="button" aria-pressed={selected} onClick={onClick} className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-extrabold ${selected ? 'border-brand-700 bg-brand-50 text-brand-900' : 'border-slate-200 text-slate-600'}`}><Icon size={18} />{label}</button> }
