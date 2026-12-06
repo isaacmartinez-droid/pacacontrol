@@ -70,6 +70,10 @@ function App() {
                 <Route path="ventas" element={<SalesPage />} />
                 <Route path="ventas/nueva" element={<NewSalePage />} />
                 <Route path="clientes/nuevo" element={<NewCustomerPage />} />
+                <Route path="clientes" element={<CustomersPage />} />
+                <Route path="clientes/:customerId" element={<CustomerDetailPage />} />
+                <Route path="clientes/:customerId/editar" element={<EditCustomerPage />} />
+                <Route path="inventario" element={<InventoryPage />} />
                 <Route path="historial" element={<HistoryPage />} />
                 <Route path="mas" element={<MorePage />} />
                 <Route path="alertas" element={<AlertsPage />} />
@@ -77,11 +81,7 @@ function App() {
                   <Route path="pacas" element={<BalesPage />} />
                   <Route path="pacas/nueva" element={<NewBalePage />} />
                   <Route path="pacas/:baleId/editar" element={<EditBalePage />} />
-                  <Route path="inventario" element={<InventoryPage />} />
                   <Route path="ventas/:saleId/editar" element={<EditSalePage />} />
-                  <Route path="clientes" element={<CustomersPage />} />
-                  <Route path="clientes/:customerId" element={<CustomerDetailPage />} />
-                  <Route path="clientes/:customerId/editar" element={<EditCustomerPage />} />
                   <Route path="gastos" element={<ExpensesPage />} />
                   <Route path="caja" element={<CashReconciliationPage />} />
                   <Route path="productos-danados" element={<DamagedProductsPage />} />

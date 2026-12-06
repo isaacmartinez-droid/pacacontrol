@@ -133,6 +133,11 @@ button {
   box-shadow: 0 0 0 3px rgba(63, 101, 147, 0.18);
 }
 
+.sale-input[aria-invalid="true"] {
+  border-color: #b91c1c;
+  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.15);
+}
+
 .sale-input--currency {
   padding-right: 0.5rem;
   padding-left: 2.75rem;

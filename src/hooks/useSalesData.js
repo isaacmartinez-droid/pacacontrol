@@ -1,6 +1,6 @@
 import { usePacaData } from '../context/PacaDataContext'
 import { isApiConfigured } from '../lib/api'
-import { fetchMoreSales, fetchPurchaseOptions, fetchSale, fetchSales, SALES_PAGE_SIZE } from '../lib/apiResources'
+import { fetchMoreSales, fetchPurchaseOptions, fetchSale, fetchSales, PAGE_SIZE } from '../lib/apiResources'
 import { getBaleSales } from '../utils/baleFinancials'
 import { useApiQuery } from './useApiQuery'
 
@@ -19,7 +19,7 @@ function useContextSales({ baleId, archived, selectedId }) {
 }
 
 function loadSales(api, filters, current) {
-  return fetchSales(api, { ...filters, count: Math.max(SALES_PAGE_SIZE, current?.items.length ?? 0) })
+  return fetchSales(api, { ...filters, count: Math.max(PAGE_SIZE, current?.items.length ?? 0) })
 }
 
 function useApiSales({ baleId, archived, selectedId }) {

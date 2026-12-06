@@ -72,6 +72,7 @@ export function createApiClient({ baseUrl: rawBaseUrl = API_URL, getAccessToken,
 
   return {
     get: (path, options) => request('GET', path, options),
+    put: (path, body, options) => request('PUT', path, { ...options, body }),
     post: (path, body, options) => request('POST', path, { ...options, body }),
 
     getMe: (options) => request('GET', '/v1/me', options),

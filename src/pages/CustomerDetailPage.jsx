@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { CircleDollarSign, Clock3, Pencil, Phone, ReceiptText, TrendingDown, TrendingUp } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import EmptyState from '../components/common/EmptyState'
+import LoadMore from '../components/common/LoadMore'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import { usePacaData } from '../context/PacaDataContext'
+import { useCustomer, useCustomerSales } from '../hooks/useCustomers'
 import { formatCurrency } from '../utils/currency'
 import { paymentMethods } from './NewSalePage'
 import { getBusinessTerms, inventoryQuantityLabel } from '../utils/businessProfile'
@@ -13,19 +16,14 @@ const dateTime = (value) => value ? new Date(value).toLocaleString('es-NI', { da
 
 export default function CustomerDetailPage() {
   const { customerId } = useParams()
-  const { data, completeSalePayment, isLoading } = usePacaData()
+  const { data, completeSalePayment } = usePacaData()
+  const { customer, isLoading, error, refetch } = useCustomer(customerId)
+  const history = useCustomerSales(customerId)
+  const { sales, totals } = history
   const terms = getBusinessTerms(data.businessProfile)
-  const customer = data.customers.find((item) => item.id === customerId)
-  const sales = useMemo(() => data.sales.filter((sale) => sale.customerId === customerId), [data.sales, customerId])
   const [methodBySale, setMethodBySale] = useState({})
   const [savingId, setSavingId] = useState('')
   const [message, setMessage] = useState('')
-  const totals = sales.reduce((sum, sale) => ({
-    purchased: sum.purchased + sale.total,
-    paid: sum.paid + sale.paidAmount,
-    balance: sum.balance + sale.balance,
-    profit: sum.profit + sale.estimatedProfit,
-  }), { purchased: 0, paid: 0, balance: 0, profit: 0 })
 
   async function completePayment(sale) {
     setSavingId(sale.id)
@@ -37,6 +35,7 @@ export default function CustomerDetailPage() {
     finally { setSavingId('') }
   }
 
+  if (error) return <div><PageHeader eyebrow="Clientes" title="Cliente" backTo="/clientes" /><div className="page-content py-6"><LoadNotice error={error} onRetry={refetch} /></div></div>
   if (!customer && !isLoading) return <div><PageHeader eyebrow="Clientes" title="Cliente no encontrado" backTo="/clientes" /><div className="page-content py-6"><EmptyState icon={ReceiptText} title="Este cliente no está disponible" description="Puede haberse eliminado o no pertenecer a esta cuenta." /></div></div>
   if (!customer) return <div><PageHeader eyebrow="Clientes" title="Cargando…" backTo="/clientes" /></div>
 
@@ -49,7 +48,8 @@ export default function CustomerDetailPage() {
       </section>
       {message && <p role="status" className="rounded-xl bg-brand-50 p-4 text-sm font-bold text-brand-800">{message}</p>}
       <section><h2 className="text-lg font-extrabold text-slate-900">Historial de pedidos</h2><p className="mt-1 text-sm text-slate-500">Los pagos completados permanecen aquí aunque desaparezca la alerta.</p>
-        {sales.length === 0 ? <div className="mt-4"><EmptyState icon={ReceiptText} title="Este cliente todavía no tiene compras" description="Sus pedidos aparecerán aquí cuando registres una venta." /></div> : <div className="mt-4 space-y-4">{sales.map((sale) => <SaleHistory key={sale.id} sale={sale} terms={terms} method={methodBySale[sale.id] ?? 'cash'} onMethod={(method) => setMethodBySale((current) => ({ ...current, [sale.id]: method }))} onComplete={() => completePayment(sale)} saving={savingId === sale.id} />)}</div>}
+        {history.isLoading || history.error ? <div className="mt-4"><LoadNotice error={history.error} onRetry={history.refetch} label="Cargando pedidos…" /></div> : sales.length === 0 ? <div className="mt-4"><EmptyState icon={ReceiptText} title="Este cliente todavía no tiene compras" description="Sus pedidos aparecerán aquí cuando registres una venta." /></div> : <div className="mt-4 space-y-4">{sales.map((sale) => <SaleHistory key={sale.id} sale={sale} terms={terms} method={methodBySale[sale.id] ?? 'cash'} onMethod={(method) => setMethodBySale((current) => ({ ...current, [sale.id]: method }))} onComplete={() => completePayment(sale)} saving={savingId === sale.id} />)}</div>}
+        <LoadMore list={history} label="Cargar más pedidos" />
       </section>
     </div>
   </div>

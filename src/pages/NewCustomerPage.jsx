@@ -2,18 +2,19 @@ import { useState } from 'react'
 import { CircleCheck, Crown, Phone, UserPlus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
-import { usePacaData } from '../context/PacaDataContext'
+import { useSaveCustomer } from '../hooks/useCustomers'
+import { useFieldError } from '../hooks/useFieldError'
 
 function NewCustomerPage() {
-  const { createCustomer } = usePacaData()
+  const { createCustomer } = useSaveCustomer()
   const [form, setForm] = useState({ name: '', phone: '', isPriority: false })
   const [createdCustomer, setCreatedCustomer] = useState(null)
-  const [formError, setFormError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+  const formError = useFieldError({ paused: isSaving })
 
   function updateForm(field, value) {
     setForm((current) => ({ ...current, [field]: value }))
-    setFormError('')
+    formError.clear()
   }
 
   async function handleSubmit(event) {
@@ -21,18 +22,18 @@ function NewCustomerPage() {
     const name = form.name.trim()
 
     if (!name) {
-      setFormError('Escribe el nombre del cliente.')
+      formError.fail('Escribe el nombre del cliente.', 'name')
       return
     }
 
     setIsSaving(true)
-    setFormError('')
+    formError.clear()
 
     try {
       const customer = await createCustomer({ ...form, name })
       setCreatedCustomer(customer)
     } catch (error) {
-      setFormError(error.message || 'No fue posible registrar el cliente.')
+      formError.fail(error.message || 'No fue posible registrar el cliente.', error.field)
     } finally {
       setIsSaving(false)
     }
@@ -74,6 +75,7 @@ function NewCustomerPage() {
                   <input
                     className="sale-input mt-2"
                     type="text"
+                    {...formError.fieldProps('name')}
                     maxLength="120"
                     autoComplete="name"
                     placeholder="Ej. María López"
@@ -90,6 +92,7 @@ function NewCustomerPage() {
                     <input
                       className="sale-input sale-input--icon"
                       type="tel"
+                      {...formError.fieldProps('phone')}
                       maxLength="30"
                       inputMode="tel"
                       autoComplete="tel"
@@ -129,7 +132,7 @@ function NewCustomerPage() {
                 </span>
               )}
 
-              {formError && <p role="alert" className="mt-5 rounded-xl bg-coral-500/15 px-3 py-2 text-sm font-semibold text-coral-100">{formError}</p>}
+              {formError.message && <p role="alert" className="mt-5 rounded-xl bg-coral-500/15 px-3 py-2 text-sm font-semibold text-coral-100">{formError.message}</p>}
 
               <button
                 type="submit"

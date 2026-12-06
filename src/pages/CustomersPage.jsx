@@ -1,32 +1,22 @@
 import { Crown, Phone, Search, ShoppingBag, UserPlus, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import EmptyState from '../components/common/EmptyState'
+import LoadMore from '../components/common/LoadMore'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
-import { usePacaData } from '../context/PacaDataContext'
+import { useCustomers } from '../hooks/useCustomers'
 import { formatCurrency } from '../utils/currency'
 
 function CustomersPage() {
-  const { data } = usePacaData()
-  const customers = data.customers
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
-  const balanceByCustomer = useMemo(() => data.sales.reduce((balances, sale) => {
-    if (!sale.customerId || sale.balance <= 0) return balances
-    balances.set(sale.customerId, (balances.get(sale.customerId) ?? 0) + sale.balance)
-    return balances
-  }, new Map()), [data.sales])
-  const normalizedSearch = search.trim().toLocaleLowerCase('es')
-  const filteredCustomers = customers.filter((customer) => {
-    const matchesSearch = !normalizedSearch || customer.name.toLocaleLowerCase('es').includes(normalizedSearch)
-    const balance = balanceByCustomer.get(customer.id) ?? 0
-    const matchesFilter = filter === 'all' || (filter === 'pending' && balance > 0) || (filter === 'priority' && customer.priority)
-    return matchesSearch && matchesFilter
-  })
+  const list = useCustomers({ search, filter })
+  const { customers: filteredCustomers, counts } = list
   const filters = [
-    { id: 'all', label: 'Todos', count: customers.length },
-    { id: 'pending', label: 'Con saldo', count: customers.filter((customer) => (balanceByCustomer.get(customer.id) ?? 0) > 0).length },
-    { id: 'priority', label: 'Prioritarios', count: customers.filter((customer) => customer.priority).length },
+    { id: 'all', label: 'Todos', count: counts.all },
+    { id: 'pending', label: 'Con saldo', count: counts.pending },
+    { id: 'priority', label: 'Prioritarios', count: counts.priority },
   ]
   return (
     <div>
@@ -44,7 +34,8 @@ function CustomersPage() {
           Nuevo cliente
         </Link>
 
-        {customers.length === 0 ? (
+        {list.isLoading || list.error ? <LoadNotice error={list.error} onRetry={list.refetch} label="Cargando clientes…" /> : null}
+        {list.isLoading || (list.error && !filteredCustomers.length) ? null : counts.all === 0 ? (
           <div className="max-w-3xl">
             <EmptyState
               icon={Users}
@@ -128,8 +119,8 @@ function CustomersPage() {
                     <ShoppingBag aria-hidden="true" size={14} />
                     <span><strong className="text-slate-800">{customer.purchases}</strong> compras</span>
                   </p>
-                  {(balanceByCustomer.get(customer.id) ?? 0) > 0 ? (
-                    <p className="text-right text-xs font-bold text-coral-600">Debe {formatCurrency(balanceByCustomer.get(customer.id))}</p>
+                  {customer.balance > 0 ? (
+                    <p className="text-right text-xs font-bold text-coral-600">Debe {formatCurrency(customer.balance)}</p>
                   ) : (
                     <p className="text-right text-xs text-slate-500">Total <strong className="text-slate-800">{formatCurrency(customer.totalSpent)}</strong></p>
                   )}
@@ -138,6 +129,7 @@ function CustomersPage() {
             ))}
           </div>
             )}
+            <LoadMore list={list} label="Cargar más clientes" />
           </>
         )}
       </div>

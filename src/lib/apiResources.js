@@ -5,7 +5,7 @@ import { normalizeBusinessSettings } from '../utils/businessSettings.js'
 import { normalizeBusinessVocabulary } from '../utils/businessProfile.js'
 import { formatShortDate } from '../utils/dates.js'
 
-export const SALES_PAGE_SIZE = 30
+export const PAGE_SIZE = 30
 const MAX_PAGE_SIZE = 100
 
 const SALE_MONEY = ['total', 'merchandiseTotal', 'deliveryCost', 'deliveryCharge', 'estimatedMerchandiseCost', 'estimatedProfit', 'paidAmount', 'balance', 'firstPaymentAmount', 'secondPaymentAmount']
@@ -39,36 +39,50 @@ export async function fetchDashboard(api, { period, baleId }) {
   return { ...data, activeBale: mapApiPurchase(data.activeBale), recentSales: (data.recentSales ?? []).map(mapApiSale) }
 }
 
-// Recorre las páginas hasta reunir `count` ventas, para que actualizar no
+// Recorre las páginas hasta reunir `count` registros, para que actualizar no
 // recorte una lista que ya se había ampliado.
-export async function fetchSales(api, { count = SALES_PAGE_SIZE, cursor = null, ...filters }) {
+async function fetchList(api, path, mapItem, { count = PAGE_SIZE, cursor = null, ...filters }) {
   const items = []
   let nextCursor = cursor
+  let page
   do {
-    const page = await api.get('/v1/sales', { query: { ...filters, cursor: nextCursor, limit: Math.min(MAX_PAGE_SIZE, count - items.length) } })
-    items.push(...page.items.map(mapApiSale))
+    page = await api.get(path, { query: { ...filters, cursor: nextCursor, limit: Math.min(MAX_PAGE_SIZE, count - items.length) } })
+    items.push(...page.items.map(mapItem))
     nextCursor = page.nextCursor
   } while (nextCursor && items.length < count)
-  return { items, nextCursor }
+  return { ...page, items, nextCursor }
 }
 
-// Añade la página siguiente. Una venta que cambió de sitio no se repite.
-export async function fetchMoreSales(api, filters, current) {
+// Añade la página siguiente. Un registro que cambió de sitio no se repite.
+export async function fetchMore(fetcher, api, filters, current) {
   if (!current?.nextCursor) return current
-  const page = await fetchSales(api, { ...filters, cursor: current.nextCursor })
-  const known = new Set(current.items.map((sale) => sale.id))
-  return { items: [...current.items, ...page.items.filter((sale) => !known.has(sale.id))], nextCursor: page.nextCursor }
+  const page = await fetcher(api, { ...filters, cursor: current.nextCursor })
+  const known = new Set(current.items.map((item) => item.id))
+  return { ...page, items: [...current.items, ...page.items.filter((item) => !known.has(item.id))] }
 }
 
-// null significa que la venta no existe o no es de este negocio.
-export async function fetchSale(api, id) {
+export const fetchSales = (api, options) => fetchList(api, '/v1/sales', mapApiSale, options)
+export const fetchMoreSales = (api, filters, current) => fetchMore(fetchSales, api, filters, current)
+
+const mapApiCustomer = (customer) => ({
+  ...moneyFields(customer, ['totalSpent', 'balance']),
+  ...(customer.totals ? { totals: moneyFields(customer.totals, ['purchased', 'paid', 'balance', 'profit']) } : {}),
+})
+export const fetchCustomers = (api, options) => fetchList(api, '/v1/customers', mapApiCustomer, options)
+export const customerBody = ({ name, phone, isPriority }) => ({ name: name.trim(), phone: phone.trim(), isPriority: Boolean(isPriority) })
+
+// null significa que no existe o no es de este negocio.
+async function fetchOne(api, path, id, mapItem) {
   try {
-    return mapApiSale(await api.get(`/v1/sales/${encodeURIComponent(id)}`))
+    return mapItem(await api.get(`${path}/${encodeURIComponent(id)}`))
   } catch (error) {
     if (error.status === 404 || error.status === 400) return null
     throw error
   }
 }
+
+export const fetchSale = (api, id) => fetchOne(api, '/v1/sales', id, mapApiSale)
+export const fetchCustomer = (api, id) => fetchOne(api, '/v1/customers', id, mapApiCustomer)
 
 // Lo mínimo de cada compra para los selectores, de la más reciente a la más
 // antigua, como en el resto de la app.
@@ -99,18 +113,6 @@ export async function fetchInventory(api) {
   }
 }
 
-// Todos los clientes: alimentan el selector de la venta.
-export async function fetchAllCustomers(api) {
-  const items = []
-  let cursor = null
-  do {
-    const page = await api.get('/v1/customers', { query: { cursor, limit: MAX_PAGE_SIZE } })
-    items.push(...page.items.map((customer) => moneyFields(customer, ['totalSpent', 'balance'])))
-    cursor = page.nextCursor
-  } while (cursor)
-  return items
-}
-
 // ---- Escrituras ----
 // Una petición guarda su clave y el cuerpo ya serializado: cada reintento debe
 // enviar exactamente los mismos bytes.
@@ -138,8 +140,8 @@ export function buildSaleRequest(order) {
   }
 }
 
-export function sendWrite(api, { path, key, body }) {
-  return api.post(path, body, { idempotencyKey: key, signal: AbortSignal.timeout(WRITE_TIMEOUT_MS) })
+export function sendWrite(api, { method = 'POST', path, key, body }) {
+  return (method === 'PUT' ? api.put : api.post)(path, body, { idempotencyKey: key, signal: AbortSignal.timeout(WRITE_TIMEOUT_MS) })
 }
 
 // true solo si el servidor evaluó la petición y no guardó nada. Sin respuesta,

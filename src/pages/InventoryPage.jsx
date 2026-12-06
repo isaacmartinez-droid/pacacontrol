@@ -1,7 +1,9 @@
 import { PackageCheck } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import { usePacaData } from '../context/PacaDataContext'
+import { useInventoryData } from '../hooks/useInventoryData'
 import { formatCurrency } from '../utils/currency'
 import { getPricingLevel } from '../utils/pricing'
 import { getBusinessTerms } from '../utils/businessProfile'
@@ -11,7 +13,7 @@ function InventoryPage() {
   const terms = getBusinessTerms(data.businessProfile)
   const [searchParams] = useSearchParams()
   const selectedId = searchParams.get('categoria')
-  const clothingCategories = data.categories
+  const { categories: clothingCategories, baleInventory, isReady, error, refetch } = useInventoryData()
   const visibleCategories = selectedId ? clothingCategories.filter((category) => category.id === selectedId) : clothingCategories
   const totalPieces = clothingCategories.reduce(
     (total, category) => total + category.availablePieces,
@@ -26,7 +28,7 @@ function InventoryPage() {
         description={`Una vista clara de ${terms.inventoryUnitPluralLower} disponibles, agrupados por categoría.`}
         backTo="/mas"
       />
-      <div className="page-content space-y-5 py-5 md:py-8">
+      {!isReady ? <div className="page-content py-5"><LoadNotice error={error} onRetry={refetch} label="Cargando inventario…" /></div> : <div className="page-content space-y-5 py-5 md:py-8">
         <section className="max-w-3xl rounded-3xl bg-brand-900 p-5 text-white shadow-lg shadow-brand-900/15">
           <p className="text-sm font-medium text-brand-100">Total disponible</p>
           <div className="mt-2 flex items-end justify-between gap-4">
@@ -46,7 +48,7 @@ function InventoryPage() {
           <div className="overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-slate-100">
             {selectedId && visibleCategories.length === 0 && <p className="p-5 text-sm text-slate-600">La categoría seleccionada no está disponible en los datos cargados.</p>}
             {visibleCategories.map((category, index) => {
-              const categoryInventory = data.baleInventory.filter((inventory) => inventory.isActive !== false && inventory.categoryId === category.id && inventory.availablePieces > 0)
+              const categoryInventory = baleInventory.filter((inventory) => inventory.isActive !== false && inventory.categoryId === category.id && inventory.availablePieces > 0)
               return <div key={category.id} className={index > 0 ? 'border-t border-slate-100' : ''}>
                 <div className="flex min-h-14 items-center justify-between gap-4 px-5 py-3">
                   <div className="flex min-w-0 items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-sm font-extrabold text-brand-700">{category.name.charAt(0)}</span><p className="truncate text-sm font-semibold text-slate-700">{category.name}</p></div>
@@ -57,7 +59,7 @@ function InventoryPage() {
             })}
           </div>
         </section>
-      </div>
+      </div>}
     </div>
   )
 }
