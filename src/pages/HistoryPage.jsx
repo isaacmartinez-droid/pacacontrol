@@ -13,7 +13,7 @@ const PAGE_SIZE = 20
 export default function HistoryPage() {
   const { data } = usePacaData()
   const terms = getBusinessTerms(data.businessProfile)
-  const actionNames = { archived: `En archivo: ${terms.purchaseSingular}`, reactivated: `Reactivación: ${terms.purchaseSingular}`, order_corrected: 'Pedido corregido', expense_corrected: 'Gasto corregido' }
+  const actionNames = { archived: `En archivo: ${terms.purchaseSingular}`, reactivated: `Reactivación: ${terms.purchaseSingular}`, purchase_corrected: `Corrección: ${terms.purchaseSingular}`, order_corrected: 'Pedido corregido', expense_corrected: 'Gasto corregido' }
   const [page, setPage] = useState(0)
   const [type, setType] = useState('all')
   const [rows, setRows] = useState([])
@@ -67,7 +67,7 @@ export default function HistoryPage() {
                 <div className="flex items-start gap-3">
                   <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-cs-sunken text-cs-muted"><History size={18} /></span>
                   <div className="min-w-0 flex-1">
-                    <h2 className="text-[15px] font-bold leading-6">{actionNames[row.action] ?? row.action}{row.entity_type === 'bale' ? ' · ' + (row.after_state?.code ?? '') : ''}</h2>
+                    <h2 className="text-[15px] font-bold leading-6">{actionNames[row.action] ?? 'Cambio registrado'}{row.entity_type === 'bale' ? ' · ' + (row.after_state?.code ?? '') : ''}</h2>
                     <time className="block text-[13px] text-cs-muted">{formatBusinessDateTime(row.created_at)}</time>
                   </div>
                 </div>

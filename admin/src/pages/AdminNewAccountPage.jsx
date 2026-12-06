@@ -19,6 +19,7 @@ function AdminNewAccountPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [copied, setCopied] = useState('')
+  const [confirmRevokeId, setConfirmRevokeId] = useState('')
   const customerAppUrl = String(import.meta.env.VITE_CUSTOMER_APP_URL ?? '').replace(/\/$/, '')
   const activationUrl = useMemo(() => created && customerAppUrl
     ? `${customerAppUrl}/bienvenida/${encodeURIComponent(created.invitation_token)}` : '', [created, customerAppUrl])
@@ -98,6 +99,7 @@ function AdminNewAccountPage() {
   }
 
   async function revoke(invitationId) {
+    setConfirmRevokeId('')
     setError('')
     const { data, error: nextError } = await getSupabaseClient().rpc('admin_revoke_account_invitation', { p_invitation_id: invitationId })
     if (nextError) setError(nextError.message)
@@ -156,7 +158,9 @@ function AdminNewAccountPage() {
         <h2 className="text-lg font-extrabold text-slate-950">Invitaciones recientes</h2>
         {isLoading ? <p className="mt-4 text-sm font-bold text-slate-500">Cargando invitaciones…</p> : invitations.length ? (
           <div className="mt-4 divide-y divide-slate-100">
-            {invitations.map((invitation) => <div key={invitation.invitation_id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-extrabold text-slate-950">{invitation.owner_name}</p><p className="mt-1 text-xs font-semibold text-slate-500">{invitation.username} · negocio por definir · código termina en {invitation.code_hint} · vence {formatAdminDate(invitation.expires_at)}</p></div><div className="flex items-center gap-3"><InvitationStatus status={invitation.status} />{['pending', 'processing'].includes(invitation.status) && <button type="button" onClick={() => revoke(invitation.invitation_id)} className="inline-flex min-h-10 items-center gap-1 rounded-xl px-3 text-sm font-extrabold text-red-700 hover:bg-red-50"><XCircle size={17} />Revocar</button>}</div></div>)}
+            {invitations.map((invitation) => <div key={invitation.invitation_id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-extrabold text-slate-950">{invitation.owner_name}</p><p className="mt-1 text-xs font-semibold text-slate-500">{invitation.username} · negocio por definir · código termina en {invitation.code_hint} · vence {formatAdminDate(invitation.expires_at)}</p></div><div className="flex items-center gap-3"><InvitationStatus status={invitation.status} />{['pending', 'processing'].includes(invitation.status) && (confirmRevokeId === invitation.invitation_id
+                ? <span className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">¿Revocar el enlace?<button type="button" onClick={() => revoke(invitation.invitation_id)} className="inline-flex min-h-10 items-center rounded-xl bg-red-700 px-3 font-extrabold text-white hover:bg-red-800">Sí, revocar</button><button type="button" onClick={() => setConfirmRevokeId('')} className="inline-flex min-h-10 items-center rounded-xl px-3 font-extrabold text-slate-700 hover:bg-slate-100">No</button></span>
+                : <button type="button" onClick={() => setConfirmRevokeId(invitation.invitation_id)} className="inline-flex min-h-10 items-center gap-1 rounded-xl px-3 text-sm font-extrabold text-red-700 hover:bg-red-50"><XCircle size={17} />Revocar</button>)}</div></div>)}
           </div>
         ) : <div className="mt-4"><EmptyPanel title="Todavía no hay invitaciones" description="La primera aparecerá después de crearla." /></div>}
       </section>

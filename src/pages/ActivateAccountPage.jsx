@@ -10,7 +10,7 @@ function ActivateAccountPage() {
   const [searchParams] = useSearchParams()
   const { token: pathToken } = useParams()
   const navigate = useNavigate()
-  const { signIn, user } = useAuth()
+  const { signIn, signOut, user } = useAuth()
   // /activar?token=... se conserva para invitaciones ya emitidas.
   const token = pathToken?.trim() || searchParams.get('token')?.trim() || ''
   const [invitation, setInvitation] = useState(null)
@@ -40,10 +40,6 @@ function ActivateAccountPage() {
     return () => { cancelled = true }
   }, [token])
 
-  useEffect(() => {
-    if (user && status !== 'activating') navigate('/', { replace: true })
-  }, [navigate, status, user])
-
   async function submit(event) {
     event.preventDefault()
     setError('')
@@ -54,6 +50,8 @@ function ActivateAccountPage() {
     setStatus('activating')
     try {
       const result = await invokeActivation({ action: 'activate', token, password, acceptedLegal })
+      // Si en este navegador había otra cuenta abierta, se cierra antes de entrar.
+      if (user) await signOut()
       await signIn({ username: result.username, password })
       navigate('/configurar-negocio', { replace: true })
     } catch (nextError) {
@@ -94,6 +92,12 @@ function ActivateAccountPage() {
             <p className="flex items-center justify-center gap-1.5 rounded-2xl bg-cs-sunken px-4 py-3 text-sm font-semibold text-cs-muted">
               Tu usuario: <span className="font-extrabold text-cs-ink">{invitation.username}</span>
             </p>
+
+            {user && (
+              <p role="status" className="rounded-2xl bg-cs-accent-soft p-3 text-sm font-semibold leading-6 text-cs-on-accent-soft">
+                En este navegador hay otra cuenta abierta. Se cerrará al activar la tuya.
+              </p>
+            )}
 
             <label className="block text-sm font-bold">Crea tu contraseña
               <span className="relative mt-2 block"><input className="auth-input pr-12" type={showPassword ? 'text' : 'password'} minLength="10" maxLength="128" autoComplete="new-password" aria-describedby="password-help" value={password} required onChange={(event) => { setPassword(event.target.value); setError('') }} /><button type="button" onClick={() => setShowPassword((value) => !value)} className="auth-icon-button absolute inset-y-0 right-0 grid w-12 place-items-center rounded-r-2xl text-cs-muted hover:text-cs-ink" aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>{showPassword ? <EyeOff aria-hidden="true" size={19} /> : <Eye aria-hidden="true" size={19} />}</button></span>
