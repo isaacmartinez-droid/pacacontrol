@@ -32,7 +32,7 @@ func (s *Server) Handler() http.Handler {
 	private := http.NewServeMux()
 	s.registerRoutes(private)
 
-	public.Handle("/v1/", s.verifier.Middleware(writeError)(private))
+	public.Handle("/v1/", s.verifier.Middleware(writeError)(withRequestedTenant(private)))
 	public.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "Ruta no encontrada.")
 	})
@@ -90,7 +90,7 @@ func (s *Server) cors(next http.Handler) http.Handler {
 			h := w.Header()
 			h.Set("Access-Control-Allow-Origin", origin)
 			h.Add("Vary", "Origin")
-			h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key")
+			h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key, X-Tenant-Id")
 			h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 			// Sin esto el navegador oculta estas cabeceras al frontend.
 			h.Set("Access-Control-Expose-Headers", "Idempotency-Replayed, Retry-After")

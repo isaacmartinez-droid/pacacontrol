@@ -44,7 +44,12 @@ type Instance struct {
 func (i *Instance) Stop() error { return i.stop() }
 
 // Start arranca Postgres en un puerto libre y aplica todas las migraciones.
-func Start(ctx context.Context) (*Instance, error) {
+func Start(ctx context.Context) (*Instance, error) { return StartBefore(ctx, "") }
+
+// StartBefore aplica solo las migraciones anteriores a before (por nombre de
+// archivo; "" aplica todas). Sirve para probar una migración sobre datos que
+// ya existían, con ApplyFrom.
+func StartBefore(ctx context.Context, before string) (*Instance, error) {
 	port, err := freePort()
 	if err != nil {
 		return nil, err
@@ -74,14 +79,14 @@ func Start(ctx context.Context) (*Instance, error) {
 			return err
 		},
 	}
-	if err := applySchema(ctx, inst.URL); err != nil {
+	if err := applySchema(ctx, inst.URL, before); err != nil {
 		inst.Stop()
 		return nil, err
 	}
 	return inst, nil
 }
 
-func applySchema(ctx context.Context, url string) error {
+func applySchema(ctx context.Context, url, before string) error {
 	conn, err := pgx.Connect(ctx, url)
 	if err != nil {
 		return err
@@ -90,6 +95,20 @@ func applySchema(ctx context.Context, url string) error {
 	if _, err := conn.Exec(ctx, authShim); err != nil {
 		return fmt.Errorf("shim de auth: %w", err)
 	}
+	return applyMigrations(ctx, conn, func(name string) bool { return before == "" || name < before })
+}
+
+// ApplyFrom aplica las migraciones desde from (incluida) en adelante.
+func (i *Instance) ApplyFrom(ctx context.Context, from string) error {
+	conn, err := pgx.Connect(ctx, i.URL)
+	if err != nil {
+		return err
+	}
+	defer conn.Close(ctx)
+	return applyMigrations(ctx, conn, func(name string) bool { return name >= from })
+}
+
+func applyMigrations(ctx context.Context, conn *pgx.Conn, include func(string) bool) error {
 	dir := MigrationsDir()
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -97,7 +116,7 @@ func applySchema(ctx context.Context, url string) error {
 	}
 	var files []string
 	for _, e := range entries {
-		if strings.HasSuffix(e.Name(), ".sql") {
+		if strings.HasSuffix(e.Name(), ".sql") && include(e.Name()) {
 			files = append(files, e.Name())
 		}
 	}

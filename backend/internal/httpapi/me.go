@@ -24,6 +24,20 @@ type meResponse struct {
 	PrivacyVersion    *string         `json:"privacyVersion"`
 	PrivacyAcceptedAt *time.Time      `json:"privacyAcceptedAt"`
 	Business          *businessHeader `json:"business"`
+	// Memberships son los negocios a los que la persona tiene acceso (Fase C).
+	// La app envía el elegido en X-Tenant-Id; con uno solo puede omitirla.
+	Memberships []membershipDTO `json:"memberships"`
+}
+
+type membershipDTO struct {
+	TenantID          string  `json:"tenantId"`
+	Name              string  `json:"name"`
+	Role              string  `json:"role"`
+	Country           string  `json:"country"`
+	Currency          string  `json:"currency"`
+	Timezone          string  `json:"timezone"`
+	Locale            string  `json:"locale"`
+	DefaultLocationID *string `json:"defaultLocationId"`
 }
 
 type businessHeader struct {
@@ -77,5 +91,31 @@ func loadMe(ctx context.Context, tx pgx.Tx, userID string) (meResponse, error) {
 	if hasBusiness {
 		me.Business = &biz
 	}
-	return me, nil
+	me.Memberships, err = loadMemberships(ctx, tx, userID)
+	return me, err
+}
+
+// loadMemberships lista los negocios activos de la persona; el propio (el que
+// nació con la cuenta) va primero.
+func loadMemberships(ctx context.Context, tx pgx.Tx, userID string) ([]membershipDTO, error) {
+	rows, err := tx.Query(ctx, `
+		select t.id::text, t.name, m.role, t.country, t.currency, t.timezone, t.locale,
+		       (select l.id::text from public.locations l
+		        where l.tenant_id = t.id and l.is_default and l.archived_at is null)
+		from public.memberships m
+		join public.tenants t on t.id = m.tenant_id
+		where m.user_id = $1::uuid and m.status = 'active' and t.status = 'active'
+		order by t.id = $1::uuid desc, t.created_at, t.id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (membershipDTO, error) {
+		var m membershipDTO
+		err := row.Scan(&m.TenantID, &m.Name, &m.Role, &m.Country, &m.Currency, &m.Timezone, &m.Locale, &m.DefaultLocationID)
+		return m, err
+	})
+	if items == nil {
+		items = []membershipDTO{}
+	}
+	return items, err
 }

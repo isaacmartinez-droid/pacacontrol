@@ -159,11 +159,26 @@ Los casos de oro y las 300+ pruebas actuales son la red de seguridad: deben segu
 
 | Paso | Qué cambia | Reversible |
 |---|---|---|
-| **C1. Negocio y personas** | `tenants`, `memberships`, `locations`; `tenant_id = owner_id` en todas las tablas; RLS por negocio; `X-Tenant-Id`; zona horaria y moneda por negocio | Sí: las columnas viejas siguen ahí |
-| **C2. Empleados** | Invitar personas a un negocio, roles y permisos en Go y RLS; navegación por rol | Sí |
+| **C1. Negocio y personas** | `tenants`, `memberships`, `locations`; `tenant_id = owner_id` en todas las tablas; `X-Tenant-Id`; zona horaria y moneda guardadas por negocio | Sí: las columnas viejas siguen ahí |
+| **C2. Empleados** | Invitar personas a un negocio, roles y permisos en Go; **RLS por negocio** en lugar de por dueño; navegación por rol | Sí |
 | **C3. Catálogo y libro** | Productos, variantes, unidades, lotes y `stock_movements`, rellenados desde las pacas; Go escribe en el modelo nuevo | Con copia de seguridad y verificación |
 | **C4. Pagos y caja** | `payments` y `cash_sessions` | Con verificación |
 | **C5. Contraer** | Retirar columnas y tablas viejas | No: solo cuando C1 a C4 lleven semanas estables |
+
+### Estado de C1
+
+Hecho en la rama, **sin aplicar en ninguna base real**: `supabase/migrations/20260923000000_tenants_memberships_locations.sql`.
+
+- Cada cuenta tiene su negocio con el mismo id, una membresía de dueña y la sucursal "Principal". Las cuentas nuevas los reciben con un trigger en `profiles`.
+- 14 tablas ganan `tenant_id not null` (igual a `owner_id`), con clave foránea a `tenants` y un trigger que lo completa, porque las funciones SQL actuales solo escriben `owner_id`. El relleno se hace con los triggers de cada tabla apagados: si no, cambiaría `updated_at`, rechazaría las pacas archivadas y recalcularía resúmenes.
+- El nombre del negocio se sigue editando en `business_profiles` y se copia a `tenants`.
+- La API resuelve el negocio con `X-Tenant-Id` en la misma consulta que comprueba la cuenta activa, sin una ida extra a la base, y lo fija en `app.tenant_id`. `/v1/me` devuelve `memberships`.
+- Una prueba (`backend/internal/migrationtest`) aplica C1 sobre una base con datos creados por las funciones de siempre, incluida una paca archivada, y comprueba que no cambia ninguna fila existente, que se puede repetir y que se sigue vendiendo.
+
+**Dos cosas pasan a C2** porque en C1 no cambian nada y sí agregan riesgo:
+
+1. **Las políticas RLS siguen por dueño.** Mientras cada negocio tenga una sola persona, filtrar por dueño o por negocio da lo mismo. Además, las funciones SQL actuales escriben `owner_id = auth.uid()`, así que un empleado escribiría en su propio negocio y no en el del dueño. RLS por negocio y empleados tienen que llegar juntos, y después de C3.
+2. **La zona horaria y la moneda se guardan, pero no se aplican ni se pueden cambiar.** Las funciones SQL y los cálculos de Go asumen America/Managua; si solo Go cambiara de zona, ambos darían fechas distintas. Se aplican en C3, cuando Go reemplace esas funciones.
 
 **Orden recomendado: C1 → C3 → C2 → C4.** La venta rápida con productos y código de barras (C3) sirve a todos los negocios desde el primer día; los empleados (C2) solo a los que los tienen. [producto.md](producto.md) organiza las entregas visibles (E1 a E6) sobre estos pasos.
 

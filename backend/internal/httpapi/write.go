@@ -63,7 +63,7 @@ func (s *Server) idempotentWrite(w http.ResponseWriter, r *http.Request, mode ke
 	h := sha256.New()
 	h.Write([]byte(r.Method + "\n" + r.URL.Path + "?" + r.URL.RawQuery + "\n"))
 	h.Write(body)
-	hash := h.Sum(nil)
+	base := h.Sum(nil)
 
 	var (
 		status   int
@@ -72,8 +72,12 @@ func (s *Server) idempotentWrite(w http.ResponseWriter, r *http.Request, mode ke
 	)
 	// Un bloqueo mutuo o un fallo de serialización se reintenta una vez.
 	for attempt := 0; attempt < 2; attempt++ {
-		err = s.asActiveUser(r.Context(), db.ReadWrite, func(tx pgx.Tx) error {
+		err = s.asTenant(r.Context(), db.ReadWrite, func(tx pgx.Tx, tenantID string) error {
 			ctx := r.Context()
+			// El negocio ya resuelto entra en la huella: la misma clave
+			// enviada a dos negocios no debe confundirse, y enviar o no
+			// X-Tenant-Id para el mismo negocio da la misma huella.
+			hash := sha256.Sum256(append([]byte(tenantID+"\n"), base...))
 			if _, err := tx.Exec(ctx, `set local lock_timeout = '5s'`); err != nil {
 				return err
 			}
@@ -85,7 +89,7 @@ func (s *Server) idempotentWrite(w http.ResponseWriter, r *http.Request, mode ke
 					return err
 				}
 				tag, err := tx.Exec(ctx, `insert into public.api_idempotency_keys (owner_id, key, request_hash)
-					values ($1::uuid, $2::uuid, $3) on conflict do nothing`, auth.UserID(ctx), key, hash)
+					values ($1::uuid, $2::uuid, $3) on conflict do nothing`, auth.UserID(ctx), key, hash[:])
 				if err != nil {
 					return err
 				}
@@ -97,7 +101,7 @@ func (s *Server) idempotentWrite(w http.ResponseWriter, r *http.Request, mode ke
 						auth.UserID(ctx), key).Scan(&storedHash, &storedStatus, &payload); err != nil {
 						return err
 					}
-					if !bytes.Equal(storedHash, hash) {
+					if !bytes.Equal(storedHash, hash[:]) {
 						return newAPIError(http.StatusConflict, "idempotency_key_reused", "Esta operación ya se usó con otros datos. Vuelve a intentarlo desde el formulario.")
 					}
 					if storedStatus == nil {

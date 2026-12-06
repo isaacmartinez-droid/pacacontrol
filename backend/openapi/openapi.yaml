@@ -12,6 +12,7 @@ info:
     - **Paginación:** `nextCursor` es opaco y vale `null` en la última página. Un cursor solo sirve con los mismos filtros.
     - **Textos:** `dateLabel` no se envía; lo calcula el cliente.
     - **Cuenta inactiva:** `403 account_inactive` en todo menos `/v1/me`.
+    - **Negocio activo:** cabecera `X-Tenant-Id` (uuid de `memberships[].tenantId` en `/v1/me`) en todo menos `/v1/me`, `/v1/me/legal-acceptance` y `/v1/business-templates`. Si falta y la persona tiene un solo negocio, se usa ese. Errores: `400 invalid_tenant` (mal formada), `400 tenant_required` (tiene varios y no eligió), `403 tenant_forbidden` (no es suyo o no tiene ninguno). El negocio entra en la huella de `Idempotency-Key`.
     - **`x-status: proposed`:** propuesta pendiente de implementar o de aceptar. `x-replaces` indica la función o tabla actual que sustituye.
 servers:
   - url: http://localhost:8080
@@ -1194,6 +1195,12 @@ components:
       description: Token de acceso de Supabase Auth.
 
   parameters:
+    TenantId:
+      name: X-Tenant-Id
+      in: header
+      required: false
+      description: Negocio activo. Ver la descripción general.
+      schema: { type: string, format: uuid }
     Id:
       name: id
       in: path
@@ -1239,7 +1246,7 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
           example: { error: { code: unauthorized, message: Debes iniciar sesión. } }
     Forbidden:
-      description: Cuenta suspendida o cerrada
+      description: Cuenta suspendida o cerrada (`account_inactive`), o negocio ajeno (`tenant_forbidden`)
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -1280,7 +1287,7 @@ components:
           properties:
             code:
               type: string
-              description: 'Estable. Valores: `unauthorized`, `account_inactive`, `profile_not_found`, `not_found`, `invalid_parameter`, `invalid_cursor`, `internal`, `db_unavailable`. Los de escritura están en `backend/spec/escrituras.md`.'
+              description: 'Estable. Valores: `unauthorized`, `account_inactive`, `invalid_tenant`, `tenant_required`, `tenant_forbidden`, `profile_not_found`, `not_found`, `invalid_parameter`, `invalid_cursor`, `internal`, `db_unavailable`. Los de escritura están en `backend/spec/escrituras.md`.'
             message: { type: string, description: Texto en español para mostrar. }
             field: { type: string, description: 'Campo del cuerpo con el problema, por ejemplo `items[0].priceLines[1].unitPrice`.' }
             details: { type: object, additionalProperties: true, description: 'Datos según el código, por ejemplo `available`.' }
@@ -1330,7 +1337,7 @@ components:
 
     Me:
       type: object
-      required: [id, displayName, accessStatus, servicePlan, accountRole, legalTermsVersion, termsAcceptedAt, privacyVersion, privacyAcceptedAt, business]
+      required: [id, displayName, accessStatus, servicePlan, accountRole, legalTermsVersion, termsAcceptedAt, privacyVersion, privacyAcceptedAt, business, memberships]
       properties:
         id: { type: string, format: uuid }
         displayName: { type: [string, 'null'] }
@@ -1351,6 +1358,22 @@ components:
                 templateKey: { type: [string, 'null'] }
                 onboardingStatus: { type: string, enum: [pending, in_progress, completed] }
                 vocabulary: { $ref: '#/components/schemas/Vocabulary' }
+        memberships:
+          type: array
+          description: Negocios a los que la persona tiene acceso; el propio va primero. Vacía si la cuenta no tiene negocio.
+          items: { $ref: '#/components/schemas/Membership' }
+    Membership:
+      type: object
+      required: [tenantId, name, role, country, currency, timezone, locale, defaultLocationId]
+      properties:
+        tenantId: { type: string, format: uuid }
+        name: { type: string }
+        role: { type: string, enum: [owner, admin, cashier, warehouse] }
+        country: { type: string, description: ISO 3166-1 alfa-2. }
+        currency: { type: string, description: ISO 4217. En C1 siempre NIO. }
+        timezone: { type: string, description: 'Zona IANA. En C1 siempre America/Managua: los cálculos todavía la asumen.' }
+        locale: { type: string }
+        defaultLocationId: { type: [string, 'null'], format: uuid, description: Null si la cuenta no está activa. }
 
     PricingRules:
       type: object

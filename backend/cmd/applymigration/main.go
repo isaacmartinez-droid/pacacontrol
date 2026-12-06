@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -73,11 +74,14 @@ func run(envFile, project, file string, apply bool) error {
 	if !hasProfiles {
 		return errors.New("la base no tiene public.profiles: no parece la base de la app; no se aplica nada")
 	}
-	var exists bool
-	if err := conn.QueryRow(ctx, `select to_regclass('public.api_idempotency_keys') is not null`).Scan(&exists); err != nil {
-		return err
+	tables := createdTables(string(sql))
+	for _, t := range tables {
+		var exists bool
+		if err := conn.QueryRow(ctx, `select to_regclass($1) is not null`, "public."+t).Scan(&exists); err != nil {
+			return err
+		}
+		fmt.Printf("public.%s existe antes: %v\n", t, exists)
 	}
-	fmt.Printf("api_idempotency_keys existe antes: %v\n", exists)
 	if !apply {
 		fmt.Println("Solo verificación. Repite con -apply para aplicar.")
 		return nil
@@ -86,12 +90,30 @@ func run(envFile, project, file string, apply bool) error {
 	if _, err := conn.Exec(ctx, string(sql)); err != nil {
 		return fmt.Errorf("la migración falló y se revirtió: %w", err)
 	}
-	var rls bool
-	if err := conn.QueryRow(ctx, `select relrowsecurity from pg_class where oid = 'public.api_idempotency_keys'::regclass`).Scan(&rls); err != nil {
-		return err
+	fmt.Println("Aplicada.")
+	for _, t := range tables {
+		var rls bool
+		if err := conn.QueryRow(ctx, `select relrowsecurity from pg_class where oid = $1::regclass`, "public."+t).Scan(&rls); err != nil {
+			return err
+		}
+		fmt.Printf("public.%s RLS=%v\n", t, rls)
+		if !rls {
+			return fmt.Errorf("public.%s quedó sin RLS: revísala antes de seguir", t)
+		}
 	}
-	fmt.Printf("Aplicada. api_idempotency_keys existe con RLS=%v\n", rls)
 	return nil
+}
+
+var createTableRe = regexp.MustCompile(`(?i)create table if not exists public\.([a-z_][a-z0-9_]*)`)
+
+// createdTables lista las tablas que crea la migración, para informarlas antes
+// y comprobar su RLS después.
+func createdTables(sql string) []string {
+	var out []string
+	for _, m := range createTableRe.FindAllStringSubmatch(sql, -1) {
+		out = append(out, strings.ToLower(m[1]))
+	}
+	return out
 }
 
 func readEnv(path, key string) (string, error) {
