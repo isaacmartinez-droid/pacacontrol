@@ -7,6 +7,8 @@ import "net/http"
 func (s *Server) registerRoutes(mux *http.ServeMux) {
 	// Cuenta (no exige access_status activo).
 	mux.HandleFunc("GET /v1/me", s.getMe)
+	mux.HandleFunc("POST /v1/me/legal-acceptance", s.acceptLegalTerms)
+	mux.HandleFunc("GET /v1/business-templates", s.listBusinessTemplates)
 
 	// Dashboard y reportes.
 	mux.HandleFunc("GET /v1/dashboard", s.getDashboard)
