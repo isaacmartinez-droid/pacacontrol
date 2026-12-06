@@ -11,3 +11,6 @@ dist-admin/
 supabase/.temp/
 playwright-report/
 test-results/
+
+# Configuración personal de Claude Code
+.claude/settings.local.json
