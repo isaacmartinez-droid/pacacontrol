@@ -46,14 +46,14 @@ Marca cada paso al terminarlo. Ninguno toca el proyecto de pruebas.
 
 ```sh
 npx --yes supabase@latest functions deploy activate-account --project-ref <REFERENCIA> --yes
-npx --yes supabase@latest secrets set --project-ref <REFERENCIA> ALLOWED_ACTIVATION_ORIGINS=https://pacacontrol.vercel.app --yes
+npx --yes supabase@latest secrets set --project-ref <REFERENCIA> ALLOWED_ACTIVATION_ORIGINS=https://controlshop.vercel.app --yes
 ```
 
 ### 5. Tareas programadas (dueño)
 
 - Cierre diario: ejecuta [daily_summary_cron.sql](../supabase/setup/daily_summary_cron.sql).
 - Ciclo comercial (avisos de prueba, gracia y suspensión): en Vault crea
-  `pacacontrol_push_url` = `https://pacacontrol.vercel.app/api/push-dispatch` y
+  `pacacontrol_push_url` = `https://controlshop.vercel.app/api/push-dispatch` y
   `pacacontrol_push_cron_secret` = un texto aleatorio de 32+ caracteres; luego
   ejecuta [push_cron.sql](../supabase/setup/push_cron.sql). Funciona aunque las
   notificaciones push todavía no estén configuradas.
@@ -77,7 +77,7 @@ Proyecto del portal (`controlshop-admin`), entorno Production:
 |---|---|
 | `VITE_SUPABASE_URL` | `https://<REFERENCIA>.supabase.co` |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | clave publicable del proyecto nuevo |
-| `VITE_CUSTOMER_APP_URL` | `https://pacacontrol.vercel.app` |
+| `VITE_CUSTOMER_APP_URL` | `https://controlshop.vercel.app` |
 
 La clave secreta solo va en Vercel (nunca con prefijo `VITE_`) y nunca en el chat.
 

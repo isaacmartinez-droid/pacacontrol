@@ -199,7 +199,7 @@ test(`archivos, correcciones y gastos mantienen pagos, inventario y aislamiento 
       } finally { await db.exec('rollback') }
     })
 
-    await t.test('cada negocio numera sus compras desde PAC-0001', async () => {
+    await t.test('cada negocio numera sus compras desde C-0001', async () => {
       await db.exec('begin')
       try {
         const mine = await scalar('select code from public.bales where id = $1', [bale.id])
@@ -207,11 +207,11 @@ test(`archivos, correcciones y gastos mantienen pagos, inventario y aislamiento 
         const first = await scalar('insert into public.bales (purchase_cost, received_pieces) values (100, 10) returning code, owner_id')
         const second = await scalar('insert into public.bales (purchase_cost, received_pieces) values (100, 10) returning code')
         assert.equal(first.owner_id, otherOwner)
-        assert.equal(first.code, 'PAC-0001')
-        assert.equal(second.code, 'PAC-0002')
+        assert.equal(first.code, 'C-0001')
+        assert.equal(second.code, 'C-0002')
         await db.query("select set_config('request.jwt.claim.sub', $1, false)", [owner])
         const next = await scalar('insert into public.bales (purchase_cost, received_pieces) values (100, 10) returning code')
-        assert.equal(next.code, 'PAC-' + String(Number(mine.code.slice(4)) + 1).padStart(4, '0'))
+        assert.equal(next.code, 'C-' + String(Number(mine.code.slice(2)) + 1).padStart(4, '0'))
       } finally {
         await db.exec('rollback')
         await db.query("select set_config('request.jwt.claim.sub', $1, false)", [owner])

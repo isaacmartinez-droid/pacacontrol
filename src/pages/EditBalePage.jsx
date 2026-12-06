@@ -205,7 +205,7 @@ export default function EditBalePage() {
               </div>
             </Card>
 
-            <Card title="¿Qué venía?">
+            <Card title="¿Qué compraste?">
               <p className="-mt-1 mb-3 text-[13px] leading-5 text-cs-muted">Puedes corregir cantidades y precios. Una cantidad no puede quedar por debajo de lo ya vendido o dañado.</p>
               <div className="space-y-3">
                 {form.inventoryLines.map((line) => (

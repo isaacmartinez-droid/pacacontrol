@@ -23,7 +23,7 @@ const blankEntry = () => ({
   quantity: '',
   damagedPieces: '0',
   damageReason: '',
-  priceLevel: 'economic',
+  priceLevel: '',
   customRecommendedPrice: '',
 })
 const blankOtherExpense = () => ({ id: crypto.randomUUID(), concept: '', amount: '' })
@@ -74,6 +74,7 @@ function NewBalePage() {
   }, [form])
 
   const recommendationFor = (entry) => {
+    if (!entry.priceLevel) return 0
     const category = data.categories.find((item) => clean(item.name).toLocaleLowerCase('es') === clean(entry.name).toLocaleLowerCase('es'))
     return calculateRecommendedPrice({
       unitCost: totals.costPerPiece,
@@ -150,7 +151,8 @@ function NewBalePage() {
       if (!name || quantity < 1) return setFormError(`Cada categoría necesita nombre y al menos ${terms.inventoryUnitSingularLower}.`)
       if (name.length > 80 || names.has(name.toLocaleLowerCase('es'))) return setFormError('No repitas categorías y usa nombres de hasta 80 caracteres.')
       if (damagedPieces < 0 || damagedPieces > quantity) return setFormError(`Revisa los daños de ${name}.`)
-      if (damagedPieces > 0 && !damageReason) return setFormError(`Escribe el motivo del daño en ${name}.`)
+      if (damagedPieces > 0 && !damageReason) return setFormError(`Escribe por qué no se pueden vender en ${name}.`)
+      if (!entry.priceLevel) return setFormError(`Elige el nivel de precio de ${name}.`)
       if (entry.priceLevel === 'custom' && customRecommendedPrice <= 0) return setFormError(`Escribe el precio personalizado de ${name}.`)
       names.add(name.toLocaleLowerCase('es'))
       categoryEntries.push({
@@ -225,7 +227,7 @@ function NewBalePage() {
               )}
             </Card>
 
-            <Card title="¿Qué venía?" action={<button type="button" onClick={addEntry} className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-cs-accent-soft px-3.5 text-[13px] font-bold text-cs-on-accent-soft hover:bg-[#c8ebe9]"><Plus aria-hidden="true" size={16} strokeWidth={2.6} />Otra categoría</button>}>
+            <Card title="¿Qué compraste?" action={<button type="button" onClick={addEntry} className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-cs-accent-soft px-3.5 text-[13px] font-bold text-cs-on-accent-soft hover:bg-[#c8ebe9]"><Plus aria-hidden="true" size={16} strokeWidth={2.6} />Otra categoría</button>}>
               <datalist id="categories">{recordedCategories(data).map((category) => <option key={category.id} value={category.name} />)}</datalist>
               <div className="space-y-3">
                 {form.entries.map((entry, index) => {
@@ -238,11 +240,11 @@ function NewBalePage() {
                         <Field label={terms.inventoryUnitPlural}><input type="number" min="1" inputMode="numeric" value={entry.quantity} onChange={(event) => updateEntry(entry.id, 'quantity', event.target.value)} className="auth-input text-[17px] font-extrabold" /></Field>
                       </div>
                       {entry.showDamage || Number(entry.damagedPieces) > 0
-                        ? <Field label="Dañadas"><input type="number" min="0" inputMode="numeric" max={Number(entry.quantity) || undefined} value={entry.damagedPieces} onChange={(event) => updateEntry(entry.id, 'damagedPieces', event.target.value)} className="auth-input text-[17px] font-extrabold" /></Field>
-                        : <button type="button" onClick={() => updateEntry(entry.id, 'showDamage', true)} className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-2xl px-1 text-[13px] font-bold text-cs-accent"><Plus aria-hidden="true" size={15} />¿Llegaron {terms.inventoryUnitPluralLower} dañadas?</button>}
-                      {Number(entry.damagedPieces) > 0 && <Field label="Motivo del daño"><input placeholder="Ej. Manchas" value={entry.damageReason} onChange={(event) => updateEntry(entry.id, 'damageReason', event.target.value)} className="auth-input" /></Field>}
+                        ? <Field label="No se pueden vender"><input type="number" min="0" inputMode="numeric" max={Number(entry.quantity) || undefined} value={entry.damagedPieces} onChange={(event) => updateEntry(entry.id, 'damagedPieces', event.target.value)} className="auth-input text-[17px] font-extrabold" /></Field>
+                        : <button type="button" onClick={() => updateEntry(entry.id, 'showDamage', true)} className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-2xl px-1 text-[13px] font-bold text-cs-accent"><Plus aria-hidden="true" size={15} />¿Hay {terms.inventoryUnitPluralLower} que no se pueden vender?</button>}
+                      {Number(entry.damagedPieces) > 0 && <Field label="Motivo"><input placeholder="Ej. Manchas, rotas o vencidas" value={entry.damageReason} onChange={(event) => updateEntry(entry.id, 'damageReason', event.target.value)} className="auth-input" /></Field>}
                       <div className="grid items-end gap-3 sm:grid-cols-2">
-                        <Field label="Nivel de precio"><select value={entry.priceLevel} onChange={(event) => updateEntry(entry.id, 'priceLevel', event.target.value)} className="auth-input">{pricingLevels.map((level) => <option key={level.id} value={level.id}>{level.label}</option>)}</select></Field>
+                        <Field label="Nivel de precio"><select value={entry.priceLevel} onChange={(event) => updateEntry(entry.id, 'priceLevel', event.target.value)} className={`auth-input ${entry.priceLevel ? '' : 'text-cs-muted'}`}><option value="" disabled>Elige…</option>{pricingLevels.map((level) => <option key={level.id} value={level.id}>{level.label}</option>)}</select></Field>
                         {entry.priceLevel === 'custom'
                           ? <MoneyField label="Precio recomendado personalizado" required value={entry.customRecommendedPrice} onChange={(value) => updateEntry(entry.id, 'customRecommendedPrice', value)} />
                           : <p className="flex min-h-[3.25rem] items-center justify-between gap-3 rounded-2xl bg-cs-accent-soft px-4"><span className="text-[13px] font-semibold text-cs-on-accent-soft">Precio recomendado</span><b className="text-xl tabular-nums text-cs-on-accent-soft">{recommendedPrice ? formatCurrency(recommendedPrice) : '—'}</b></p>}
