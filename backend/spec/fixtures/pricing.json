@@ -1,0 +1,311 @@
+{
+  "source": "backend/spec/generate-fixtures.mjs",
+  "cases": [
+    {
+      "name": "{\"unitCost\":100,\"targetProfit\":3000,\"sellablePieces\":100}",
+      "fn": "baseRecommendedPrice",
+      "input": {
+        "unitCost": "100.00",
+        "targetProfit": "3000.00",
+        "sellablePieces": 100
+      },
+      "expected": {
+        "price": "130.00"
+      }
+    },
+    {
+      "name": "{\"unitCost\":72.22,\"targetProfit\":3000,\"sellablePieces\":100}",
+      "fn": "baseRecommendedPrice",
+      "input": {
+        "unitCost": "72.22",
+        "targetProfit": "3000.00",
+        "sellablePieces": 100
+      },
+      "expected": {
+        "price": "105.00"
+      }
+    },
+    {
+      "name": "{\"unitCost\":100,\"targetProfit\":0,\"sellablePieces\":10}",
+      "fn": "baseRecommendedPrice",
+      "input": {
+        "unitCost": "100.00",
+        "targetProfit": "0.00",
+        "sellablePieces": 10
+      },
+      "expected": {
+        "price": "100.00"
+      }
+    },
+    {
+      "name": "{\"unitCost\":100.01,\"targetProfit\":0,\"sellablePieces\":10}",
+      "fn": "baseRecommendedPrice",
+      "input": {
+        "unitCost": "100.01",
+        "targetProfit": "0.00",
+        "sellablePieces": 10
+      },
+      "expected": {
+        "price": "105.00"
+      }
+    },
+    {
+      "name": "{\"unitCost\":100,\"targetProfit\":10,\"sellablePieces\":0}",
+      "fn": "baseRecommendedPrice",
+      "input": {
+        "unitCost": "100.00",
+        "targetProfit": "10.00",
+        "sellablePieces": 0
+      },
+      "expected": {
+        "price": "0.00"
+      }
+    },
+    {
+      "name": "económico",
+      "fn": "recommendedPrice",
+      "input": {
+        "unitCost": "100.00",
+        "targetProfit": "3000.00",
+        "sellablePieces": 100,
+        "priceLevel": "economic"
+      },
+      "expected": {
+        "price": "130.00"
+      }
+    },
+    {
+      "name": "normal",
+      "fn": "recommendedPrice",
+      "input": {
+        "unitCost": "100.00",
+        "targetProfit": "3000.00",
+        "sellablePieces": 100,
+        "priceLevel": "standard"
+      },
+      "expected": {
+        "price": "160.00"
+      }
+    },
+    {
+      "name": "premium",
+      "fn": "recommendedPrice",
+      "input": {
+        "unitCost": "100.00",
+        "targetProfit": "3000.00",
+        "sellablePieces": 100,
+        "priceLevel": "premium"
+      },
+      "expected": {
+        "price": "195.00"
+      }
+    },
+    {
+      "name": "personalizado no se redondea",
+      "fn": "recommendedPrice",
+      "input": {
+        "unitCost": "100.00",
+        "targetProfit": "3000.00",
+        "sellablePieces": 100,
+        "priceLevel": "custom",
+        "customPrice": "137.00"
+      },
+      "expected": {
+        "price": "137.00"
+      }
+    },
+    {
+      "name": "precio fijo de categoría",
+      "fn": "recommendedPrice",
+      "input": {
+        "unitCost": "72.22",
+        "targetProfit": "3000.00",
+        "sellablePieces": 100,
+        "priceLevel": "economic",
+        "categoryPrices": {
+          "economic": "180.00"
+        }
+      },
+      "expected": {
+        "price": "180.00"
+      }
+    },
+    {
+      "name": "precio fijo de otro nivel no aplica",
+      "fn": "recommendedPrice",
+      "input": {
+        "unitCost": "100.00",
+        "targetProfit": "3000.00",
+        "sellablePieces": 100,
+        "priceLevel": "standard",
+        "categoryPrices": {
+          "economic": "180.00"
+        }
+      },
+      "expected": {
+        "price": "160.00"
+      }
+    },
+    {
+      "name": "precios distintos",
+      "fn": "summarizePriceLines",
+      "input": {
+        "lines": [
+          {
+            "quantity": 1,
+            "unitPrice": "60.00"
+          },
+          {
+            "quantity": 2,
+            "unitPrice": "90.00"
+          }
+        ]
+      },
+      "expected": {
+        "quantity": 3,
+        "merchandiseTotal": "240.00"
+      }
+    },
+    {
+      "name": "120 con costo 72",
+      "fn": "priceMargin",
+      "input": {
+        "price": "120.00",
+        "unitCost": "72.00"
+      },
+      "expected": 40
+    },
+    {
+      "name": "precio cero",
+      "fn": "priceMargin",
+      "input": {
+        "price": "0.00",
+        "unitCost": "72.00"
+      },
+      "expected": 0
+    },
+    {
+      "name": "{}",
+      "fn": "normalizePricingRules",
+      "input": {},
+      "expected": {
+        "economicFactor": 1,
+        "standardFactor": 1.2,
+        "premiumFactor": 1.5,
+        "specialFactor": 2,
+        "roundingStep": 5,
+        "minimumPrice": 0,
+        "maximumPrice": 0,
+        "estimatedDamagePercent": 0,
+        "liquidationDiscountPercent": 20,
+        "wholesaleDiscountPercent": 15,
+        "wholesaleMinQuantity": 6
+      }
+    },
+    {
+      "name": "{\"roundingStep\":7}",
+      "fn": "normalizePricingRules",
+      "input": {
+        "roundingStep": 7
+      },
+      "expected": {
+        "economicFactor": 1,
+        "standardFactor": 1.2,
+        "premiumFactor": 1.5,
+        "specialFactor": 2,
+        "roundingStep": 5,
+        "minimumPrice": 0,
+        "maximumPrice": 0,
+        "estimatedDamagePercent": 0,
+        "liquidationDiscountPercent": 20,
+        "wholesaleDiscountPercent": 15,
+        "wholesaleMinQuantity": 6
+      }
+    },
+    {
+      "name": "{\"roundingStep\":10}",
+      "fn": "normalizePricingRules",
+      "input": {
+        "roundingStep": 10
+      },
+      "expected": {
+        "economicFactor": 1,
+        "standardFactor": 1.2,
+        "premiumFactor": 1.5,
+        "specialFactor": 2,
+        "roundingStep": 10,
+        "minimumPrice": 0,
+        "maximumPrice": 0,
+        "estimatedDamagePercent": 0,
+        "liquidationDiscountPercent": 20,
+        "wholesaleDiscountPercent": 15,
+        "wholesaleMinQuantity": 6
+      }
+    },
+    {
+      "name": "{\"minimumPrice\":100,\"maximumPrice\":50}",
+      "fn": "normalizePricingRules",
+      "input": {
+        "minimumPrice": 100,
+        "maximumPrice": 50
+      },
+      "expected": {
+        "economicFactor": 1,
+        "standardFactor": 1.2,
+        "premiumFactor": 1.5,
+        "specialFactor": 2,
+        "roundingStep": 5,
+        "minimumPrice": 100,
+        "maximumPrice": 0,
+        "estimatedDamagePercent": 0,
+        "liquidationDiscountPercent": 20,
+        "wholesaleDiscountPercent": 15,
+        "wholesaleMinQuantity": 6
+      }
+    },
+    {
+      "name": "{\"standardFactor\":0.5}",
+      "fn": "normalizePricingRules",
+      "input": {
+        "standardFactor": 0.5
+      },
+      "expected": {
+        "economicFactor": 1,
+        "standardFactor": 1.2,
+        "premiumFactor": 1.5,
+        "specialFactor": 2,
+        "roundingStep": 5,
+        "minimumPrice": 0,
+        "maximumPrice": 0,
+        "estimatedDamagePercent": 0,
+        "liquidationDiscountPercent": 20,
+        "wholesaleDiscountPercent": 15,
+        "wholesaleMinQuantity": 6
+      }
+    },
+    {
+      "name": "plan ponderado con reglas por defecto",
+      "fn": "pricingPlan",
+      "input": {
+        "investment": "7000.00",
+        "targetProfit": "3000.00",
+        "entries": [
+          {
+            "quantity": 60,
+            "damagedPieces": 2,
+            "priceLevel": "economic"
+          },
+          {
+            "quantity": 40,
+            "priceLevel": "premium"
+          }
+        ]
+      },
+      "expected": {
+        "targetRevenue": "10000.00",
+        "weightedPieces": 118,
+        "baseRecommendedPrice": "85.00"
+      }
+    }
+  ]
+}

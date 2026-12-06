@@ -1,0 +1,1063 @@
+openapi: 3.1.0
+info:
+  title: ControlShop API
+  version: 0.1.0
+  summary: Fase B, lectura sobre el esquema actual.
+  description: |
+    Los campos conservan los nombres que hoy produce `PacaDataContext` (`baleId`, `baleCode`, `acquisitionTransport`).
+    Las fórmulas están en `backend/spec/calculos.md`.
+
+    - **Dinero:** texto decimal con dos cifras (`"123.45"`). El cliente debe convertirlo a número al recibirlo; si no, `a + b` une textos.
+    - **Fechas:** `date` es fecha del negocio (America/Managua). `date-time` es un instante RFC 3339.
+    - **Paginación:** `nextCursor` es opaco y vale `null` en la última página. Un cursor solo sirve con los mismos filtros.
+    - **Textos:** `dateLabel` no se envía; lo calcula el cliente.
+    - **Cuenta inactiva:** `403 account_inactive` en todo menos `/v1/me`.
+    - **`x-status: proposed`:** rutas que no estaban en el encargo, pero que hacen falta para dejar de leer de Supabase.
+servers:
+  - url: http://localhost:8080
+    description: Desarrollo
+security:
+  - bearerAuth: []
+tags:
+  - name: account
+    description: Cuenta y configuración
+  - name: summary
+    description: Resúmenes calculados en el servidor
+  - name: sales
+    description: Ventas y clientes
+  - name: inventory
+    description: Compras e inventario
+  - name: money
+    description: Gastos y caja
+
+paths:
+  /v1/me:
+    get:
+      tags: [account]
+      operationId: getMe
+      summary: Cuenta autenticada y negocio
+      description: Responde también a cuentas suspendidas, para poder mostrar el motivo.
+      responses:
+        '200':
+          description: Cuenta
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/settings:
+    get:
+      tags: [account]
+      operationId: getSettings
+      summary: Preferencias y perfil completo del negocio
+      responses:
+        '200':
+          description: Configuración
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SettingsResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/dashboard:
+    get:
+      tags: [summary]
+      operationId: getDashboard
+      summary: Indicadores, compra activa y sus últimos pedidos
+      parameters:
+        - name: date
+          in: query
+          description: Último día del período. Por defecto, hoy. No admite fechas futuras. Los indicadores de estado son siempre los actuales.
+          schema: { type: string, format: date }
+        - name: period
+          in: query
+          description: Por defecto, `dashboardPeriod` de las preferencias.
+          schema: { $ref: '#/components/schemas/Period' }
+        - name: baleId
+          in: query
+          description: Compra elegida. Si no existe o está archivada, se usa la automática.
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Resumen
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dashboard' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/alerts:
+    get:
+      tags: [summary]
+      operationId: listAlerts
+      summary: Alertas activas
+      description: |
+        Los límites llegan como parámetros porque hoy se guardan en cada dispositivo. Fuera de rango: `400`.
+        El cliente decide si una alerta está leída comparando `id` y `revision`.
+      parameters:
+        - { name: stockEnabled, in: query, schema: { type: boolean, default: true } }
+        - { name: stockLimit, in: query, schema: { type: integer, minimum: 0, maximum: 10000, default: 10 } }
+        - { name: deliveryEnabled, in: query, schema: { type: boolean, default: true } }
+        - { name: deliveryHours, in: query, schema: { type: integer, minimum: 1, maximum: 720, default: 24 } }
+        - { name: debtEnabled, in: query, schema: { type: boolean, default: true } }
+        - { name: damageEnabled, in: query, description: Incluye también las compras agotadas., schema: { type: boolean, default: true } }
+        - { name: damagePercent, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 10 } }
+      responses:
+        '200':
+          description: Alertas ordenadas por prioridad e id
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Alert' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/sales:
+    get:
+      tags: [sales]
+      operationId: listSales
+      summary: Ventas, de la más reciente a la más antigua
+      description: Orden `soldAt desc, id asc`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: baleId
+          in: query
+          description: Ventas con algún artículo de esa compra.
+          schema: { type: string, format: uuid }
+        - name: customerId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: archived
+          in: query
+          description: Sin valor, devuelve todas.
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Página de ventas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Sale' } }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/sales/{id}:
+    get:
+      tags: [sales]
+      operationId: getSale
+      summary: Una venta
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Venta
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sale' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/customers:
+    get:
+      tags: [sales]
+      operationId: listCustomers
+      summary: Clientes por nombre
+      description: Orden `name asc, id asc`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          description: Busca en nombre y teléfono, sin distinguir mayúsculas. `%` y `_` son texto normal.
+          schema: { type: string, maxLength: 120 }
+        - name: filter
+          in: query
+          description: '`pending` son clientes con saldo.'
+          schema: { type: string, enum: [all, pending, priority], default: all }
+      responses:
+        '200':
+          description: Página de clientes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor, counts]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Customer' } }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+                  counts:
+                    type: object
+                    description: Totales del negocio para las pestañas, sin aplicar `q` ni `filter`.
+                    required: [all, pending, priority]
+                    properties:
+                      all: { type: integer }
+                      pending: { type: integer }
+                      priority: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/customers/{id}:
+    get:
+      tags: [sales]
+      operationId: getCustomer
+      summary: Un cliente con sus totales
+      description: Sus pedidos se piden con `/v1/sales?customerId=`.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Cliente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/purchases:
+    get:
+      tags: [inventory]
+      operationId: listPurchases
+      summary: Compras (pacas), de la más reciente a la más antigua
+      description: Orden `purchaseDate desc, id asc`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: archived
+          in: query
+          description: Sin valor, devuelve todas.
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Página de compras
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor, counts]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Purchase' } }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+                  counts:
+                    type: object
+                    required: [active, archived]
+                    properties:
+                      active: { type: integer }
+                      archived: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/purchases/{id}:
+    get:
+      tags: [inventory]
+      operationId: getPurchase
+      summary: Una compra con finanzas, inventario y otros gastos
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Compra
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PurchaseDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/inventory:
+    get:
+      tags: [inventory]
+      operationId: getInventory
+      summary: Categorías y lotes vendibles
+      description: Sin paginar. `baleInventory` solo incluye lotes activos y con existencias. Categorías por nombre; lotes por `baleCode` e `id`.
+      responses:
+        '200':
+          description: Inventario
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [totalAvailablePieces, categories, baleInventory]
+                properties:
+                  totalAvailablePieces: { type: integer }
+                  categories: { type: array, items: { $ref: '#/components/schemas/Category' } }
+                  baleInventory: { type: array, items: { $ref: '#/components/schemas/BaleInventory' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/damaged-products:
+    get:
+      tags: [inventory]
+      operationId: listDamagedProducts
+      summary: Daños registrados
+      description: Orden `reportedAt desc, id asc`.
+      x-status: proposed
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: archived
+          in: query
+          description: Sin valor, devuelve todos.
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Página de daños
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor, totalQuantity]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/DamagedProduct' } }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+                  totalQuantity: { type: integer, description: Total con el filtro aplicado. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/expenses:
+    get:
+      tags: [money]
+      operationId: listExpenses
+      summary: Gastos, del más reciente al más antiguo
+      description: Orden `expenseDate desc, id asc`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: month
+          in: query
+          schema: { $ref: '#/components/schemas/Month' }
+        - name: baleId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Página de gastos
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Expense' } }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/expenses/summary:
+    get:
+      tags: [money]
+      operationId: getExpenseSummary
+      summary: Totales del mes y metas mensuales
+      x-status: proposed
+      parameters:
+        - name: month
+          in: query
+          description: Por defecto, el mes actual.
+          schema: { $ref: '#/components/schemas/Month' }
+      responses:
+        '200':
+          description: Resumen del mes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExpenseSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/cash-reconciliations:
+    get:
+      tags: [money]
+      operationId: listCashReconciliations
+      summary: Arqueos guardados, del más reciente al más antiguo
+      description: Orden `createdAt desc, id asc`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Página de arqueos
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/CashReconciliation' } }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/cash-reconciliations/preview:
+    get:
+      tags: [money]
+      operationId: previewCashReconciliation
+      summary: Cobros y gastos en efectivo de un período
+      description: Sustituye el cálculo que hoy recorre todas las ventas. El cliente suma sus montos manuales. No guarda nada.
+      x-status: proposed
+      parameters:
+        - { name: startDate, in: query, required: true, schema: { type: string, format: date } }
+        - { name: endDate, in: query, required: true, description: No puede ser futura ni anterior a `startDate`., schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Vista previa
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [startDate, endDate, collected, cashExpenses, unknownExpenseCount]
+                properties:
+                  startDate: { type: string, format: date }
+                  endDate: { type: string, format: date }
+                  collected: { $ref: '#/components/schemas/Money' }
+                  cashExpenses: { $ref: '#/components/schemas/Money' }
+                  unknownExpenseCount: { type: integer, description: Mayor que cero impide guardar el arqueo. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/daily-summaries:
+    get:
+      tags: [summary]
+      operationId: listDailySummaries
+      summary: Últimos cierres diarios
+      x-status: proposed
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 60, default: 14 } }
+      responses:
+        '200':
+          description: Cierres, del más reciente al más antiguo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/DailySummary' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/history:
+    get:
+      tags: [summary]
+      operationId: listHistory
+      summary: Historial de cambios
+      description: Orden `createdAt desc, id asc`.
+      x-status: proposed
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: entityType
+          in: query
+          schema: { $ref: '#/components/schemas/HistoryEntityType' }
+      responses:
+        '200':
+          description: Página de cambios
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/HistoryEntry' } }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token de acceso de Supabase Auth.
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Cursor:
+      name: cursor
+      in: query
+      description: Valor de `nextCursor` de la página anterior.
+      schema: { type: string, maxLength: 512 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+
+  responses:
+    BadRequest:
+      description: Parámetro o cursor inválido
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: invalid_parameter, message: El límite debe estar entre 1 y 100. } }
+    Unauthorized:
+      description: Falta el token o no es válido
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: unauthorized, message: Debes iniciar sesión. } }
+    Forbidden:
+      description: Cuenta suspendida o cerrada
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: account_inactive, message: Esta cuenta no tiene acceso activo. } }
+    NotFound:
+      description: No existe o pertenece a otro negocio
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: not_found, message: No encontramos este registro. } }
+    Error:
+      description: Error inesperado
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: internal, message: Ocurrió un error. Intenta de nuevo. } }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: 'Estable. Valores: `unauthorized`, `account_inactive`, `profile_not_found`, `not_found`, `invalid_parameter`, `invalid_cursor`, `internal`, `db_unavailable`.'
+            message: { type: string, description: Texto en español para mostrar. }
+    Money:
+      type: string
+      pattern: '^-?\d+\.\d{2}$'
+      examples: ['123.45']
+    Month:
+      type: string
+      pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+      examples: ['2026-09']
+    NextCursor:
+      type: [string, 'null']
+    Period:
+      type: string
+      enum: [today, week, month]
+    PaymentMethod:
+      type: string
+      enum: [cash, transfer, card, other]
+    PaymentStatus:
+      type: string
+      enum: [pending, partial, paid]
+    DeliveryStatus:
+      type: string
+      enum: [to_prepare, ready, on_the_way, delivered]
+    FulfillmentMethod:
+      type: string
+      enum: [pickup, delivery]
+    ExpenseCategory:
+      type: string
+      enum: [supplies, utilities, transport, rent, marketing, maintenance, other]
+    HistoryEntityType:
+      type: string
+      enum: [bale, sale, expense, customer]
+    PriceLevel:
+      type: string
+      enum: [economic, standard, premium, custom]
+
+    Vocabulary:
+      type: object
+      required: [purchaseSingular, purchasePlural, inventoryUnitSingular, inventoryUnitPlural]
+      properties:
+        purchaseSingular: { type: string }
+        purchasePlural: { type: string }
+        inventoryUnitSingular: { type: string }
+        inventoryUnitPlural: { type: string }
+
+    Me:
+      type: object
+      required: [id, displayName, accessStatus, servicePlan, accountRole, legalTermsVersion, termsAcceptedAt, privacyVersion, privacyAcceptedAt, business]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: [string, 'null'] }
+        accessStatus: { type: string, enum: [active, suspended, closed] }
+        servicePlan: { type: string, enum: [pilot_free, paid_monthly, demo, internal] }
+        accountRole: { type: string, enum: [owner, admin] }
+        legalTermsVersion: { type: [string, 'null'] }
+        termsAcceptedAt: { type: [string, 'null'], format: date-time }
+        privacyVersion: { type: [string, 'null'] }
+        privacyAcceptedAt: { type: [string, 'null'], format: date-time }
+        business:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [name, templateKey, onboardingStatus, vocabulary]
+              properties:
+                name: { type: [string, 'null'] }
+                templateKey: { type: [string, 'null'] }
+                onboardingStatus: { type: string, enum: [pending, in_progress, completed] }
+                vocabulary: { $ref: '#/components/schemas/Vocabulary' }
+
+    PricingRules:
+      type: object
+      description: Configuración guardada. No cambia `recommendedUnitPrice`. Son números, no `Money`.
+      required: [economicFactor, standardFactor, premiumFactor, specialFactor, roundingStep, minimumPrice, maximumPrice, estimatedDamagePercent, liquidationDiscountPercent, wholesaleDiscountPercent, wholesaleMinQuantity]
+      properties:
+        economicFactor: { type: number }
+        standardFactor: { type: number }
+        premiumFactor: { type: number }
+        specialFactor: { type: number }
+        roundingStep: { type: integer, enum: [1, 5, 10, 20] }
+        minimumPrice: { type: number }
+        maximumPrice: { type: number, description: Cero significa sin tope. }
+        estimatedDamagePercent: { type: number }
+        liquidationDiscountPercent: { type: number }
+        wholesaleDiscountPercent: { type: number }
+        wholesaleMinQuantity: { type: integer }
+    Settings:
+      type: object
+      required: [dashboardKpis, dashboardPeriod, defaultPaymentMethod, defaultPaymentStatus, defaultTargetProfitAmount, defaultDeliveryCost, defaultDeliveryCharge, warnBelowRecommended, defaultPricingRules, pricingRuleTemplates]
+      properties:
+        dashboardKpis:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items:
+            type: string
+            enum: [netResult, collected, receivables, baleInvestment, baleInvestmentRemaining, baleCollected, inventoryValue, operatingExpenses, monthlyExpenseReserve, ordersTotal, cashCollected, transferCollected, pendingDeliveries, availablePieces, damagedPieces]
+        dashboardPeriod: { $ref: '#/components/schemas/Period' }
+        defaultPaymentMethod: { $ref: '#/components/schemas/PaymentMethod' }
+        defaultPaymentStatus: { $ref: '#/components/schemas/PaymentStatus' }
+        defaultTargetProfitAmount: { $ref: '#/components/schemas/Money' }
+        defaultDeliveryCost: { $ref: '#/components/schemas/Money' }
+        defaultDeliveryCharge: { $ref: '#/components/schemas/Money' }
+        warnBelowRecommended: { type: boolean }
+        defaultPricingRules: { $ref: '#/components/schemas/PricingRules' }
+        pricingRuleTemplates:
+          type: array
+          items:
+            type: object
+            required: [id, name, rules]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              rules: { $ref: '#/components/schemas/PricingRules' }
+    BusinessProfile:
+      type: object
+      required: [ownerId, businessName, activityDescription, templateKey, templateVersion, inventoryMode, tracksVariants, salesMode, fulfillmentMethods, vocabulary, onboardingStatus, onboardingStep, onboardingDraft, completedAt]
+      properties:
+        ownerId: { type: string, format: uuid }
+        businessName: { type: string, description: Vacío si no se ha definido. }
+        activityDescription: { type: string }
+        templateKey: { type: string }
+        templateVersion: { type: [integer, 'null'] }
+        inventoryMode: { type: string, enum: ['', units, batches, both] }
+        tracksVariants: { type: boolean }
+        salesMode: { type: string, enum: ['', immediate, credit, both] }
+        fulfillmentMethods: { type: array, items: { $ref: '#/components/schemas/FulfillmentMethod' } }
+        vocabulary: { $ref: '#/components/schemas/Vocabulary' }
+        onboardingStatus: { type: string, enum: [pending, in_progress, completed] }
+        onboardingStep: { type: integer, minimum: 0, maximum: 7 }
+        onboardingDraft: { type: object, additionalProperties: true }
+        completedAt: { type: [string, 'null'], format: date-time }
+    SettingsResponse:
+      type: object
+      required: [settings, businessProfile]
+      properties:
+        settings:
+          description: Sin fila guardada, se devuelven los valores predeterminados.
+          $ref: '#/components/schemas/Settings'
+        businessProfile:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/BusinessProfile'
+
+    Dashboard:
+      type: object
+      required: [date, period, startDate, financials, availablePieces, damagedPieces, automaticBaleId, activeBale, recentSales]
+      properties:
+        date: { type: string, format: date }
+        period: { $ref: '#/components/schemas/Period' }
+        startDate: { type: string, format: date }
+        financials: { $ref: '#/components/schemas/DashboardFinancials' }
+        availablePieces: { type: integer }
+        damagedPieces: { type: integer }
+        automaticBaleId: { type: [string, 'null'], format: uuid, description: Compra que se usaría sin `baleId`. }
+        activeBale:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/PurchaseWithFinancials'
+        recentSales:
+          type: array
+          maxItems: 5
+          description: Últimos pedidos de `activeBale`, sin filtro de fecha. El resto, con `/v1/sales?baleId=`.
+          items: { $ref: '#/components/schemas/Sale' }
+    DashboardFinancials:
+      type: object
+      required: [netResult, collected, receivables, operatingExpenses, monthlyExpenseReserve, baleInvestment, inventoryValue, ordersTotal, cashCollected, transferCollected, pendingDeliveries]
+      properties:
+        netResult: { $ref: '#/components/schemas/Money' }
+        collected: { $ref: '#/components/schemas/Money' }
+        receivables: { $ref: '#/components/schemas/Money' }
+        operatingExpenses: { $ref: '#/components/schemas/Money' }
+        monthlyExpenseReserve: { $ref: '#/components/schemas/Money' }
+        baleInvestment: { $ref: '#/components/schemas/Money' }
+        inventoryValue: { $ref: '#/components/schemas/Money' }
+        ordersTotal: { $ref: '#/components/schemas/Money' }
+        cashCollected: { $ref: '#/components/schemas/Money' }
+        transferCollected: { $ref: '#/components/schemas/Money' }
+        pendingDeliveries: { type: integer }
+
+    Alert:
+      type: object
+      required: [id, revision, type, priority, title, description, detail, to, action]
+      properties:
+        id: { type: string, examples: ['stock:6f1c0f0e-0000-4000-8000-000000000001'] }
+        revision: { type: string, examples: [low, overdue-2] }
+        type: { type: string, enum: [stock, delivery, debt, bale, damage] }
+        priority: { type: integer, minimum: 0, maximum: 2 }
+        title: { type: string }
+        description: { type: string }
+        detail: { type: string }
+        to: { type: string, description: Ruta interna de la app. }
+        action: { type: string }
+
+    SaleItem:
+      type: object
+      description: Una entrada por asignación de inventario.
+      required: [id, categoryId, categoryName, baleInventoryId, baleId, baleIsArchived, baleCode, quantity, unitPrice, referenceUnitCost, recommendedUnitPrice]
+      properties:
+        id: { type: string, description: '`{saleItemId}:{baleInventoryId}`, o `{saleItemId}` sin asignación.' }
+        categoryId: { type: string, format: uuid }
+        categoryName: { type: string }
+        baleInventoryId: { type: [string, 'null'], format: uuid }
+        baleId: { type: [string, 'null'], format: uuid }
+        baleIsArchived: { type: boolean }
+        baleCode: { type: string, description: '`Compra` sin asignación.' }
+        quantity: { type: integer }
+        unitPrice: { $ref: '#/components/schemas/Money' }
+        referenceUnitCost: { $ref: '#/components/schemas/Money' }
+        recommendedUnitPrice: { $ref: '#/components/schemas/Money' }
+    Payment:
+      type: object
+      required: [id, amount, method, paidAt]
+      properties:
+        id: { type: string, format: uuid }
+        amount: { $ref: '#/components/schemas/Money' }
+        method: { $ref: '#/components/schemas/PaymentMethod' }
+        paidAt: { type: string, format: date-time }
+    Sale:
+      type: object
+      required: [id, customerId, customerName, isArchived, hasArchivedInventory, pieces, total, merchandiseTotal, deliveryCost, deliveryCharge, fulfillmentMethod, estimatedMerchandiseCost, estimatedProfit, soldAt, createdAt, notes, deliveryStatus, paymentStatus, paymentMethod, paidAmount, balance, firstPaymentAmount, firstPaymentMethod, firstPaymentAt, secondPaymentAmount, secondPaymentMethod, secondPaymentAt, additionalPayments, lastPaymentAt, baleCodes, items]
+      properties:
+        id: { type: string, format: uuid }
+        customerId: { type: [string, 'null'], format: uuid }
+        customerName: { type: string, description: '`Venta de mostrador` sin cliente.' }
+        isArchived: { type: boolean }
+        hasArchivedInventory: { type: boolean }
+        pieces: { type: integer }
+        total: { $ref: '#/components/schemas/Money' }
+        merchandiseTotal: { $ref: '#/components/schemas/Money' }
+        deliveryCost: { $ref: '#/components/schemas/Money' }
+        deliveryCharge: { $ref: '#/components/schemas/Money' }
+        fulfillmentMethod: { $ref: '#/components/schemas/FulfillmentMethod' }
+        estimatedMerchandiseCost: { $ref: '#/components/schemas/Money' }
+        estimatedProfit: { $ref: '#/components/schemas/Money' }
+        soldAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        notes: { type: string }
+        deliveryStatus: { $ref: '#/components/schemas/DeliveryStatus' }
+        paymentStatus: { $ref: '#/components/schemas/PaymentStatus' }
+        paymentMethod: { $ref: '#/components/schemas/PaymentMethod' }
+        paidAmount: { $ref: '#/components/schemas/Money' }
+        balance: { $ref: '#/components/schemas/Money' }
+        firstPaymentAmount: { $ref: '#/components/schemas/Money' }
+        firstPaymentMethod: { type: [string, 'null'], enum: [cash, transfer, card, other, null] }
+        firstPaymentAt: { type: [string, 'null'], format: date-time }
+        secondPaymentAmount: { $ref: '#/components/schemas/Money' }
+        secondPaymentMethod: { type: [string, 'null'], enum: [cash, transfer, card, other, null] }
+        secondPaymentAt: { type: [string, 'null'], format: date-time }
+        additionalPayments: { type: array, description: Del más antiguo al más reciente., items: { $ref: '#/components/schemas/Payment' } }
+        lastPaymentAt: { type: string, format: date-time }
+        baleCodes: { type: array, items: { type: string } }
+        items: { type: array, description: Por categoría y precio., items: { $ref: '#/components/schemas/SaleItem' } }
+
+    Customer:
+      type: object
+      required: [id, name, phone, priority, purchases, totalSpent, balance]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        phone: { type: string, description: Vacío sin teléfono. }
+        priority: { type: boolean }
+        purchases: { type: integer }
+        totalSpent: { $ref: '#/components/schemas/Money' }
+        balance: { $ref: '#/components/schemas/Money' }
+    CustomerDetail:
+      allOf:
+        - $ref: '#/components/schemas/Customer'
+        - type: object
+          required: [totals]
+          properties:
+            totals:
+              type: object
+              required: [purchased, paid, balance, profit]
+              properties:
+                purchased: { $ref: '#/components/schemas/Money' }
+                paid: { $ref: '#/components/schemas/Money' }
+                balance: { $ref: '#/components/schemas/Money' }
+                profit: { $ref: '#/components/schemas/Money' }
+
+    Purchase:
+      type: object
+      required: [id, code, purchaseDate, createdAt, archivedAt, archivedReason, isArchived, purchaseCost, acquisitionTransport, otherExpenses, notes, receivedPieces, soldPieces, damagedPieces, availablePieces, currentRevenue, collectedAmount, targetProfitAmount, estimatedUnitCost, baseRecommendedPrice, status]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, examples: [PAC-0003] }
+        purchaseDate: { type: string, format: date }
+        createdAt: { type: string, format: date-time }
+        archivedAt: { type: [string, 'null'], format: date-time }
+        archivedReason: { type: string }
+        isArchived: { type: boolean }
+        purchaseCost: { $ref: '#/components/schemas/Money' }
+        acquisitionTransport: { $ref: '#/components/schemas/Money' }
+        otherExpenses: { $ref: '#/components/schemas/Money' }
+        notes: { type: string }
+        receivedPieces: { type: integer }
+        soldPieces: { type: integer }
+        damagedPieces: { type: integer }
+        availablePieces: { type: integer }
+        currentRevenue: { $ref: '#/components/schemas/Money' }
+        collectedAmount: { $ref: '#/components/schemas/Money' }
+        targetProfitAmount: { $ref: '#/components/schemas/Money' }
+        estimatedUnitCost: { $ref: '#/components/schemas/Money' }
+        baseRecommendedPrice: { $ref: '#/components/schemas/Money' }
+        status: { type: string, enum: [En venta, Sin existencias, Sin inventario vendible, En archivo] }
+    PurchaseFinancials:
+      type: object
+      required: [investment, operatingExpenses, revenue, collected, pending, target, investmentRemaining, targetRemaining, cashResult, result, projectedProfit, requiredAveragePrice]
+      properties:
+        investment: { $ref: '#/components/schemas/Money' }
+        operatingExpenses: { $ref: '#/components/schemas/Money' }
+        revenue: { $ref: '#/components/schemas/Money' }
+        collected: { $ref: '#/components/schemas/Money' }
+        pending: { $ref: '#/components/schemas/Money' }
+        target: { $ref: '#/components/schemas/Money' }
+        investmentRemaining: { $ref: '#/components/schemas/Money' }
+        targetRemaining: { $ref: '#/components/schemas/Money' }
+        cashResult: { $ref: '#/components/schemas/Money' }
+        result: { $ref: '#/components/schemas/Money' }
+        projectedProfit: { $ref: '#/components/schemas/Money' }
+        requiredAveragePrice: { $ref: '#/components/schemas/Money' }
+    PurchaseWithFinancials:
+      allOf:
+        - $ref: '#/components/schemas/Purchase'
+        - type: object
+          required: [financials]
+          properties:
+            financials: { $ref: '#/components/schemas/PurchaseFinancials' }
+    PurchaseDetail:
+      allOf:
+        - $ref: '#/components/schemas/PurchaseWithFinancials'
+        - type: object
+          required: [inventory, otherExpenseItems]
+          properties:
+            inventory:
+              type: array
+              description: Todos los lotes de la compra, también agotados o inactivos.
+              items: { $ref: '#/components/schemas/BaleInventory' }
+            otherExpenseItems:
+              type: array
+              description: Puede estar vacío aunque `otherExpenses` sea mayor que cero (compras antiguas sin desglose).
+              items:
+                type: object
+                required: [id, baleId, concept, amount, sortOrder, createdAt]
+                properties:
+                  id: { type: string, format: uuid }
+                  baleId: { type: string, format: uuid }
+                  concept: { type: string }
+                  amount: { $ref: '#/components/schemas/Money' }
+                  sortOrder: { type: integer }
+                  createdAt: { type: string, format: date-time }
+
+    Category:
+      type: object
+      required: [id, name, isUserCreated, receivedPieces, availablePieces, prices]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        isUserCreated: { type: boolean }
+        receivedPieces: { type: integer }
+        availablePieces: { type: integer }
+        prices:
+          type: object
+          description: '`"0.00"` significa sin precio fijo.'
+          required: [economic, standard, premium]
+          properties:
+            economic: { $ref: '#/components/schemas/Money' }
+            standard: { $ref: '#/components/schemas/Money' }
+            premium: { $ref: '#/components/schemas/Money' }
+    BaleInventory:
+      type: object
+      required: [id, baleId, isActive, baleCode, categoryId, categoryName, receivedPieces, soldPieces, damagedPieces, availablePieces, priceLevel, customRecommendedPrice, targetProfitAmount, estimatedUnitCost, baseRecommendedPrice, recommendedUnitPrice]
+      properties:
+        id: { type: string, format: uuid }
+        baleId: { type: string, format: uuid }
+        isActive: { type: boolean, description: Falso también si la compra está archivada. }
+        baleCode: { type: string }
+        categoryId: { type: string, format: uuid }
+        categoryName: { type: string }
+        receivedPieces: { type: integer }
+        soldPieces: { type: integer }
+        damagedPieces: { type: integer }
+        availablePieces: { type: integer }
+        priceLevel: { $ref: '#/components/schemas/PriceLevel' }
+        customRecommendedPrice: { $ref: '#/components/schemas/Money' }
+        targetProfitAmount: { $ref: '#/components/schemas/Money' }
+        estimatedUnitCost: { $ref: '#/components/schemas/Money' }
+        baseRecommendedPrice: { $ref: '#/components/schemas/Money' }
+        recommendedUnitPrice: { $ref: '#/components/schemas/Money' }
+    DamagedProduct:
+      type: object
+      required: [id, isArchived, baleCode, category, quantity, reason, reportedAt]
+      properties:
+        id: { type: string, format: uuid }
+        isArchived: { type: boolean }
+        baleCode: { type: string }
+        category: { type: string }
+        quantity: { type: integer }
+        reason: { type: string }
+        reportedAt: { type: string, format: date-time }
+
+    Expense:
+      type: object
+      required: [id, concept, category, paymentMethod, notes, baleId, expenseDate, amount]
+      properties:
+        id: { type: string, format: uuid }
+        concept: { type: string }
+        category: { $ref: '#/components/schemas/ExpenseCategory' }
+        paymentMethod: { type: string, enum: [cash, transfer, card, other, unknown] }
+        notes: { type: string }
+        baleId: { type: [string, 'null'], format: uuid }
+        expenseDate: { type: string, format: date }
+        amount: { $ref: '#/components/schemas/Money' }
+    ExpenseSummary:
+      type: object
+      required: [month, spent, reserve, reserveRemaining, salesProfit, netResult, movementCount, monthlyExpenses]
+      properties:
+        month: { $ref: '#/components/schemas/Month' }
+        spent: { $ref: '#/components/schemas/Money' }
+        reserve: { $ref: '#/components/schemas/Money' }
+        reserveRemaining: { $ref: '#/components/schemas/Money' }
+        salesProfit: { $ref: '#/components/schemas/Money' }
+        netResult: { description: '`salesProfit - spent`', $ref: '#/components/schemas/Money' }
+        movementCount: { type: integer }
+        monthlyExpenses:
+          type: array
+          description: Metas vigentes y pausadas, de la más reciente a la más antigua.
+          items:
+            type: object
+            required: [id, concept, category, monthlyAmount, isActive]
+            properties:
+              id: { type: string, format: uuid }
+              concept: { type: string }
+              category: { $ref: '#/components/schemas/ExpenseCategory' }
+              monthlyAmount: { $ref: '#/components/schemas/Money' }
+              isActive: { type: boolean }
+    CashReconciliation:
+      type: object
+      required: [id, startDate, endDate, openingAmount, cashCollected, cashExpenses, otherIncome, otherOutflows, countedAmount, expectedAmount, difference, notes, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        openingAmount: { $ref: '#/components/schemas/Money' }
+        cashCollected: { $ref: '#/components/schemas/Money' }
+        cashExpenses: { $ref: '#/components/schemas/Money' }
+        otherIncome: { $ref: '#/components/schemas/Money' }
+        otherOutflows: { $ref: '#/components/schemas/Money' }
+        countedAmount: { $ref: '#/components/schemas/Money' }
+        expectedAmount: { $ref: '#/components/schemas/Money' }
+        difference: { $ref: '#/components/schemas/Money' }
+        notes: { type: string }
+        createdAt: { type: string, format: date-time }
+    DailySummary:
+      type: object
+      required: [id, date, salesTotal, cashTotal, transferTotal, cardTotal, otherTotal, piecesSold, damagedPieces, estimatedCost, estimatedProfit, expensesTotal, netResult, pendingDeliveries, ordersTotal, deliveryCostTotal, deliveryChargeTotal, pendingReceivables]
+      properties:
+        id: { type: string, format: uuid }
+        date: { type: string, format: date }
+        salesTotal: { description: Dinero cobrado ese día., $ref: '#/components/schemas/Money' }
+        cashTotal: { $ref: '#/components/schemas/Money' }
+        transferTotal: { $ref: '#/components/schemas/Money' }
+        cardTotal: { $ref: '#/components/schemas/Money' }
+        otherTotal: { $ref: '#/components/schemas/Money' }
+        piecesSold: { type: integer }
+        damagedPieces: { type: integer }
+        estimatedCost: { $ref: '#/components/schemas/Money' }
+        estimatedProfit: { $ref: '#/components/schemas/Money' }
+        expensesTotal: { $ref: '#/components/schemas/Money' }
+        netResult: { $ref: '#/components/schemas/Money' }
+        pendingDeliveries: { type: integer }
+        ordersTotal: { $ref: '#/components/schemas/Money' }
+        deliveryCostTotal: { $ref: '#/components/schemas/Money' }
+        deliveryChargeTotal: { $ref: '#/components/schemas/Money' }
+        pendingReceivables: { $ref: '#/components/schemas/Money' }
+    HistoryEntry:
+      type: object
+      required: [id, entityType, entityId, action, description, beforeState, afterState, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        entityType: { $ref: '#/components/schemas/HistoryEntityType' }
+        entityId: { type: string, format: uuid }
+        action: { type: string, examples: [archived, order_corrected] }
+        description: { type: string }
+        beforeState:
+          type: [object, 'null']
+          additionalProperties: true
+          description: JSON guardado por la base, con sus claves originales en snake_case.
+        afterState: { type: [object, 'null'], additionalProperties: true }
+        createdAt: { type: string, format: date-time }
