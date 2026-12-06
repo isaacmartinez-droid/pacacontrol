@@ -33,4 +33,10 @@ func (s *Server) registerRoutes(mux *http.ServeMux) {
 
 	// Escrituras (Fase 2). Todas pasan por idempotentWrite.
 	mux.HandleFunc("POST /v1/customers", s.createCustomer)
+
+	// Escrituras: ventas y clientes.
+
+	// Escrituras: compras, mermas, gastos y caja.
+
+	// Escrituras: configuración, categorías y onboarding.
 }
