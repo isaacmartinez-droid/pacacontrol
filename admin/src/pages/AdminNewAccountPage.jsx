@@ -1,9 +1,10 @@
-import { Check, CircleAlert, Clipboard, KeyRound, LoaderCircle, Send, UserPlus, XCircle } from 'lucide-react'
+import { Check, CircleAlert, Clipboard, KeyRound, LoaderCircle, MessageCircle, Send, UserPlus, XCircle } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getSupabaseClient } from '../../../src/lib/supabaseClient'
 import { LEGAL_TERMS_VERSION, PRIVACY_VERSION } from '../../../src/legal/legalContent'
 import { EmptyPanel, PageHeading, formatAdminDate } from '../components/AdminUi'
+import { normalizeWhatsappNumber, whatsappUrl } from '../../../src/utils/support'
 
 const initialForm = {
   ownerName: '', username: '', contactEmail: '', contactPhone: '',
@@ -22,7 +23,7 @@ function AdminNewAccountPage() {
   const activationUrl = useMemo(() => created && customerAppUrl
     ? `${customerAppUrl}/bienvenida/${encodeURIComponent(created.invitation_token)}` : '', [created, customerAppUrl])
   const invitationMessage = useMemo(() => created && activationUrl
-    ? `¡Tu espacio en ControlShop está listo para comenzar!\n\nHola, ${created.owner_name}. Hemos preparado tu acceso para que configures el sistema según tu negocio y tu forma de trabajar.\n\nActiva tu cuenta y crea tu contraseña desde este enlace seguro:\n${activationUrl}\n\nAl ingresar, te guiaremos paso a paso para definir tu negocio y adaptar la gestión de ventas, inventario y clientes.\n\nEste enlace es personal, vence ${formatAdminDate(created.expires_at)} y solo puede utilizarse una vez.`
+    ? `¡Tu espacio en ControlShop está listo para comenzar!\n\nHola, ${created.owner_name}.${created.service_plan === 'pilot_free' && created.trial_days > 0 ? ` Tienes ${created.trial_days} días de prueba gratis.` : ''} Hemos preparado tu acceso para que configures el sistema según tu negocio y tu forma de trabajar.\n\nActiva tu cuenta y crea tu contraseña desde este enlace seguro:\n${activationUrl}\n\nAl ingresar, te guiaremos paso a paso para definir tu negocio y adaptar la gestión de ventas, inventario y clientes.\n\nEste enlace es personal, vence ${formatAdminDate(created.expires_at)} y solo puede utilizarse una vez.`
     : '', [activationUrl, created])
 
   async function loadInvitations() {
@@ -38,6 +39,10 @@ function AdminNewAccountPage() {
   function update(field, value) {
     setForm((current) => {
       const next = { ...current, [field]: value }
+      // Mientras no se edite a mano, el usuario se sugiere con nombre.apellido.
+      if (field === 'ownerName' && (!current.username || current.username === suggestUsername(current.ownerName))) {
+        next.username = suggestUsername(value)
+      }
       if (field === 'servicePlan') next.trialDays = value === 'pilot_free' ? '15' : '0'
       return next
     })
@@ -67,6 +72,9 @@ function AdminNewAccountPage() {
       setCreated(data?.[0] ? {
         ...data[0],
         owner_name: form.ownerName.trim(),
+        contact_phone: form.contactPhone,
+        service_plan: form.servicePlan,
+        trial_days: Number(form.trialDays),
       } : null)
       setForm(initialForm)
       await loadInvitations()
@@ -123,15 +131,16 @@ function AdminNewAccountPage() {
           </div>
         </form>
 
-        <aside className="space-y-4">
+        <aside className="min-w-0 space-y-4">
           <section className={`rounded-2xl p-5 shadow-soft ring-1 ${created ? 'bg-emerald-50 ring-emerald-200' : 'bg-white ring-slate-100'}`}>
             {created ? <>
               <span className="grid size-11 place-items-center rounded-xl bg-emerald-100 text-emerald-700"><KeyRound size={21} /></span>
               <h2 className="mt-4 text-lg font-extrabold text-slate-950">Invitación creada</h2>
               <p className="mt-2 text-sm leading-6 text-slate-600">Comparte este mensaje de bienvenida. Por seguridad, el código completo no volverá a mostrarse.</p>
               <p className="mt-4 text-xs font-extrabold uppercase tracking-wide text-emerald-800">Mensaje listo para enviar</p>
-              <div className="mt-2 whitespace-pre-line break-words rounded-xl bg-white p-4 text-sm font-medium leading-6 text-slate-700 ring-1 ring-emerald-200">{invitationMessage}</div>
-              <button type="button" onClick={copyMessage} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 font-extrabold text-white hover:bg-emerald-800">{copied === 'message' ? <Check size={18} /> : <Send size={18} />}{copied === 'message' ? 'Mensaje copiado' : 'Copiar mensaje para el cliente'}</button>
+              <div className="mt-2 whitespace-pre-line rounded-xl bg-white p-4 [overflow-wrap:anywhere] text-sm font-medium leading-6 text-slate-700 ring-1 ring-emerald-200">{invitationMessage}</div>
+              {normalizeWhatsappNumber(created.contact_phone) && <a href={whatsappUrl(invitationMessage, created.contact_phone)} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 font-extrabold text-white hover:bg-emerald-800"><MessageCircle size={18} />Enviar por WhatsApp</a>}
+              <button type="button" onClick={copyMessage} className={`mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 font-extrabold ${normalizeWhatsappNumber(created.contact_phone) ? 'bg-white text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100' : 'bg-emerald-700 text-white hover:bg-emerald-800'}`}>{copied === 'message' ? <Check size={18} /> : <Send size={18} />}{copied === 'message' ? 'Mensaje copiado' : 'Copiar mensaje para el cliente'}</button>
               <button type="button" onClick={copyLink} className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 font-extrabold text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100">{copied === 'link' ? <Check size={18} /> : <Clipboard size={18} />}{copied === 'link' ? 'Enlace copiado' : 'Copiar solo el enlace'}</button>
               <p className="mt-3 text-xs font-bold text-emerald-800">Usuario: {created.username} · vence {formatAdminDate(created.expires_at)}</p>
             </> : <EmptyPanel title="El enlace aparecerá aquí" description="Compártelo directamente con la persona responsable por un canal confiable." />}
@@ -170,3 +179,8 @@ function normalizeUsername(value) {
 }
 
 export default AdminNewAccountPage
+
+function suggestUsername(ownerName) {
+  const words = String(ownerName ?? '').trim().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, '').split(/\s+/).filter(Boolean)
+  return words.length >= 2 ? `${words[0]}.${words[words.length >= 4 ? 2 : 1]}` : ''
+}

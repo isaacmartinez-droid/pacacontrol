@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BarChart3, Bell, ChevronRight, CircleAlert, Compass, FileText, History, LoaderCircle, LogOut, PackageSearch, PackageX, ReceiptText, SlidersHorizontal, Users, Wallet } from 'lucide-react'
+import { BarChart3, Bell, ChevronRight, CircleAlert, Compass, FileText, History, LoaderCircle, MessageCircle, LogOut, PackageSearch, PackageX, ReceiptText, SlidersHorizontal, Users, Wallet } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
 import { useAuth } from '../context/AuthContext'
@@ -7,6 +7,7 @@ import { useAlerts } from '../context/AlertsContext'
 import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms } from '../utils/businessProfile'
 import { friendlyErrorMessage } from '../utils/errorMessages'
+import { SUPPORT_WHATSAPP_DISPLAY, whatsappUrl } from '../utils/support'
 
 // Agrupado por tema. En el teléfono Clientes no está en la barra inferior: va primero.
 const groups = (terms) => [
@@ -37,6 +38,7 @@ const groups = (terms) => [
       { title: 'Alertas', description: 'Avisos y sus límites', to: '/alertas', icon: Bell, badge: 'alerts' },
       { title: 'Historial de cambios', description: `${terms.purchasePlural} en archivo y correcciones`, to: '/historial', icon: History },
       { title: 'Ajustes', description: 'Nombre, categorías y forma de trabajar', to: '/ajustes', icon: SlidersHorizontal },
+      { title: 'Ayuda por WhatsApp', description: `Escríbenos al ${SUPPORT_WHATSAPP_DISPLAY}`, href: whatsappUrl('Hola, necesito ayuda con ControlShop.'), icon: MessageCircle },
       { title: 'Primeros pasos', description: 'Guía para registrar, vender y controlar', to: '/primeros-pasos', icon: Compass },
       { title: 'Términos y privacidad', description: 'Condiciones de uso y tus datos', to: '/legal', icon: FileText },
     ],
@@ -76,8 +78,8 @@ function MorePage() {
                   const Icon = item.icon
                   const count = item.badge === 'alerts' ? unreadCount : 0
                   return (
-                    <li key={item.to}>
-                      <Link to={item.to} className="summary-card flex min-h-[4.25rem] items-center gap-3 px-4 py-3 hover:bg-[#fbfcfd]">
+                    <li key={item.to ?? item.href}>
+                      <ItemLink item={item} className="summary-card flex min-h-[4.25rem] items-center gap-3 px-4 py-3 hover:bg-[#fbfcfd]">
                         <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-cs-accent-soft text-cs-on-accent-soft"><Icon aria-hidden="true" size={20} /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[15px] font-bold leading-6">{item.title}</span>
@@ -85,7 +87,7 @@ function MorePage() {
                         </span>
                         {count > 0 && <span className="rounded-full bg-cs-danger px-2 py-0.5 text-xs font-bold tabular-nums text-white">{count}<span className="sr-only"> sin leer</span></span>}
                         <ChevronRight aria-hidden="true" className="shrink-0 text-cs-line-strong" size={18} />
-                      </Link>
+                      </ItemLink>
                     </li>
                   )
                 })}
@@ -112,3 +114,9 @@ function MorePage() {
 }
 
 export default MorePage
+
+// Los enlaces externos (WhatsApp) se abren aparte; los internos usan el router.
+function ItemLink({ item, className, children }) {
+  if (item.href) return <a href={item.href} target="_blank" rel="noreferrer" className={className}>{children}</a>
+  return <Link to={item.to} className={className}>{children}</Link>
+}

@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Boxes, CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, ReceiptText, TrendingUp, UserPlus, Wallet } from 'lucide-react'
+import { Boxes, CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, MessageCircle, ReceiptText, TrendingUp, UserPlus, Wallet } from 'lucide-react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { BrandWordmark } from '../components/common/BrandLogo'
 import { useAuth } from '../context/AuthContext'
 import { friendlyErrorMessage } from '../utils/errorMessages'
+import { whatsappUrl } from '../utils/support'
 
 function AuthPage() {
   const { isConfigured, isLoading, isProfileLoading, isPublicSignupEnabled, requiresSignupAccessCode, signIn, signUp, user } = useAuth()
@@ -119,6 +120,7 @@ function AuthPage() {
                       {showRecoveryHelp && (
                         <p id="password-recovery-help" className="rounded-2xl bg-cs-sunken p-4 text-sm leading-6 text-cs-muted">
                           Pide a quien te dio acceso a ControlShop un <strong className="font-bold text-cs-ink">enlace para crear una contraseña nueva</strong>. Lo abres en este teléfono o computadora, escribes la nueva y entras. Tus datos no se pierden.
+                          <a href={whatsappUrl('Hola, olvidé mi contraseña de ControlShop. ¿Me pueden enviar un enlace para crear una nueva?')} target="_blank" rel="noreferrer" className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-cs-surface font-bold text-cs-accent ring-1 ring-cs-line hover:bg-cs-accent-soft"><MessageCircle aria-hidden="true" size={18} />Pedirlo por WhatsApp</a>
                         </p>
                       )}
                     </div>

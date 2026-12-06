@@ -54,7 +54,7 @@ function PasswordResetPanel({ account, onCreated }) {
       {created && message ? (
         <div className="mt-4 rounded-xl bg-emerald-50 p-4 ring-1 ring-emerald-200">
           <p className="text-xs font-extrabold uppercase tracking-wide text-emerald-800">Mensaje listo para enviar</p>
-          <div className="mt-2 whitespace-pre-line break-words rounded-xl bg-white p-4 text-sm font-medium leading-6 text-slate-700 ring-1 ring-emerald-200">{message}</div>
+          <div className="mt-2 whitespace-pre-line rounded-xl [overflow-wrap:anywhere] bg-white p-4 text-sm font-medium leading-6 text-slate-700 ring-1 ring-emerald-200">{message}</div>
           <button type="button" onClick={() => copy('message', message)} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 font-extrabold text-white hover:bg-emerald-800">{copied === 'message' ? <Check size={18} /> : <Send size={18} />}{copied === 'message' ? 'Mensaje copiado' : 'Copiar mensaje para el cliente'}</button>
           <button type="button" onClick={() => copy('link', resetUrl)} className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 font-extrabold text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100">{copied === 'link' ? <Check size={18} /> : <Clipboard size={18} />}{copied === 'link' ? 'Enlace copiado' : 'Copiar solo el enlace'}</button>
           <p className="mt-3 text-xs font-bold text-emerald-800">Por seguridad, este enlace no volverá a mostrarse. Si se pierde, crea otro.</p>

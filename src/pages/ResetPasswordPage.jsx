@@ -1,9 +1,10 @@
-import { CircleAlert, Eye, EyeOff, KeyRound, LoaderCircle } from 'lucide-react'
+import { CircleAlert, Eye, EyeOff, KeyRound, LoaderCircle, MessageCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BrandWordmark } from '../components/common/BrandLogo'
 import { useAuth } from '../context/AuthContext'
 import { invokeAccountAccess } from '../lib/accountAccessApi'
+import { whatsappUrl } from '../utils/support'
 import { friendlyErrorMessage } from '../utils/errorMessages'
 
 function ResetPasswordPage() {
@@ -78,7 +79,7 @@ function ResetPasswordPage() {
         {isInvalid && (
           <div className="text-center">
             <p role="alert" className="mt-2 text-[15px] leading-6 text-cs-muted">{error}</p>
-            <p className="mt-3 text-[15px] leading-6 text-cs-muted">Pide un enlace nuevo a quien te dio acceso a ControlShop.</p>
+            <a href={whatsappUrl('Hola, mi enlace para crear una nueva contraseña de ControlShop no funciona. ¿Me envían otro?')} target="_blank" rel="noreferrer" className="mt-5 flex min-h-[3.25rem] w-full items-center justify-center gap-2 rounded-2xl font-extrabold text-cs-accent ring-1 ring-cs-line hover:bg-cs-accent-soft"><MessageCircle aria-hidden="true" size={19} />Pedir otro por WhatsApp</a>
             <Link to="/acceder" className="auth-primary mt-6 flex min-h-[3.25rem] w-full items-center justify-center rounded-2xl bg-cs-accent px-5 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover">Ir al inicio de sesión</Link>
           </div>
         )}
