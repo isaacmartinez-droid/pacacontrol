@@ -34,6 +34,7 @@ import EditCustomerPage from './pages/EditCustomerPage'
 import EditSalePage from './pages/EditSalePage'
 import ActivateAccountPage from './pages/ActivateAccountPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
+import LegacyExportPage from './pages/LegacyExportPage'
 import GettingStartedPage from './pages/GettingStartedPage'
 import ProductIntroductionPage from './pages/ProductIntroductionPage'
 
@@ -56,6 +57,7 @@ function App() {
       <Route path="bienvenida/:token" element={<ActivateAccountPage />} />
       <Route path="activar" element={<ActivateAccountPage />} />
       <Route path="restablecer/:token" element={<ResetPasswordPage />} />
+      <Route path="traer-datos" element={<LegacyExportPage />} />
       <Route path="legal" element={<LegalPage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<BusinessAccountRoute />}>
