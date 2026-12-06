@@ -72,6 +72,9 @@ export function calculateDashboardFinancials(data, period = 'month', now = new D
 
   return {
     ordersCount: periodSales.length,
+    // Ganancia estimada = suma de las ventas (antes de gastos generales).
+    // Resultado neto = esa ganancia menos los gastos registrados del periodo.
+    grossResult,
     netResult: grossResult - operatingExpenses,
     collected,
     receivables,

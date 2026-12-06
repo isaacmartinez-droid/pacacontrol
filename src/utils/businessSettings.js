@@ -1,7 +1,7 @@
 import { defaultPricingRules, normalizePricingRules } from './pricing.js'
 
 export const dashboardKpiOptions = [
-  { id: 'netResult', label: 'Ganancia o pérdida neta' },
+  { id: 'netResult', label: 'Resultado neto (después de gastos)' },
   { id: 'collected', label: 'Dinero cobrado' },
   { id: 'receivables', label: 'Dinero por cobrar' },
   { id: 'baleInvestment', label: 'Inversión de la compra seleccionada' },

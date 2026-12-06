@@ -16,6 +16,8 @@ test('todos los KPI de movimiento filtran hoy, semana y mes con límites de Nica
     const result = calculateDashboardFinancials(data, period, new Date('2026-09-17T18:00:00Z'))
     assert.equal(result.ordersTotal, count * 100, period)
     assert.equal(result.operatingExpenses, count * 7, period)
+    // Ganancia estimada = suma de las ventas; resultado neto = menos gastos.
+    assert.equal(result.grossResult, count * 40, period)
     assert.equal(result.netResult, count * 33, period)
     assert.equal(result.collected, count * 65, period)
     assert.equal(result.cashCollected, count * 25, period)
@@ -110,6 +112,7 @@ test('separa resultado del período, cobros reales y cuentas por cobrar', () => 
 
   assert.deepEqual(calculateDashboardFinancials(data, 'month', new Date('2026-09-10T18:00:00Z')), {
     ordersCount: 1,
+    grossResult: 100,
     netResult: 80,
     collected: 100,
     receivables: 200,
@@ -144,3 +147,4 @@ test('ventas de la semana por día comparan con la semana anterior hasta hoy', a
   assert.equal(Math.round(week.change * 100), 1586)
   assert.equal(calculateWeekSales([], now).change, null)
 })
+

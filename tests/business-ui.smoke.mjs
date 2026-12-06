@@ -374,6 +374,15 @@ try {
   assert.equal(commitments[0].monthly_amount, 700)
   console.log('OK: registra gasto real y crea/corrige presupuesto mensual por separado.')
 
+  // Inicio: la ganancia estimada es la de las ventas; el resultado después de gastos va aparte.
+  await page.goto(origin + '/')
+  await page.getByText(/^Ganancia estimada C\$/).first().waitFor()
+  await page.getByText(/^Después de gastos del día \(C\$200\)/).waitFor()
+  await page.screenshot({ path: process.env.PACA_SHOT_DIR ? process.env.PACA_SHOT_DIR + '/inicio-ganancia.png' : undefined })
+  console.log('OK: el inicio separa la ganancia estimada de las ventas y el resultado después de gastos.')
+  await page.goto(origin + '/gastos')
+  await page.getByText('Bolsas de prueba', { exact: true }).waitFor()
+
   await page.getByRole('button', { name: 'Editar gasto', exact: true }).click()
   await page.getByLabel('Monto en córdobas').fill('150')
   await page.getByRole('button', { name: 'Cancelar edición del gasto' }).click()

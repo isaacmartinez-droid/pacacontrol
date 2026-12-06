@@ -72,7 +72,8 @@ function DashboardPage() {
                 <span className="text-[13px] font-semibold text-cs-on-panel-muted">{today.ordersCount} {today.ordersCount === 1 ? 'venta' : 'ventas'}</span>
               </div>
               <FitAmount as="p" minSize={20} className="mt-2 text-[2.5rem] font-extrabold leading-[2.75rem] tracking-tight tabular-nums">{formatCurrency(today.ordersTotal)}</FitAmount>
-              <p className="mt-1.5 text-[13px] font-semibold text-cs-on-panel-muted">Ganancia estimada {today.netResult < 0 ? '−' : ''}{formatCurrency(Math.abs(today.netResult))} · cobraste {formatCurrency(today.collected)}</p>
+              <p className="mt-1.5 text-[13px] font-semibold text-cs-on-panel-muted">Ganancia estimada {signedAmount(today.grossResult)} · cobraste {formatCurrency(today.collected)}</p>
+              {today.operatingExpenses > 0 && <p className="text-[13px] font-semibold text-cs-on-panel-muted">Después de gastos del día ({formatCurrency(today.operatingExpenses)}): {signedAmount(today.netResult)}{today.netResult < 0 ? ' · Pérdida' : ''}</p>}
               <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-white/10">
                 {[['Esta semana', week], ['Este mes', month]].map(([label, values]) => (
                   <div key={label} className="min-w-0 bg-cs-panel/60 px-4 py-3">
@@ -217,4 +218,8 @@ function getFirstName(user) {
   const username = user?.user_metadata?.username ?? user?.email?.split('@')[0] ?? ''
   const firstName = username.split('.')[0].trim()
   return firstName ? firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase() : ''
+}
+
+function signedAmount(value) {
+  return `${value < 0 ? '−' : ''}${formatCurrency(Math.abs(value))}`
 }
