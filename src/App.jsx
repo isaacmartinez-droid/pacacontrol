@@ -1,39 +1,43 @@
+import { useEffect } from 'react'
 import { Outlet, Route, Routes } from 'react-router-dom'
 import ProtectedRoute from './components/auth/ProtectedRoute'
 import BusinessAccountRoute from './components/auth/BusinessAccountRoute'
 import BusinessOnboardingGate from './components/auth/BusinessOnboardingGate'
 import AppShell from './components/layout/AppShell'
 import ScrollManager from './components/layout/ScrollManager'
+import lazyPage from './components/layout/lazyPage'
 import { AlertsProvider } from './context/AlertsContext'
 import { PacaDataProvider } from './context/PacaDataContext'
-import AuthPage from './pages/AuthPage'
-import BalesPage from './pages/BalesPage'
-import CustomersPage from './pages/CustomersPage'
-import CustomerDetailPage from './pages/CustomerDetailPage'
-import DamagedProductsPage from './pages/DamagedProductsPage'
 import DashboardPage from './pages/DashboardPage'
-import ExpensesPage from './pages/ExpensesPage'
-import CashReconciliationPage from './pages/CashReconciliationPage'
-import HistoryPage from './pages/HistoryPage'
-import InventoryPage from './pages/InventoryPage'
-import LegalPage from './pages/LegalPage'
-import MorePage from './pages/MorePage'
-import NewBalePage from './pages/NewBalePage'
-import NewCustomerPage from './pages/NewCustomerPage'
-import NewSalePage from './pages/NewSalePage'
-import NotFoundPage from './pages/NotFoundPage'
-import ReportsPage from './pages/ReportsPage'
-import SalesPage from './pages/SalesPage'
-import AlertsPage from './pages/AlertsPage'
-import BusinessPreferencesPage from './pages/BusinessPreferencesPage'
-import SettingsPage from './pages/SettingsPage'
-import BusinessOnboardingPage from './pages/BusinessOnboardingPage'
-import EditBalePage from './pages/EditBalePage'
-import EditCustomerPage from './pages/EditCustomerPage'
-import EditSalePage from './pages/EditSalePage'
-import ActivateAccountPage from './pages/ActivateAccountPage'
-import GettingStartedPage from './pages/GettingStartedPage'
-import ProductIntroductionPage from './pages/ProductIntroductionPage'
+
+// Inicio va en el archivo principal; las demás se descargan al abrirlas.
+const AuthPage = lazyPage(() => import('./pages/AuthPage'))
+const BalesPage = lazyPage(() => import('./pages/BalesPage'))
+const CustomersPage = lazyPage(() => import('./pages/CustomersPage'))
+const CustomerDetailPage = lazyPage(() => import('./pages/CustomerDetailPage'))
+const DamagedProductsPage = lazyPage(() => import('./pages/DamagedProductsPage'))
+const ExpensesPage = lazyPage(() => import('./pages/ExpensesPage'))
+const CashReconciliationPage = lazyPage(() => import('./pages/CashReconciliationPage'))
+const HistoryPage = lazyPage(() => import('./pages/HistoryPage'))
+const InventoryPage = lazyPage(() => import('./pages/InventoryPage'))
+const LegalPage = lazyPage(() => import('./pages/LegalPage'))
+const MorePage = lazyPage(() => import('./pages/MorePage'))
+const NewBalePage = lazyPage(() => import('./pages/NewBalePage'))
+const NewCustomerPage = lazyPage(() => import('./pages/NewCustomerPage'))
+const NewSalePage = lazyPage(() => import('./pages/NewSalePage'))
+const NotFoundPage = lazyPage(() => import('./pages/NotFoundPage'))
+const ReportsPage = lazyPage(() => import('./pages/ReportsPage'))
+const SalesPage = lazyPage(() => import('./pages/SalesPage'))
+const AlertsPage = lazyPage(() => import('./pages/AlertsPage'))
+const BusinessPreferencesPage = lazyPage(() => import('./pages/BusinessPreferencesPage'))
+const SettingsPage = lazyPage(() => import('./pages/SettingsPage'))
+const BusinessOnboardingPage = lazyPage(() => import('./pages/BusinessOnboardingPage'))
+const EditBalePage = lazyPage(() => import('./pages/EditBalePage'))
+const EditCustomerPage = lazyPage(() => import('./pages/EditCustomerPage'))
+const EditSalePage = lazyPage(() => import('./pages/EditSalePage'))
+const ActivateAccountPage = lazyPage(() => import('./pages/ActivateAccountPage'))
+const GettingStartedPage = lazyPage(() => import('./pages/GettingStartedPage'))
+const ProductIntroductionPage = lazyPage(() => import('./pages/ProductIntroductionPage'))
 
 function StoreDataShell() {
   return (
@@ -44,6 +48,15 @@ function StoreDataShell() {
 }
 
 function StoreShell() {
+  // Con la app ya en pantalla, deja lista la venta para abrirla al instante.
+  useEffect(() => {
+    if (navigator.connection?.saveData) return undefined
+    const timer = window.setTimeout(() => {
+      NewSalePage.preload().catch(() => {})
+      SalesPage.preload().catch(() => {})
+    }, 2000)
+    return () => window.clearTimeout(timer)
+  }, [])
   return <AlertsProvider><AppShell /></AlertsProvider>
 }
 

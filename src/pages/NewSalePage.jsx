@@ -11,18 +11,12 @@ import { formatCurrency } from '../utils/currency'
 import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms, inventoryQuantityLabel } from '../utils/businessProfile'
 import { closeKeyboardOnEnter } from '../utils/touch'
+import { paymentMethods } from '../utils/paymentMethods'
 import { summarizePriceLines } from '../utils/pricing'
 import { useFieldError } from '../hooks/useFieldError'
 import { useFormDraft, useSavedDraft } from '../hooks/useFormDraft'
 import { useSaleForm } from '../hooks/useSaleForm'
 import { isSaleDraft, saleHasContent } from '../lib/formDrafts'
-
-export const paymentMethods = [
-  { id: 'cash', label: 'Efectivo' },
-  { id: 'transfer', label: 'Transferencia' },
-  { id: 'card', label: 'Tarjeta' },
-  { id: 'other', label: 'Otro' },
-]
 
 const blankPriceLine = (unitPrice = '') => ({ id: crypto.randomUUID(), quantity: 1, unitPrice })
 const blankItem = (categoryId = '') => ({ id: crypto.randomUUID(), categoryId, baleInventoryId: '', priceLines: [blankPriceLine()] })

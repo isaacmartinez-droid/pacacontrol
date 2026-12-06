@@ -9,7 +9,7 @@ import { usePacaData } from '../context/PacaDataContext'
 import { useCustomer, useCustomerSales } from '../hooks/useCustomers'
 import { useSaleActions } from '../hooks/useSaleActions'
 import { formatCurrency } from '../utils/currency'
-import { paymentMethods } from './NewSalePage'
+import { paymentMethods } from '../utils/paymentMethods'
 import { getBusinessTerms, inventoryQuantityLabel } from '../utils/businessProfile'
 
 const methodName = (id) => paymentMethods.find((method) => method.id === id)?.label ?? 'Sin registrar'
