@@ -8,6 +8,7 @@ import { getBusinessTerms } from '../utils/businessProfile'
 import { formatCurrency } from '../utils/currency'
 import { summarizePriceLines } from '../utils/pricing'
 import { Card, Field, MoneyField, QuantityStepper, Segmented, StickySubmit, SummaryRow } from '../components/sales/SaleFormParts'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 const blankLine = (unitPrice = '') => ({ id: crypto.randomUUID(), quantity: 1, unitPrice })
 const blankItem = (categoryId = '') => ({ id: crypto.randomUUID(), categoryId, baleInventoryId: '', priceLines: [blankLine()] })
@@ -136,7 +137,7 @@ export default function EditSalePage() {
         notes: form.notes,
       })
       navigate('/ventas', { replace: true })
-    } catch (error) { setMessage(error.message || 'No fue posible editar el pedido.') }
+    } catch (error) { setMessage(friendlyErrorMessage(error, 'No fue posible editar el pedido.')) }
     finally { setIsSaving(false) }
   }
 

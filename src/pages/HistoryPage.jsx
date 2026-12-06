@@ -7,6 +7,7 @@ import { formatCurrency } from '../utils/currency'
 import { formatBusinessDateTime } from '../utils/dates'
 import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms } from '../utils/businessProfile'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 const PAGE_SIZE = 20
 export default function HistoryPage() {
@@ -32,7 +33,7 @@ export default function HistoryPage() {
         const result = await query.order('created_at', { ascending: false }).order('id').range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
         if (result.error) throw result.error
         if (!cancelled) { setRows(result.data); setCount(result.count ?? 0) }
-      } catch (failure) { if (!cancelled) setError(failure.message || 'No fue posible cargar el historial.') }
+      } catch (failure) { if (!cancelled) setError(friendlyErrorMessage(failure, 'No fue posible cargar el historial.')) }
       finally { if (!cancelled) setLoading(false) }
     }
     fetchHistory()

@@ -9,6 +9,7 @@ import { getBusinessTerms, inventoryQuantityLabel } from '../utils/businessProfi
 import { summarizePriceLines } from '../utils/pricing'
 import { pickOldestInventory } from '../utils/baleFinancials'
 import { Card, Field, MoneyField, QuantityStepper, Segmented, StickySubmit, SummaryRow } from '../components/sales/SaleFormParts'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 export const paymentMethods = [
   { id: 'cash', label: 'Efectivo' },
@@ -206,7 +207,7 @@ function NewSalePage() {
         estimatedProfit,
       })
     } catch (saveError) {
-      setFormError(saveError.message || 'No fue posible registrar la venta.')
+      setFormError(friendlyErrorMessage(saveError, 'No fue posible registrar la venta.'))
     } finally {
       setIsSaving(false)
     }

@@ -4,6 +4,7 @@ import { usePacaData } from './PacaDataContext'
 import { buildAlerts, normalizeAlertSettings, parseAlertPreferences, reconcileAlertReads } from '../utils/alerts'
 import { syncDevicePushSettings } from '../lib/devicePush'
 import { getSupabaseClient } from '../lib/supabaseClient'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 const AlertsContext = createContext(null)
 
@@ -86,7 +87,7 @@ function AccountAlertsProvider({ userId, children }) {
     try {
       await syncDevicePushSettings(getSupabaseClient(), userId, normalized)
       return {}
-    } catch (error) { return { error: error.message } }
+    } catch (error) { return { error: friendlyErrorMessage(error) } }
   }, [userId])
 
   const value = {

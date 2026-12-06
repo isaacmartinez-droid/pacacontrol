@@ -5,6 +5,7 @@ import PageHeader from '../components/common/PageHeader'
 import CustomerFormFields from '../components/customers/CustomerFormFields'
 import { Card, StickySubmit } from '../components/sales/SaleFormParts'
 import { usePacaData } from '../context/PacaDataContext'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 function NewCustomerPage() {
   const { createCustomer } = usePacaData()
@@ -34,7 +35,7 @@ function NewCustomerPage() {
       const customer = await createCustomer({ ...form, name })
       setCreatedCustomer(customer)
     } catch (error) {
-      setFormError(error.message || 'No fue posible registrar el cliente.')
+      setFormError(friendlyErrorMessage(error, 'No fue posible registrar el cliente.'))
     } finally {
       setIsSaving(false)
     }

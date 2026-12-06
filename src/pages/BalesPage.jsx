@@ -9,6 +9,7 @@ import { formatCurrency } from '../utils/currency'
 import { formatShortDate } from '../utils/dates'
 import { getPricingLevel } from '../utils/pricing'
 import { getBusinessTerms, inventoryQuantityLabel } from '../utils/businessProfile'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 const signedMoney = (value) => `${value < 0 ? '−' : ''}${formatCurrency(Math.abs(value))}`
 const percentValue = (ratio) => Math.round(Math.max(0, Math.min(1, ratio)) * 100)
@@ -39,7 +40,7 @@ export default function BalesPage() {
     try {
       await archiveBale(bale.id, !bale.isArchived)
       setParams(bale.isArchived ? { paca: bale.id } : {})
-    } catch (error) { setMessage(error.message || 'No fue posible cambiar el estado del registro.') }
+    } catch (error) { setMessage(friendlyErrorMessage(error, 'No fue posible cambiar el estado del registro.')) }
     finally { setSaving(false) }
   }
 

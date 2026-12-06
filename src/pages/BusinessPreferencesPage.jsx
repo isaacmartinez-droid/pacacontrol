@@ -7,6 +7,7 @@ import { normalizeBusinessSettings } from '../utils/businessSettings'
 import { recordedCategories, lastRecordedOperations } from '../utils/recordedPreferences'
 import { formatCurrency } from '../utils/currency'
 import { getBusinessTerms } from '../utils/businessProfile'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 const tabs = (terms) => [
   { id: 'prices', label: 'Precios', icon: BadgeDollarSign },
@@ -67,7 +68,7 @@ function BusinessPreferencesPage() {
       await createCategory(categoryName)
       setCategoryName('')
       setMessage({ type: 'success', text: 'Categoría agregada. No se creó inventario ni una compra.' })
-    } catch (error) { setMessage({ type: 'error', text: error.message }) }
+    } catch (error) { setMessage({ type: 'error', text: friendlyErrorMessage(error) }) }
     finally { setAddingCategory(false) }
   }
 
@@ -122,7 +123,7 @@ function BusinessPreferencesPage() {
       }
       setMessage({ type: 'success', text: 'Preferencias guardadas correctamente.' })
     } catch (error) {
-      setMessage({ type: 'error', text: error.message || 'No fue posible guardar las preferencias.' })
+      setMessage({ type: 'error', text: friendlyErrorMessage(error, 'No fue posible guardar las preferencias.') })
     } finally {
       setIsSaving(false)
     }

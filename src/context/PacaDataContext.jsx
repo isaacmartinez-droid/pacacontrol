@@ -12,6 +12,7 @@ import {
 } from '../utils/businessSettings'
 import { mapBusinessProfile, mapBusinessTemplate, normalizeBusinessVocabulary } from '../utils/businessProfile'
 import { businessOnboardingSubmission, onboardingDraftForStorage } from '../utils/businessOnboarding'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 const PacaDataContext = createContext(null)
 
@@ -279,7 +280,7 @@ function AccountPacaDataProvider({ userId, children }) {
       })
     } catch (error) {
       if (requestId === latestRequest.current) {
-        setState((current) => ({ ...current, isLoading: false, error: error.message || 'No fue posible actualizar los datos.' }))
+        setState((current) => ({ ...current, isLoading: false, error: friendlyErrorMessage(error, 'No fue posible actualizar los datos.') }))
       }
     } finally {
       pendingRequests.current -= 1

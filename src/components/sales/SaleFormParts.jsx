@@ -31,13 +31,19 @@ export function Field({ label, children }) {
   return <label className="block text-[13px] font-semibold text-cs-muted"><span className="mb-1.5 block">{label}</span>{children}</label>
 }
 
-export function MoneyField({ label, min = 0, value, onChange, required = false }) {
+// Tope por campo: muy por encima de cualquier monto de un negocio pequeño y
+// lejos del límite de la base (numeric(12,2)), para que las sumas no desborden.
+export const MAX_MONEY_AMOUNT = 99999999.99
+
+export function MoneyField({ label, min = 0, max = MAX_MONEY_AMOUNT, value, onChange, required = false }) {
+  const tooLarge = Number(value) > max
   return (
     <Field label={label}>
       <div className="relative">
         <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-[15px] font-bold text-cs-muted">C$</span>
-        <input type="number" min={min} step="0.01" inputMode="decimal" required={required} value={value} onChange={(event) => onChange(event.target.value)} className="auth-input auth-input--money text-[17px] font-extrabold" />
+        <input type="number" min={min} max={max} step="0.01" inputMode="decimal" required={required} value={value} aria-invalid={tooLarge || undefined} onChange={(event) => onChange(event.target.value)} className="auth-input auth-input--money text-[17px] font-extrabold" />
       </div>
+      {tooLarge && <span role="alert" className="mt-1.5 block text-[13px] font-semibold text-cs-danger">El monto máximo es C$99,999,999.99.</span>}
     </Field>
   )
 }

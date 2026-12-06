@@ -9,6 +9,7 @@ import { formatCurrency } from '../utils/currency'
 import { getBusinessDateKey } from '../utils/dashboardFinancials'
 import { expenseCategories, summarizeExpenses } from '../utils/expensePlanning'
 import { getBusinessTerms } from '../utils/businessProfile'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 const today = () => getBusinessDateKey(new Date())
 const initialExpense = () => ({ concept: '', amount: '', expenseDate: today(), category: 'supplies', paymentMethod: 'cash', baleId: '', notes: '' })
@@ -39,7 +40,7 @@ export default function ExpensesPage() {
       setMonth(form.expenseDate.slice(0, 7))
       setForm(initialExpense())
       setMessage(form.id ? 'Gasto corregido. Los reportes y el historial se actualizaron.' : 'Gasto registrado. Ya se descontó del resultado del mes.')
-    } catch (error) { setMessage(error.message || 'No fue posible guardar el gasto.') }
+    } catch (error) { setMessage(friendlyErrorMessage(error, 'No fue posible guardar el gasto.')) }
     finally { setSaving('') }
   }
 
@@ -52,7 +53,7 @@ export default function ExpensesPage() {
       await saveMonthlyExpense({ ...commitment, monthlyAmount: Number(commitment.monthlyAmount) })
       setCommitment({ concept: '', category: 'utilities', monthlyAmount: '' })
       setMessage('Meta mensual guardada. No genera un gasto hasta que registres el pago real.')
-    } catch (error) { setMessage(error.message || 'No fue posible guardar la meta mensual.') }
+    } catch (error) { setMessage(friendlyErrorMessage(error, 'No fue posible guardar la meta mensual.')) }
     finally { setSaving('') }
   }
 
@@ -60,7 +61,7 @@ export default function ExpensesPage() {
     setSaving(item.id)
     setMessage('')
     try { await setMonthlyExpenseActive(item.id, !item.isActive) }
-    catch (error) { setMessage(error.message || 'No fue posible cambiar la meta.') }
+    catch (error) { setMessage(friendlyErrorMessage(error, 'No fue posible cambiar la meta.')) }
     finally { setSaving('') }
   }
 

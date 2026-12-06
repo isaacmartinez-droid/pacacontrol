@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useAlerts } from '../../context/AlertsContext'
 import { getSupabaseClient } from '../../lib/supabaseClient'
 import { disableDevicePush, enableDevicePush, getDevicePushErrorMessage, pushAvailability, readPushBinding, testLocalDeviceNotification } from '../../lib/devicePush'
+import { friendlyErrorMessage } from '../../utils/errorMessages'
 
 export default function DevicePushSettings() {
   const { user } = useAuth()
@@ -94,7 +95,7 @@ export default function DevicePushSettings() {
       const result = await response.json()
       if (!response.ok) throw new Error(result.error)
       setMessage('Prueba enviada desde el servidor. Si no aparece, revisa los permisos y el modo No molestar del dispositivo.')
-    } catch (error) { setMessage(error.message || 'No se pudo enviar la prueba.') }
+    } catch (error) { setMessage(friendlyErrorMessage(error, 'No se pudo enviar la prueba.')) }
     finally { setBusy(false) }
   }
 

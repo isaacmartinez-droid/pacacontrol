@@ -4,6 +4,7 @@ import PageHeader from '../components/common/PageHeader'
 import { Card, Field, QuantityStepper, Segmented } from '../components/sales/SaleFormParts'
 import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms, inventoryQuantityLabel } from '../utils/businessProfile'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 function DamagedProductsPage() {
   const { data, registerDamage } = usePacaData()
@@ -38,7 +39,7 @@ function DamagedProductsPage() {
       setQuantity(1)
       setReason('')
     } catch (submitError) {
-      setError(submitError.message || 'No fue posible registrar el daño.')
+      setError(friendlyErrorMessage(submitError, 'No fue posible registrar el daño.'))
     } finally {
       setSaving(false)
     }

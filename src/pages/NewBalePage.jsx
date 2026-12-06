@@ -14,6 +14,7 @@ import {
   DEFAULT_TARGET_PROFIT,
   inventoryPricingLevels as pricingLevels,
 } from '../utils/pricing'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 const clean = (value) => value.trim().replace(/\s+/g, ' ')
 const blankEntry = () => ({
@@ -175,7 +176,7 @@ function NewBalePage() {
       })
       setRegisteredBale({ ...bale, ...totals, categoryEntries })
     } catch (error) {
-      setFormError(error.message || `No fue posible registrar ${terms.purchaseSingularLower}.`)
+      setFormError(friendlyErrorMessage(error, `No fue posible registrar ${terms.purchaseSingularLower}.`))
     } finally {
       setIsSaving(false)
     }

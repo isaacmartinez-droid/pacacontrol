@@ -3,6 +3,7 @@ import { getSupabaseClient, isAdminPortal, isSupabaseConfigured } from '../lib/s
 import { disableDevicePush, readPushBinding } from '../lib/devicePush'
 import { isAdminSessionStale } from '../utils/adminSession'
 import { LEGAL_TERMS_VERSION, PRIVACY_VERSION } from '../legal/legalContent'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 const AuthContext = createContext(null)
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000
@@ -78,7 +79,7 @@ export function AuthProvider({ children }) {
 
     if (error) {
       setProfile(null)
-      setProfileError(error.message)
+      setProfileError(friendlyErrorMessage(error, 'No pudimos cargar tu cuenta. Intenta de nuevo.'))
     } else if (!data) {
       setProfile(null)
       setProfileError('No encontramos el perfil de esta cuenta. Pide al administrador que revise el acceso.')
@@ -185,7 +186,7 @@ export function AuthProvider({ children }) {
         if (cancelled) return
         if (error) {
           setProfile(null)
-          setProfileError(error.message)
+          setProfileError(friendlyErrorMessage(error, 'No pudimos cargar tu cuenta. Intenta de nuevo.'))
         } else if (!data) {
           setProfile(null)
           setProfileError('No encontramos el perfil de esta cuenta. Pide al administrador que revise el acceso.')

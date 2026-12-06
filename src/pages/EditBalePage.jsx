@@ -9,6 +9,7 @@ import { formatCurrency } from '../utils/currency'
 import { inventoryPricingLevels as pricingLevels } from '../utils/pricing'
 import { getBusinessTerms } from '../utils/businessProfile'
 import { getTotalInvestment } from '../utils/calculations'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 const clean = (value) => value.trim().replace(/\s+/g, ' ')
 const blankOtherExpense = (amount = '') => ({ id: crypto.randomUUID(), concept: '', amount: amount === '' ? '' : String(amount) })
@@ -128,7 +129,7 @@ export default function EditBalePage() {
       await updateBale(baleId, values)
       navigate(`/pacas?paca=${encodeURIComponent(baleId)}`, { replace: true })
     } catch (error) {
-      setMessage(error.message || `No fue posible editar la ${terms.purchaseSingularLower}.`)
+      setMessage(friendlyErrorMessage(error, `No fue posible editar la ${terms.purchaseSingularLower}.`))
     } finally {
       setIsSaving(false)
     }
@@ -145,7 +146,7 @@ export default function EditBalePage() {
       await archiveBale(baleId, !bale.isArchived)
       navigate('/pacas', { replace: true })
     } catch (error) {
-      setMessage(error.message || `No fue posible cambiar el estado de archivo de la ${terms.purchaseSingularLower}.`)
+      setMessage(friendlyErrorMessage(error, `No fue posible cambiar el estado de archivo de la ${terms.purchaseSingularLower}.`))
     } finally {
       setIsDeleting(false)
     }

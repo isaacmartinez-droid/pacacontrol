@@ -8,6 +8,7 @@ import OrderCard from '../components/sales/OrderCard'
 import { usePacaData } from '../context/PacaDataContext'
 import { formatCurrency } from '../utils/currency'
 import { customerInitials } from './CustomersPage'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 export default function CustomerDetailPage() {
   const { customerId } = useParams()
@@ -31,7 +32,7 @@ export default function CustomerDetailPage() {
       await action()
       setMessage({ tone: 'ok', text: success })
     } catch (error) {
-      setMessage({ tone: 'error', text: error.message || 'No fue posible actualizar el pedido.' })
+      setMessage({ tone: 'error', text: friendlyErrorMessage(error, 'No fue posible actualizar el pedido.') })
     } finally {
       setUpdatingId('')
     }

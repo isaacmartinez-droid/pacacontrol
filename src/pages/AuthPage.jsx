@@ -3,6 +3,7 @@ import { Boxes, CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, ReceiptText
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { BrandWordmark } from '../components/common/BrandLogo'
 import { useAuth } from '../context/AuthContext'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 function AuthPage() {
   const { isConfigured, isLoading, isProfileLoading, isPublicSignupEnabled, requiresSignupAccessCode, signIn, signUp, user } = useAuth()
@@ -207,5 +208,5 @@ function getAuthErrorMessage(error, isRegistering) {
     return 'Ese usuario ya existe. Usa la opción “Ya tengo cuenta” para ingresar.'
   }
 
-  return error?.message || 'No fue posible completar el acceso.'
+  return friendlyErrorMessage(error, 'No fue posible completar el acceso.')
 }

@@ -6,6 +6,7 @@ import OrderCard from '../components/sales/OrderCard'
 import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms } from '../utils/businessProfile'
 import { getBaleSales } from '../utils/baleFinancials'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 // Filtros por lo que el vendedor necesita hacer con cada pedido.
 const statusFilters = [
@@ -60,7 +61,7 @@ function SalesPage() {
     try {
       await updateSaleDeliveryStatus(saleId, deliveryStatus)
     } catch (error) {
-      setStatusError(error.message || 'No fue posible actualizar el estado del pedido.')
+      setStatusError(friendlyErrorMessage(error, 'No fue posible actualizar el estado del pedido.'))
     } finally {
       setUpdatingSaleId('')
     }
@@ -70,7 +71,7 @@ function SalesPage() {
     setUpdatingSaleId(saleId)
     setStatusError('')
     try { await completeSalePayment(saleId, paymentMethod) }
-    catch (error) { setStatusError(error.message || 'No fue posible actualizar el pago.') }
+    catch (error) { setStatusError(friendlyErrorMessage(error, 'No fue posible actualizar el pago.')) }
     finally { setUpdatingSaleId('') }
   }
 

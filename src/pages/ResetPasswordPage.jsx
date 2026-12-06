@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BrandWordmark } from '../components/common/BrandLogo'
 import { useAuth } from '../context/AuthContext'
 import { invokeAccountAccess } from '../lib/accountAccessApi'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 function ResetPasswordPage() {
   const { token: rawToken } = useParams()
@@ -30,7 +31,7 @@ function ResetPasswordPage() {
       setStatus('ready')
     }).catch((nextError) => {
       if (cancelled) return
-      setError(nextError.message)
+      setError(friendlyErrorMessage(nextError))
       setStatus('invalid')
     })
     return () => { cancelled = true }
@@ -51,7 +52,7 @@ function ResetPasswordPage() {
       await signIn({ username: result.username, password })
       navigate('/', { replace: true })
     } catch (nextError) {
-      setError(nextError.message || 'No pudimos guardar la nueva contraseña.')
+      setError(friendlyErrorMessage(nextError, 'No pudimos guardar la nueva contraseña.'))
       setStatus('ready')
     }
   }

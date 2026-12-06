@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { useAlerts } from '../context/AlertsContext'
 import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms } from '../utils/businessProfile'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 // Agrupado por tema. En el teléfono Clientes no está en la barra inferior: va primero.
 const groups = (terms) => [
@@ -57,7 +58,7 @@ function MorePage() {
     try {
       await signOut()
     } catch (error) {
-      setSignOutError(error.message || 'No fue posible cerrar la sesión.')
+      setSignOutError(friendlyErrorMessage(error, 'No fue posible cerrar la sesión.'))
       setIsSigningOut(false)
     }
   }

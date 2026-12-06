@@ -3,6 +3,7 @@ import { CircleAlert, LoaderCircle, LogOut, ShieldCheck } from 'lucide-react'
 import LegalDocument from '../legal/LegalDocument'
 import { legalHighlights } from '../../legal/legalContent'
 import { useAuth } from '../../context/AuthContext'
+import { friendlyErrorMessage } from '../../utils/errorMessages'
 
 function LegalConsentGate() {
   const { acceptLegalTerms, signOut } = useAuth()
@@ -18,7 +19,7 @@ function LegalConsentGate() {
     try {
       await acceptLegalTerms()
     } catch (nextError) {
-      setError(nextError.message || 'No fue posible registrar la aceptación.')
+      setError(friendlyErrorMessage(nextError, 'No fue posible registrar la aceptación.'))
       setIsSubmitting(false)
     }
   }

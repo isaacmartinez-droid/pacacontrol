@@ -16,6 +16,7 @@ import {
   selectBusinessTemplate,
   validateBusinessOnboardingStep,
 } from '../utils/businessOnboarding'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 const steps = [
   { title: 'Tu negocio', short: 'Negocio' },
@@ -216,7 +217,7 @@ export default function BusinessOnboardingPage() {
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (saveError) {
       setSaveState('error')
-      setMessage(saveError.message || 'No pudimos guardar el avance.')
+      setMessage(friendlyErrorMessage(saveError, 'No pudimos guardar el avance.'))
     } finally {
       setIsChangingStep(false)
     }
@@ -241,7 +242,7 @@ export default function BusinessOnboardingPage() {
       navigate('/recorrido-inicial', { replace: true })
     } catch (finishError) {
       setPhase('editing')
-      setMessage(finishError.message || 'No pudimos completar la configuración.')
+      setMessage(friendlyErrorMessage(finishError, 'No pudimos completar la configuración.'))
     }
   }
 

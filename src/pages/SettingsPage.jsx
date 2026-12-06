@@ -5,6 +5,7 @@ import PageHeader from '../components/common/PageHeader'
 import { Card, Field } from '../components/sales/SaleFormParts'
 import { usePacaData } from '../context/PacaDataContext'
 import { defaultBusinessVocabulary, normalizeBusinessVocabulary } from '../utils/businessProfile'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 const vocabularyFields = [
   ['purchaseSingular', 'Una compra o lote'],
@@ -81,7 +82,7 @@ export default function SettingsPage() {
       setDraft(draftFromProfile(saved))
       setMessage({ type: 'success', text: 'Información del negocio actualizada.' })
     } catch (error) {
-      setMessage({ type: 'error', text: error.message || 'No fue posible guardar los ajustes.' })
+      setMessage({ type: 'error', text: friendlyErrorMessage(error, 'No fue posible guardar los ajustes.') })
     } finally {
       setIsSaving(false)
     }

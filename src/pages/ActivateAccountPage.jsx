@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { BrandWordmark } from '../components/common/BrandLogo'
 import { useAuth } from '../context/AuthContext'
 import { invokeAccountAccess as invokeActivation } from '../lib/accountAccessApi'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 function ActivateAccountPage() {
   const [searchParams] = useSearchParams()
@@ -33,7 +34,7 @@ function ActivateAccountPage() {
       setStatus('ready')
     }).catch((nextError) => {
       if (cancelled) return
-      setError(nextError.message)
+      setError(friendlyErrorMessage(nextError))
       setStatus('invalid')
     })
     return () => { cancelled = true }
@@ -56,7 +57,7 @@ function ActivateAccountPage() {
       await signIn({ username: result.username, password })
       navigate('/configurar-negocio', { replace: true })
     } catch (nextError) {
-      setError(nextError.message || 'No pudimos activar la cuenta.')
+      setError(friendlyErrorMessage(nextError, 'No pudimos activar la cuenta.'))
       setStatus('ready')
     }
   }

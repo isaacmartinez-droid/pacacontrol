@@ -6,6 +6,7 @@ import PageHeader from '../components/common/PageHeader'
 import CustomerFormFields from '../components/customers/CustomerFormFields'
 import { Card, StickySubmit } from '../components/sales/SaleFormParts'
 import { usePacaData } from '../context/PacaDataContext'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 export default function EditCustomerPage() {
   const { customerId } = useParams()
@@ -28,7 +29,7 @@ export default function EditCustomerPage() {
     try {
       await updateCustomer(customerId, form)
       navigate(`/clientes/${encodeURIComponent(customerId)}`, { replace: true })
-    } catch (error) { setFormError(error.message || 'No fue posible editar el cliente.') }
+    } catch (error) { setFormError(friendlyErrorMessage(error, 'No fue posible editar el cliente.')) }
     finally { setIsSaving(false) }
   }
 

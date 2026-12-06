@@ -63,7 +63,9 @@ function WeekSalesChart({ week }) {
                 {day.previousTotal > 0 && <rect x={x} y={previousTop} width="12" height={BASE - previousTop} rx="3" fill="var(--color-cs-focus)" fillOpacity="0.3" />}
                 {day.total > 0 && <rect x={x + 4} y={currentTop} width="20" height={BASE - currentTop} rx="5" fill="var(--color-cs-accent)" />}
                 {day.isToday && day.total > 0 && (
-                  <text x={x + 14} y={Math.max(12, currentTop - 7)} textAnchor="middle" fontSize="12" fontWeight="800" fill="var(--color-cs-ink)">{formatCurrency(day.total)}</text>
+                  // En los últimos días (sábado y domingo) la cifra se alinea al borde
+                  // derecho de la barra para no salirse del gráfico; en los primeros, al izquierdo.
+                  <text x={index >= 5 ? x + 24 : index <= 1 ? x + 4 : x + 14} y={Math.max(12, currentTop - 7)} textAnchor={index >= 5 ? 'end' : index <= 1 ? 'start' : 'middle'} fontSize="12" fontWeight="800" fill="var(--color-cs-ink)">{formatCurrency(day.total)}</text>
                 )}
                 <text x={x + 14} y={BASE + 18} textAnchor="middle" fontSize="12" fontWeight={day.isToday ? 800 : 600} fill={day.isToday ? 'var(--color-cs-ink)' : 'var(--color-cs-muted)'}>{day.isToday ? 'Hoy' : day.label}</text>
               </g>

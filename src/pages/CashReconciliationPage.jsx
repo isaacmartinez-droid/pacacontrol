@@ -11,6 +11,7 @@ import { getBusinessDateKey } from '../utils/dashboardFinancials'
 import { calculateCashReconciliation } from '../utils/cashReconciliation'
 import { formatCurrency } from '../utils/currency'
 import { getBusinessTerms } from '../utils/businessProfile'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 export default function CashReconciliationPage() {
   const { data, isLoading, error: dataError } = usePacaData()
@@ -51,7 +52,7 @@ export default function CashReconciliationPage() {
       setRows((previous) => [row, ...previous].slice(0, 20))
       setHistoryError('')
       setMessage(`Arqueo guardado. Diferencia: ${formatCurrency(row.difference)}. No modifica ventas ni ganancias.`)
-    } catch (error) { setMessage(error.message || 'No fue posible guardar el arqueo.') }
+    } catch (error) { setMessage(friendlyErrorMessage(error, 'No fue posible guardar el arqueo.')) }
     finally { setSaving(false) }
   }
 
