@@ -30,4 +30,7 @@ func (s *Server) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/daily-summaries", s.listDailySummaries)
 	mux.HandleFunc("GET /v1/damaged-products", s.listDamagedProducts)
 	mux.HandleFunc("GET /v1/history", s.listHistory)
+
+	// Escrituras (Fase 2). Todas pasan por idempotentWrite.
+	mux.HandleFunc("POST /v1/customers", s.createCustomer)
 }

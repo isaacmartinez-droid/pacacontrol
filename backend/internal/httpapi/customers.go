@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -156,7 +157,21 @@ func (s *Server) getCustomer(w http.ResponseWriter, r *http.Request) {
 	}
 	var c customerDetail
 	err = s.asActiveUser(r.Context(), db.ReadOnly, func(tx pgx.Tx) error {
-		return tx.QueryRow(r.Context(), `
+		c, err = loadCustomerDetail(r.Context(), tx, id)
+		return err
+	})
+	if err != nil {
+		s.handleDataError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, c)
+}
+
+// loadCustomerDetail lee un cliente con sus totales. Lo usan la lectura y las
+// escrituras, para que ambas devuelvan exactamente la misma forma.
+func loadCustomerDetail(ctx context.Context, tx pgx.Tx, id string) (customerDetail, error) {
+	var c customerDetail
+	err := tx.QueryRow(ctx, `
 			with c as (`+customerBaseSQL+` and cs.id = $1::uuid)
 			select c.id::text, c.name, c.phone, c.is_priority, c.purchases, c.total_spent::text, c.balance::text,
 			  t.purchased::text, t.paid::text, t.balance::text, t.profit::text
@@ -168,11 +183,6 @@ func (s *Server) getCustomer(w http.ResponseWriter, r *http.Request) {
 			    coalesce(sum(s.total - s.estimated_merchandise_cost - s.delivery_cost), 0) as profit
 			  from public.sales s where s.customer_id = c.id
 			) t`, id).Scan(&c.ID, &c.Name, &c.Phone, &c.Priority, &c.Purchases, money(&c.TotalSpent), money(&c.Balance),
-			money(&c.Totals.Purchased), money(&c.Totals.Paid), money(&c.Totals.Balance), money(&c.Totals.Profit))
-	})
-	if err != nil {
-		s.handleDataError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, c)
+		money(&c.Totals.Purchased), money(&c.Totals.Paid), money(&c.Totals.Balance), money(&c.Totals.Profit))
+	return c, err
 }

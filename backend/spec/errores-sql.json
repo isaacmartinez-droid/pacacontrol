@@ -1,5 +1,407 @@
 {
-  "description": "Mensajes de raise exception vigentes. {} es un valor variable.",
+  "description": "codes: respuesta al usuario por código. errors: raise exception vigentes; {} es un valor variable que va a details[detailsFromPlaceholder].",
+  "codes": {
+    "unauthorized": {
+      "status": 401,
+      "message": "Tu sesión venció. Vuelve a iniciar sesión.",
+      "detailsFromPlaceholder": null
+    },
+    "account_inactive": {
+      "status": 403,
+      "message": "Tu cuenta no tiene acceso activo. Contacta al administrador.",
+      "detailsFromPlaceholder": null
+    },
+    "admin_required": {
+      "status": 403,
+      "message": "Necesitas permisos de administrador.",
+      "detailsFromPlaceholder": null
+    },
+    "forbidden": {
+      "status": 403,
+      "message": "No tienes permiso para hacer este cambio.",
+      "detailsFromPlaceholder": null
+    },
+    "account_not_found": {
+      "status": 404,
+      "message": "No encontramos esa cuenta. Actualiza la lista.",
+      "detailsFromPlaceholder": null
+    },
+    "expense_not_found": {
+      "status": 404,
+      "message": "No encontramos este gasto. Actualiza la lista.",
+      "detailsFromPlaceholder": null
+    },
+    "profile_not_found": {
+      "status": 404,
+      "message": "No encontramos tu perfil. Contacta al administrador.",
+      "detailsFromPlaceholder": null
+    },
+    "purchase_not_found": {
+      "status": 404,
+      "message": "No encontramos esta compra. Actualiza la lista.",
+      "detailsFromPlaceholder": null
+    },
+    "sale_not_found": {
+      "status": 404,
+      "message": "No encontramos este pedido. Actualiza la lista.",
+      "detailsFromPlaceholder": null
+    },
+    "balance_changed": {
+      "status": 409,
+      "message": "El saldo cambió. Revísalo y vuelve a cobrar.",
+      "detailsFromPlaceholder": null
+    },
+    "cannot_remove_own_admin": {
+      "status": 409,
+      "message": "No puedes quitarte tu propio acceso de administrador.",
+      "detailsFromPlaceholder": null
+    },
+    "expense_breakdown_required": {
+      "status": 409,
+      "message": "Corrige los otros gastos desde su desglose.",
+      "detailsFromPlaceholder": null
+    },
+    "idempotency_key_reused": {
+      "status": 409,
+      "message": "Este envío ya se usó con otros datos. Revisa si se guardó antes de repetirlo.",
+      "detailsFromPlaceholder": null
+    },
+    "insufficient_stock": {
+      "status": 409,
+      "message": "No hay suficientes productos disponibles. Reduce la cantidad.",
+      "detailsFromPlaceholder": "available"
+    },
+    "invitation_exists": {
+      "status": 409,
+      "message": "Ya hay una invitación pendiente para ese usuario.",
+      "detailsFromPlaceholder": null
+    },
+    "invitation_unavailable": {
+      "status": 409,
+      "message": "Esta invitación ya no está disponible. Pide una nueva.",
+      "detailsFromPlaceholder": null
+    },
+    "onboarding_completed": {
+      "status": 409,
+      "message": "La configuración inicial ya está completa.",
+      "detailsFromPlaceholder": null
+    },
+    "onboarding_required": {
+      "status": 409,
+      "message": "Termina primero la configuración inicial.",
+      "detailsFromPlaceholder": null
+    },
+    "payment_required": {
+      "status": 409,
+      "message": "Cobra el pedido completo antes de prepararlo o entregarlo.",
+      "detailsFromPlaceholder": null
+    },
+    "purchase_archived": {
+      "status": 409,
+      "message": "Esta compra está en archivo. Reactívala para hacer cambios.",
+      "detailsFromPlaceholder": null
+    },
+    "quantity_below_committed": {
+      "status": 409,
+      "message": "La cantidad no puede ser menor que lo ya vendido o dañado.",
+      "detailsFromPlaceholder": "committed"
+    },
+    "request_in_progress": {
+      "status": 409,
+      "message": "Todavía se está guardando. Espera un momento e intenta de nuevo.",
+      "detailsFromPlaceholder": null
+    },
+    "sale_already_paid": {
+      "status": 409,
+      "message": "Este pedido ya está pagado.",
+      "detailsFromPlaceholder": null
+    },
+    "total_below_paid": {
+      "status": 409,
+      "message": "El total no puede ser menor que lo ya pagado. Revisa los productos.",
+      "detailsFromPlaceholder": "paidAmount"
+    },
+    "unknown_expense_methods": {
+      "status": 409,
+      "message": "Hay gastos sin medio de pago. Complétalos antes de guardar el arqueo.",
+      "detailsFromPlaceholder": "count"
+    },
+    "username_taken": {
+      "status": 409,
+      "message": "Ese usuario ya existe. Elige otro.",
+      "detailsFromPlaceholder": null
+    },
+    "idempotency_key_required": {
+      "status": 400,
+      "message": "No se pudo enviar. Actualiza la app e intenta de nuevo.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_body": {
+      "status": 400,
+      "message": "No se pudo leer la información. Actualiza la app e intenta de nuevo.",
+      "detailsFromPlaceholder": null
+    },
+    "customer_conflict": {
+      "status": 422,
+      "message": "Elige un cliente existente o crea uno nuevo, no ambos.",
+      "detailsFromPlaceholder": null
+    },
+    "customer_not_found": {
+      "status": 422,
+      "message": "No encontramos ese cliente. Elige otro.",
+      "detailsFromPlaceholder": null
+    },
+    "customer_required": {
+      "status": 422,
+      "message": "Elige un cliente para enviar el pedido o dejar un saldo.",
+      "detailsFromPlaceholder": null
+    },
+    "delivery_cost_required": {
+      "status": 422,
+      "message": "Escribe cuánto cuesta el envío.",
+      "detailsFromPlaceholder": null
+    },
+    "delivery_not_allowed": {
+      "status": 422,
+      "message": "Un pedido para retirar no lleva costo ni cobro de envío.",
+      "detailsFromPlaceholder": null
+    },
+    "duplicate_item": {
+      "status": 422,
+      "message": "Hay un producto repetido. Agrupa sus precios en una sola línea.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_delivery_amount": {
+      "status": 422,
+      "message": "El envío no puede tener un monto negativo.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_delivery_status": {
+      "status": 422,
+      "message": "Elige un estado de entrega válido.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_delivery_transition": {
+      "status": 422,
+      "message": "Un pedido para retirar no puede pasar a En camino.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_first_payment": {
+      "status": 422,
+      "message": "El primer pago debe ser mayor que cero y menor que el total.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_fulfillment_method": {
+      "status": 422,
+      "message": "Elige retiro o envío.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_payment_method": {
+      "status": 422,
+      "message": "Elige un método de pago.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_payment_status": {
+      "status": 422,
+      "message": "Elige si está pagado, parcial o pendiente.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_price_line": {
+      "status": 422,
+      "message": "Revisa la cantidad y el precio de cada producto.",
+      "detailsFromPlaceholder": null
+    },
+    "inventory_mismatch": {
+      "status": 422,
+      "message": "Esa compra no corresponde a la categoría. Elige otra.",
+      "detailsFromPlaceholder": null
+    },
+    "inventory_not_found": {
+      "status": 422,
+      "message": "Ese inventario ya no está disponible. Elige otro.",
+      "detailsFromPlaceholder": null
+    },
+    "inventory_required": {
+      "status": 422,
+      "message": "Elige la categoría y la compra de cada producto.",
+      "detailsFromPlaceholder": null
+    },
+    "items_required": {
+      "status": 422,
+      "message": "Agrega al menos un producto con cantidad y precio.",
+      "detailsFromPlaceholder": null
+    },
+    "partial_payment_not_supported": {
+      "status": 422,
+      "message": "Por ahora solo puedes cobrar el saldo completo.",
+      "detailsFromPlaceholder": null
+    },
+    "category_not_found": {
+      "status": 422,
+      "message": "No encontramos esa categoría. Actualiza la lista.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_archive_state": {
+      "status": 422,
+      "message": "Revisa el motivo e intenta de nuevo.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_categories": {
+      "status": 422,
+      "message": "Revisa las categorías: agrega al menos una y no repitas nombres.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_category_prices": {
+      "status": 422,
+      "message": "Revisa los precios: deben ser mayores que cero.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_custom_price": {
+      "status": 422,
+      "message": "Escribe un precio personalizado mayor que cero.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_damage": {
+      "status": 422,
+      "message": "Revisa la cantidad dañada y escribe el motivo.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_other_expenses": {
+      "status": 422,
+      "message": "Cada otro gasto necesita un concepto y un monto mayor que cero.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_price_level": {
+      "status": 422,
+      "message": "Elige un nivel de precio.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_purchase_costs": {
+      "status": 422,
+      "message": "Revisa la fecha, los costos y la ganancia deseada.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_quantity": {
+      "status": 422,
+      "message": "Escribe cantidades enteras mayores que cero.",
+      "detailsFromPlaceholder": null
+    },
+    "price_order_invalid": {
+      "status": 422,
+      "message": "Ordena los precios: económico, normal y premium, de menor a mayor.",
+      "detailsFromPlaceholder": null
+    },
+    "purchase_lines_mismatch": {
+      "status": 422,
+      "message": "La compra cambió. Ábrela de nuevo antes de editarla.",
+      "detailsFromPlaceholder": null
+    },
+    "related_record_not_found": {
+      "status": 422,
+      "message": "No encontramos la compra elegida. Elige otra.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_amount": {
+      "status": 422,
+      "message": "Revisa el monto: usa hasta dos decimales.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_cash_amount": {
+      "status": 422,
+      "message": "Completa los montos del arqueo con cero o más.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_customer": {
+      "status": 422,
+      "message": "Revisa el nombre y el teléfono del cliente.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_expense": {
+      "status": 422,
+      "message": "Revisa el concepto, el monto, la fecha y el medio de pago.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_monthly_expense": {
+      "status": 422,
+      "message": "Revisa el concepto y el monto de la meta.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_notes": {
+      "status": 422,
+      "message": "Las notas admiten hasta 1000 caracteres.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_period": {
+      "status": 422,
+      "message": "Elige un período válido, sin fechas futuras.",
+      "detailsFromPlaceholder": null
+    },
+    "business_rule": {
+      "status": 422,
+      "message": "No se pudo guardar. Revisa los datos e intenta de nuevo.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_account_update": {
+      "status": 422,
+      "message": "Revisa el acceso, el plan y el rol de la cuenta.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_activity_description": {
+      "status": 422,
+      "message": "La descripción admite hasta 500 caracteres.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_business_modes": {
+      "status": 422,
+      "message": "Elige cómo compras y cómo vendes.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_business_name": {
+      "status": 422,
+      "message": "Escribe un nombre de negocio de hasta 120 caracteres.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_invitation": {
+      "status": 422,
+      "message": "Revisa los datos de la invitación.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_legal_version": {
+      "status": 422,
+      "message": "Actualiza la app para aceptar los términos vigentes.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_onboarding_draft": {
+      "status": 422,
+      "message": "No se pudo guardar tu avance. Intenta de nuevo.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_pricing_rules": {
+      "status": 422,
+      "message": "Revisa las reglas de precio.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_settings": {
+      "status": 422,
+      "message": "Revisa tus preferencias e intenta de nuevo.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_vocabulary": {
+      "status": 422,
+      "message": "Completa las cuatro palabras, de hasta 40 caracteres cada una.",
+      "detailsFromPlaceholder": null
+    },
+    "template_unavailable": {
+      "status": 422,
+      "message": "Esa plantilla ya no está disponible. Elige otra.",
+      "detailsFromPlaceholder": null
+    },
+    "internal": {
+      "status": 500,
+      "message": "Ocurrió un error. Intenta de nuevo.",
+      "detailsFromPlaceholder": null
+    }
+  },
   "errors": [
     {
       "message": "Debes iniciar sesión para registrar una merma.",
