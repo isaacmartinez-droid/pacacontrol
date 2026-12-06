@@ -61,6 +61,27 @@ const customerBaseSQL = `
 
 const maxCustomerSearch = 120
 
+// accentFrom y accentTo quitan tildes y diéresis (y ñ→n) para que "maria"
+// encuentre "María" sin la extensión unaccent. Go y SQL usan la misma tabla.
+const (
+	accentFrom = "ÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÑáàäâéèëêíìïîóòöôúùüûñ"
+	accentTo   = "AAAAEEEEIIIIOOOOUUUUNaaaaeeeeiiiioooouuuun"
+)
+
+// accentFoldSQL son los dos argumentos literales de translate().
+var accentFoldSQL = "'" + accentFrom + "', '" + accentTo + "'"
+
+var accentFolder = func() *strings.Replacer {
+	from, to := []rune(accentFrom), []rune(accentTo)
+	pairs := make([]string, 0, 2*len(from))
+	for i := range from {
+		pairs = append(pairs, string(from[i]), string(to[i]))
+	}
+	return strings.NewReplacer(pairs...)
+}()
+
+func foldAccents(s string) string { return accentFolder.Replace(s) }
+
 // likePattern escapa % _ y \ para que la búsqueda trate todo como texto.
 func likePattern(q string) string {
 	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
@@ -92,8 +113,8 @@ func (s *Server) listCustomers(w http.ResponseWriter, r *http.Request) {
 	var args sqlArgs
 	where := []string{"true"}
 	if search != "" {
-		p := args.add(likePattern(search))
-		where = append(where, fmt.Sprintf(`(c.name ilike %s escape '\' or c.phone ilike %s escape '\')`, p, p))
+		p := args.add(likePattern(foldAccents(search)))
+		where = append(where, fmt.Sprintf(`(translate(c.name, %[2]s) ilike %[1]s escape '\' or c.phone ilike %[1]s escape '\')`, p, accentFoldSQL))
 	}
 	switch filter {
 	case "pending":

@@ -55,6 +55,10 @@ func Start(ctx context.Context) (*Instance, error) {
 	}
 	pg := embeddedpostgres.NewDatabase(embeddedpostgres.DefaultConfig().
 		Version(embeddedpostgres.V16).
+		// UTF8 como Supabase. Sin esto, en Windows la base nace en SQL_ASCII y
+		// funciones como translate() o length() operan byte a byte.
+		Encoding("UTF8").
+		Locale("C").
 		Port(uint32(port)).
 		RuntimePath(runtimeDir).
 		Logger(io.Discard))
