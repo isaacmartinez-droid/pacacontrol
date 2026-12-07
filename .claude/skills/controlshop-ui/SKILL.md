@@ -50,16 +50,19 @@ son del diseño anterior: no los uses en pantallas rediseñadas.
 
 - Español de Nicaragua, trato de tú, frases cortas, verbos claros.
 - **No inventes, no asumas, no exageres.** Antes de prometer una función en un
-  texto, confirma en el código que existe. Hoy no existen: tallas y colores
-  reales, funcionamiento sin internet, notificaciones probadas en teléfonos.
+  texto, confirma en el código que existe. Hoy no existen: funcionamiento
+  sin internet, notificaciones probadas en teléfonos, importar desde .xlsx
+  (solo CSV).
 - Sin párrafos explicativos fijos; la ayuda va detrás de un ícono.
 
 ## Inventario
 
-Cualquier mercadería, con límites: 0 a 2 características de variante (talla
-numérica, talla de letra, color, material, tono o aroma, capacidad, una
-personalizada), hasta 24 valores y 120 combinaciones, unidad de venta de lista
-cerrada. Peso fraccionado, series, vencimientos y kits son módulos futuros.
+Dos modos por compra: lote (categorías) o por producto. Producto: marca
+opcional, 0 a 2 características (talla, color, presentación, material o una
+personalizada), máximo 50 variantes, precio por variante opcional, código
+propio y código de barras por variante, vencimiento opcional por renglón de
+compra (se vende primero lo que vence antes). Peso fraccionado, series y kits
+son módulos futuros.
 
 ## Verificación obligatoria antes de reportar
 

@@ -26,6 +26,7 @@ const commitments = []
 const history = []
 const cashCounts = []
 const baleOtherExpenseItems = []
+let importBody = null
 const productRows = []
 const variantRows = []
 let productPurchaseBody
@@ -211,12 +212,15 @@ try {
       result = bale
     } else if (table === 'products') result = productRows
     else if (table === 'product_variants') result = variantRows
-    else if (table === 'save_product') {
-      const product = { id: 'product-' + productRows.length, owner_id: owner, name: body.p_name, category_id: body.p_category_id, sale_price: body.p_sale_price, attributes: body.p_attributes, archived_at: null }
+    else if (table === 'save_product_details') {
+      const product = { id: 'product-' + productRows.length, owner_id: owner, name: body.p_name, brand: body.p_brand, category_id: body.p_category_id, sale_price: body.p_sale_price, attributes: body.p_attributes, archived_at: null }
       productRows.push(product)
-      body.p_variants.forEach((variant, index) => variantRows.push({ id: product.id + '-v' + index, owner_id: owner, product_id: product.id, value_1: variant.value_1, value_2: variant.value_2, sku: variant.sku, sale_price: variant.sale_price, is_active: true, sort_order: index }))
+      body.p_variants.forEach((variant, index) => variantRows.push({ id: product.id + '-v' + index, owner_id: owner, product_id: product.id, value_1: variant.value_1, value_2: variant.value_2, sku: variant.sku, barcode: variant.barcode, sale_price: variant.sale_price, is_active: true, sort_order: index }))
       result = product
-    } else if (table === 'register_product_purchase') {
+    } else if (table === 'import_products') {
+      importBody = body
+      result = body.p_products.length
+    } else if (table === 'register_product_purchase_with_expiry') {
       productPurchaseBody = body
       const quantity = body.p_lines.reduce((sum, line) => sum + line.quantity, 0)
       const bale = { id: 'units-bale', code: 'PAC-0005', owner_id: owner, created_at: soldAt, purchase_mode: 'units',
@@ -227,7 +231,7 @@ try {
       body.p_lines.forEach((line, index) => {
         const variant = variantRows.find((row) => row.id === line.product_variant_id)
         const product = productRows.find((row) => row.id === variant.product_id)
-        unitsInventory.push({ id: 'units-row-' + index, bale_id: bale.id, bale_code: bale.code, category_id: product.category_id, category_name: 'Pantalones', received_quantity: line.quantity, sold_quantity: 0, damaged_quantity: 0, available_quantity: line.quantity, is_active: true, bale_archived_at: null, price_level: 'standard', estimated_unit_cost: line.unit_cost + 10, recommended_unit_price: variant.sale_price ?? product.sale_price, target_profit_amount: 0, purchase_mode: 'units', product_variant_id: variant.id, product_id: product.id, product_name: product.name, variant_value_1: variant.value_1, variant_value_2: variant.value_2, unit_cost: line.unit_cost, landed_unit_cost: line.unit_cost + 10 })
+        unitsInventory.push({ id: 'units-row-' + index, bale_id: bale.id, bale_code: bale.code, category_id: product.category_id, category_name: 'Pantalones', received_quantity: line.quantity, sold_quantity: 0, damaged_quantity: 0, available_quantity: line.quantity, is_active: true, bale_archived_at: null, price_level: 'standard', estimated_unit_cost: line.unit_cost + 10, recommended_unit_price: variant.sale_price ?? product.sale_price, target_profit_amount: 0, purchase_mode: 'units', product_variant_id: variant.id, product_id: product.id, product_name: product.name, variant_value_1: variant.value_1, variant_value_2: variant.value_2, unit_cost: line.unit_cost, landed_unit_cost: line.unit_cost + 10, expires_on: line.expires_on ?? null })
       })
       result = bale
     } else if (table === 'register_sale_with_items') {
@@ -707,29 +711,40 @@ try {
   await page.getByLabel(/Valores de talla/).fill('38, 39')
   await page.getByLabel(/Valores de color/).fill('Negro, Blanco')
   await page.getByText('4 variantes', { exact: true }).waitFor()
+  await page.getByLabel('Marca (opcional)').fill('Andes')
+  await page.getByText(/Opcional: precio distinto/).click()
+  await page.getByLabel('Código de barras de 38 · Blanco').fill('7500000000001')
   assert.equal(await noOverflow(), true)
   await shot('producto-formulario')
   await page.getByRole('button', { name: 'Guardar producto', exact: true }).click()
   await page.getByRole('button', { name: /Tenis deportivo/ }).waitFor()
   assert.equal(variantRows.length, 4)
   assert.deepEqual(productRows[0].attributes, [{ key: 'size' }, { key: 'color' }])
+  assert.equal(productRows[0].brand, 'Andes')
+  assert.equal(variantRows.find((row) => row.value_1 === '38' && row.value_2 === 'Blanco').barcode, '7500000000001')
+  await page.getByPlaceholder('Buscar por nombre, marca o código').fill('andes')
+  await page.getByRole('button', { name: /Tenis deportivo/ }).waitFor()
+  await page.getByPlaceholder('Buscar por nombre, marca o código').fill('')
   await shot('productos-lista')
 
   await page.goto(origin + '/pacas/nueva')
   await page.getByRole('radio', { name: /^Por producto/ }).click()
-  await page.getByPlaceholder('Buscar producto por nombre o código').fill('tenis')
+  await page.getByPlaceholder('Nombre, marca o código').fill('tenis')
   await page.getByRole('button', { name: /Tenis deportivo/ }).click()
   await page.getByLabel('Misma cantidad').fill('2')
   await page.getByLabel('Mismo costo').fill('100')
   await page.getByRole('button', { name: 'Aplicar a todas', exact: true }).click()
   await page.getByLabel('Transporte').fill('80')
+  await page.getByRole('button', { name: 'Agregar vencimiento' }).first().click()
+  await page.getByLabel('Vencimiento de 38 · Negro').fill('2027-03-31')
   await page.getByText('C$880', { exact: true }).first().waitFor()
   assert.equal(await noOverflow(), true)
   await shot('compra-por-producto')
   await page.locator('form button[type="submit"]').click()
   await page.getByText('Registro completado', { exact: true }).waitFor()
   assert.equal(productPurchaseBody.p_lines.length, 4)
-  assert.deepEqual(productPurchaseBody.p_lines[0], { product_variant_id: 'product-0-v0', quantity: 2, unit_cost: 100 })
+  assert.deepEqual(productPurchaseBody.p_lines[0], { product_variant_id: 'product-0-v0', quantity: 2, unit_cost: 100, expires_on: '2027-03-31' })
+  assert.equal(productPurchaseBody.p_lines[1].expires_on, null)
   assert.equal(productPurchaseBody.p_transport_cost, 80)
   assert.deepEqual(errors, [])
   console.log('OK: crea un producto con talla y color (4 variantes) y registra una compra por producto.')
@@ -753,6 +768,48 @@ try {
   await shot('editar-compra-por-producto')
   assert.deepEqual(errors, [])
   console.log('OK: vende por producto y variante con su precio y abre la corrección de la compra por producto.')
+
+  // Venta rápida: el código de barras (lector que teclea + Enter) suma la variante; repetirlo suma 1.
+  await page.goto(origin + '/ventas/nueva')
+  const quick = page.getByLabel('Agregar producto rápido')
+  await quick.fill('7500000000001')
+  await quick.press('Enter')
+  await page.getByText('+1 Tenis deportivo · 38 · Blanco', { exact: true }).waitFor()
+  await quick.fill('7500000000001')
+  await quick.press('Enter')
+  await quick.fill('tenis 39')
+  await page.getByRole('button', { name: /Tenis deportivo · 39 · Negro/ }).click()
+  assert.equal(await noOverflow(), true)
+  await shot('venta-rapida')
+  await page.getByRole('button', { name: 'Registrar pedido', exact: true }).click()
+  await page.getByText('Pedido registrado', { exact: true }).waitFor()
+  assert.deepEqual(saleRegistrationBody.p_items, [
+    { product_variant_id: 'product-0-v1', price_lines: [{ quantity: 2, unit_price: 900 }] },
+    { product_variant_id: 'product-0-v2', price_lines: [{ quantity: 1, unit_price: 900 }] },
+  ])
+  assert.deepEqual(errors, [])
+  console.log('OK: venta rápida por código de barras y búsqueda, con +1 al repetir.')
+
+  // Cargar productos desde CSV: vista previa con errores por fila, luego guarda todo junto.
+  await page.goto(origin + '/productos/importar')
+  await page.getByRole('heading', { name: 'Cargar productos', exact: true }).waitFor()
+  const csvWithError = 'Nombre;Marca;Categoría;Precio;Característica 1;Valor 1;Código de barras\nLabial;Bella;Maquillaje;120;Color;Rojo;111\nRubor;;Maquillaje;cero;;;\n'
+  await page.locator('input[type="file"]').setInputFiles({ name: 'productos.csv', mimeType: 'text/csv', buffer: Buffer.from(csvWithError) })
+  await page.getByText(/Fila 3:/).waitFor()
+  assert.equal(await page.getByRole('button', { name: /^Guardar/ }).isDisabled(), true)
+  await shot('importar-errores')
+  const csvOk = '\ufeffNombre,Marca,Categoría,Precio,Característica 1,Valor 1,Código de barras\nLabial,Bella,Maquillaje,120,Color,Rojo,111222\nLabial,Bella,Maquillaje,120,Color,Rosa,111223\nEsmalte,,Uñas,80,,,\n'
+  await page.locator('input[type="file"]').setInputFiles({ name: 'productos.csv', mimeType: 'text/csv', buffer: Buffer.from(csvOk) })
+  await page.getByText('2 productos · 3 variantes · 3 filas', { exact: true }).waitFor()
+  await shot('importar-vista-previa')
+  await page.getByRole('button', { name: 'Guardar 2 productos', exact: true }).click()
+  await page.getByText('Se guardaron 2 productos.', { exact: true }).waitFor()
+  assert.deepEqual(importBody.p_products[0], { name: 'Labial', brand: 'Bella', category: 'Maquillaje', sale_price: 120, attributes: [{ key: 'color' }], variants: [
+    { value_1: 'Rojo', value_2: null, sale_price: null, sku: null, barcode: '111222' },
+    { value_1: 'Rosa', value_2: null, sale_price: null, sku: null, barcode: '111223' },
+  ] })
+  assert.deepEqual(errors, [])
+  console.log('OK: carga productos desde CSV con vista previa y errores por fila.')
 
   await page.goto(origin + '/admin')
   await page.getByRole('heading', { name: 'Esta pantalla no existe', exact: true }).waitFor()

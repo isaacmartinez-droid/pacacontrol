@@ -273,5 +273,63 @@ test('productos con variantes y compras por producto', async (t) => {
     assert.equal((await scalar('select count(*)::int as n from public.bale_inventory where bale_id=$1', [newer.id])).n, 2)
   })
 
+  await t.test('parte 3: marca, código de barras, importación y vencimientos', async () => {
+    const details = (id, name, price, attributes, variants, brand) => scalar(
+      'select * from public.save_product_details($1::uuid,$2,$3::uuid,$4,$5::jsonb,$6::jsonb,$7)',
+      [id, name, category.id, price, JSON.stringify(attributes), JSON.stringify(variants), brand],
+    )
+    const base = await details(null, 'Base líquida', 450, [{ key: 'custom', label: 'Tono' }],
+      [{ value_1: 'Claro', barcode: '7501234567890' }, { value_1: 'Medio', barcode: '7501234567891' }], 'Luna')
+    assert.equal(base.brand, 'Luna')
+    const codes = (await db.query('select value_1, barcode from public.product_variants where product_id=$1 order by sort_order', [base.id])).rows
+    assert.deepEqual(codes.map((r) => r.barcode), ['7501234567890', '7501234567891'])
+    // Intercambiar códigos entre variantes del mismo producto se permite.
+    await details(base.id, 'Base líquida', 450, [{ key: 'custom', label: 'Tono' }],
+      [{ value_1: 'Claro', barcode: '7501234567891' }, { value_1: 'Medio', barcode: '7501234567890' }], 'Luna')
+    // Único por negocio, válido y sin repetir dentro del producto.
+    await rejects('select public.save_product_details(null,$1,$2,100,$3::jsonb,$4::jsonb,null)', ['Labial', category.id, '[]', JSON.stringify([{ barcode: '7501234567890' }])], /ya lo usa otro producto/)
+    await rejects('select public.save_product_details(null,$1,$2,100,$3::jsonb,$4::jsonb,null)', ['Labial', category.id, '[]', JSON.stringify([{ barcode: 'a b' }])], /no es válido/)
+    await rejects('select public.save_product_details(null,$1,$2,100,$3::jsonb,$4::jsonb,null)', ['Labial', category.id, '[{"key":"color"}]', JSON.stringify([{ value_1: 'Rojo', barcode: '123456' }, { value_1: 'Rosa', barcode: '123456' }])], /repetido/)
+    // Otro negocio puede usar el mismo código.
+    await db.exec('reset role'); await as(otherOwner)
+    await scalar('select * from public.save_product_details(null,$1,$2,100,$3::jsonb,$4::jsonb,null)', ['Base', otherCategory.id, '[]', JSON.stringify([{ barcode: '7501234567890' }])])
+    await as(owner)
+
+    // Importación: crea categorías nuevas; todo o nada con el producto que falla.
+    const imported = await scalar('select public.import_products($1::jsonb) as n', [JSON.stringify([
+      { name: 'Rímel', brand: 'Bella', category: 'Maquillaje', sale_price: 250, attributes: [], variants: [{ barcode: '111222333' }] },
+      { name: 'Perfume floral', category: 'perfumes', sale_price: 900, attributes: [{ key: 'presentation' }], variants: [{ value_1: '50 ml' }, { value_1: '100 ml', sale_price: 1500 }] },
+    ])])
+    assert.equal(imported.n, 2)
+    assert.equal((await scalar("select count(*)::int as n from public.categories where owner_id=$1 and name in ('Maquillaje','perfumes')", [owner])).n, 2)
+    const before = (await scalar('select count(*)::int as n from public.products')).n
+    await rejects('select public.import_products($1::jsonb)', [JSON.stringify([
+      { name: 'Esmalte', category: 'Uñas', sale_price: 80, attributes: [], variants: [{}] },
+      { name: 'Rímel', category: 'Maquillaje', sale_price: 250, attributes: [], variants: [{}] },
+    ])], /Producto 2 \(Rímel\): Ya existe/)
+    assert.equal((await scalar('select count(*)::int as n from public.products')).n, before)
+    await rejects('select public.import_products($1::jsonb)', ['[]'], /entre 1 y 500/)
+
+    // Vencimientos: sale primero lo que vence antes, aunque la compra sea más nueva.
+    const [claro] = (await db.query("select id from public.product_variants where product_id=$1 and value_1='Claro'", [base.id])).rows
+    const buy = (date, expires, qty) => scalar(
+      'select * from public.register_product_purchase_with_expiry($1::date,0,0,$2::jsonb,$3::jsonb)',
+      [date, JSON.stringify([{ product_variant_id: claro.id, quantity: qty, unit_cost: 100, expires_on: expires }]), '[]'],
+    )
+    const noDate = await buy('2026-10-01', null, 2)
+    const late = await buy('2026-10-05', '2027-06-30', 2)
+    const soon = await buy('2026-11-20', '2027-01-15', 2)
+    assert.equal((await scalar('select expires_on::text as d from public.bale_inventory where bale_id=$1', [soon.id])).d, '2027-01-15')
+    await scalar("select * from public.register_sale_with_items($1::jsonb, 'cash', null)", [JSON.stringify([{ product_variant_id: claro.id, price_lines: [{ quantity: 3, unit_price: 450 }] }])])
+    const sold = async (baleId) => (await scalar('select sold_quantity from public.bale_inventory where bale_id=$1', [baleId])).sold_quantity
+    assert.deepEqual([await sold(soon.id), await sold(late.id), await sold(noDate.id)], [2, 1, 0])
+    await rejects('select public.register_product_purchase_with_expiry($1::date,0,0,$2::jsonb)', ['2026-12-01', JSON.stringify([{ product_variant_id: claro.id, quantity: 1, unit_cost: 10, expires_on: 'mañana' }])], /vencimiento/)
+    // Corregir la compra cambia o quita la fecha.
+    await scalar('select * from public.update_product_purchase_with_expiry($1,$2::date,0,0,$3::jsonb)', [late.id, '2026-10-05', JSON.stringify([{ product_variant_id: claro.id, quantity: 2, unit_cost: 100, expires_on: '' }])])
+    assert.equal((await scalar('select expires_on from public.bale_inventory where bale_id=$1', [late.id])).expires_on, null)
+    const view = await scalar('select expires_on::text as d, product_brand, variant_barcode from public.bale_inventory_pricing where bale_id=$1', [soon.id])
+    assert.deepEqual([view.d, view.product_brand, view.variant_barcode], ['2027-01-15', 'Luna', '7501234567891'])
+  })
+
   await db.exec('reset role')
 })

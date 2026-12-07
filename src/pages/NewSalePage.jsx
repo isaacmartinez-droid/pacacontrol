@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Boxes, ChevronDown, CircleCheck, LoaderCircle, PackageX, Plus, Shapes, Store, Trash2, Truck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import DraftNotice from '../components/common/DraftNotice'
@@ -7,7 +7,7 @@ import FieldError from '../components/common/FieldError'
 import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import CustomerPicker from '../components/sales/CustomerPicker'
-import ProductSaleFields from '../components/sales/ProductSaleFields'
+import ProductSaleFields, { QuickProductAdd } from '../components/sales/ProductSaleFields'
 import { isApiConfigured } from '../lib/api'
 import { fifoCost, productSaleStock, sellableProducts } from '../utils/productVariants'
 import { formatCurrency } from '../utils/currency'
@@ -62,6 +62,7 @@ function NewSalePage() {
   const products = useMemo(() => sellableProducts(data.products ?? [], productStock), [data.products, productStock])
   const hasProducts = products.length > 0
   const savedDraft = useSavedDraft('sale', isSaleDraft)
+  const itemsTouched = useRef(Boolean(savedDraft))
   const [form, setForm] = useState(() => ({ ...initialSaleForm(data.settings), ...savedDraft?.form }))
   const [settingsApplied, setSettingsApplied] = useState(Boolean(savedDraft))
   const [completedSale, setCompletedSale] = useState(null)
@@ -158,6 +159,7 @@ function NewSalePage() {
   }
 
   function updateItem(itemId, field, value) {
+    itemsTouched.current = true
     setForm((current) => ({
       ...current,
       items: current.items.map((item) => {
@@ -183,6 +185,7 @@ function NewSalePage() {
   }
 
   function updatePriceLine(itemId, lineId, field, value) {
+    itemsTouched.current = true
     setForm((current) => ({
       ...current,
       items: current.items.map((item) => item.id === itemId ? {
@@ -190,6 +193,27 @@ function NewSalePage() {
         priceLines: item.priceLines.map((line) => line.id === lineId ? { ...line, [field]: value } : line),
       } : item),
     }))
+    clearError()
+  }
+
+  // Venta rápida: +1 si la variante ya está; si no, ocupa un artículo vacío o agrega uno.
+  function quickAdd(productId, variantId) {
+    const replaceProposed = !itemsTouched.current
+    itemsTouched.current = true
+    setForm((current) => {
+      const existing = current.items.find((item) => isProductItem(item) && item.variantId === variantId)
+      if (existing) {
+        return { ...current, items: current.items.map((item) => item === existing ? {
+          ...item, priceLines: item.priceLines.map((line, index) => index === 0 ? { ...line, quantity: (Number(line.quantity) || 0) + 1 } : line),
+        } : item) }
+      }
+      const filled = { kind: 'product', productId, variantId, priceLines: [blankPriceLine(productStock.get(variantId)?.recommendedUnitPrice || '')] }
+      const empty = current.items.find((item) => isProductItem(item) ? !item.productId : !item.baleInventoryId)
+      // El primer artículo que la app propuso sola (sin tocarlo) se reemplaza.
+      if (current.items.length === 1 && (empty || replaceProposed)) return { ...current, items: [{ ...filled, id: current.items[0].id }] }
+      if (empty && isProductItem(empty)) return { ...current, items: current.items.map((item) => item === empty ? { ...filled, id: item.id } : item) }
+      return { ...current, items: [...current.items, { ...filled, id: crypto.randomUUID() }] }
+    })
     clearError()
   }
 
@@ -219,6 +243,7 @@ function NewSalePage() {
   }
 
   function startNewSale() {
+    itemsTouched.current = false
     draft.clear()
     setCompletedSale(null)
     clearError()
@@ -321,6 +346,7 @@ function NewSalePage() {
             <div inert={isLocked || isSaving} className={`min-w-0 space-y-4 ${isLocked ? 'opacity-60' : ''}`}>
               <Card title="¿Qué vendiste?" action={<button type="button" onClick={addItem} className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-cs-accent-soft px-3.5 text-[13px] font-bold text-cs-on-accent-soft hover:bg-[#c8ebe9]"><Plus aria-hidden="true" size={16} strokeWidth={2.6} />Otro artículo</button>}>
                 <div className="space-y-3">
+                  {hasProducts && <QuickProductAdd products={products} onAdd={quickAdd} />}
                   {calculatedItems.map((item, itemIndex) => {
                     const isProduct = isProductItem(item)
                     const baleOptions = source.baleInventory.filter((inventory) => inventory.isActive !== false && inventory.purchaseMode !== 'units' && inventory.categoryId === item.categoryId && inventory.availablePieces > 0)

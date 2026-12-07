@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildAlerts, defaultAlertSettings, normalizeAlertSettings, parseAlertPreferences, reconcileAlertReads } from './alerts.js'
+import { buildAlerts, defaultAlertSettings, normalizeAlertSettings, parseAlertPreferences, reconcileAlertReads, buildExpiryAlerts } from './alerts.js'
 
 const now = Date.parse('2026-09-07T18:00:00Z')
 const store = (overrides = {}) => ({ categories: [], bales: [], sales: [], ...overrides })
@@ -131,4 +131,22 @@ test('preferencias dañadas recuperan límites válidos; lecturas sobreviven a s
   assert.deepEqual(parseAlertPreferences(JSON.stringify(saved)), saved)
   assert.equal(normalizeAlertSettings({ damagePercent: 101, deliveryHours: -1, stockLimit: 1.2 }).stockLimit, 10)
   assert.equal(normalizeAlertSettings({ deliveryEnabled: false }).deliveryEnabled, false)
+})
+
+test('avisa lo que vence en 30 días o menos y lo vencido con existencias', () => {
+  const now = Date.parse('2026-12-10T18:00:00Z')
+  const row = (id, expiresOn, availablePieces = 3, extra = {}) => ({ id, baleId: 'b1', baleCode: 'C-0001', productVariantId: 'v' + id, productName: 'Base', variantValue1: 'Claro', expiresOn, availablePieces, isActive: true, ...extra })
+  const alerts = buildExpiryAlerts([
+    row('vencido', '2026-12-09'),
+    row('hoy', '2026-12-10'),
+    row('limite', '2027-01-09'),
+    row('lejos', '2027-01-10'),
+    row('agotado', '2026-12-01', 0),
+    row('sin-fecha', null),
+    row('lote', '2026-12-01', 3, { productVariantId: null }),
+  ], now)
+  assert.deepEqual(alerts.map((alert) => [alert.id, alert.revision]), [['expiry:vencido', 'expired'], ['expiry:hoy', 'soon'], ['expiry:limite', 'soon']])
+  assert.match(alerts[0].title, /^Vencido: Base · Claro/)
+  assert.match(alerts[1].description, /vencen hoy/)
+  assert.match(alerts[2].description, /en 30 días/)
 })

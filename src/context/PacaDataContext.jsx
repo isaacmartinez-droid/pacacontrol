@@ -83,6 +83,7 @@ function mapProducts(productRows = [], variantRows = [], categories = []) {
       value1: row.value_1 ?? '',
       value2: row.value_2 ?? '',
       sku: row.sku ?? '',
+      barcode: row.barcode ?? '',
       salePrice: row.sale_price === null || row.sale_price === undefined ? null : asNumber(row.sale_price),
       isActive: row.is_active !== false,
       sortOrder: row.sort_order ?? 0,
@@ -92,6 +93,7 @@ function mapProducts(productRows = [], variantRows = [], categories = []) {
   return productRows.map((row) => ({
     id: row.id,
     name: row.name,
+    brand: row.brand ?? '',
     categoryId: row.category_id,
     categoryName: categories.find((category) => category.category_id === row.category_id)?.name ?? 'Sin categoría',
     salePrice: asNumber(row.sale_price),
@@ -330,6 +332,7 @@ function AccountPacaDataProvider({ userId, children }) {
             variantValue2: row.variant_value_2 ?? '',
             unitCost: asNumber(row.unit_cost),
             landedUnitCost: asNumber(row.landed_unit_cost),
+            expiresOn: row.expires_on ?? null,
           })),
           damagedProducts: damagedProducts.data.map((row) => ({ id: row.id, isArchived: Boolean(row.inventory?.bale?.archived_at), baleCode: row.inventory?.bale?.code ?? 'Compra', category: row.inventory?.variant ? [row.inventory.variant.product?.name, row.inventory.variant.value_1, row.inventory.variant.value_2].filter(Boolean).join(' · ') : row.inventory?.category?.name ?? 'Sin categoría', quantity: row.quantity, reason: row.reason })),
         },
@@ -428,8 +431,9 @@ function AccountPacaDataProvider({ userId, children }) {
     }
   }, [refresh])
 
-  const saveProduct = useCallback(async ({ id = null, name, categoryId, salePrice, attributes, variants }) => {
-    const { data: product, error } = await getSupabaseClient().rpc('save_product', {
+  const saveProduct = useCallback(async ({ id = null, name, brand = '', categoryId, salePrice, attributes, variants }) => {
+    const { data: product, error } = await getSupabaseClient().rpc('save_product_details', {
+      p_brand: brand || null,
       p_product_id: id,
       p_name: name,
       p_category_id: categoryId,
@@ -439,12 +443,20 @@ function AccountPacaDataProvider({ userId, children }) {
         value_1: variant.value1 || null,
         value_2: variant.value2 || null,
         sku: variant.sku || null,
+        barcode: variant.barcode || null,
         sale_price: variant.salePrice ?? null,
       })),
     })
     if (error) throw error
     await refresh()
     return product
+  }, [refresh])
+
+  const importProducts = useCallback(async (products) => {
+    const { data: count, error } = await getSupabaseClient().rpc('import_products', { p_products: products })
+    if (error) throw error
+    await refresh()
+    return count
   }, [refresh])
 
   const archiveProduct = useCallback(async (productId, archived = true) => {
@@ -454,11 +466,11 @@ function AccountPacaDataProvider({ userId, children }) {
   }, [refresh])
 
   const registerProductPurchase = useCallback(async ({ purchaseDate, transportCost, targetProfitAmount, lines, otherExpenseItems }) => {
-    const { data: bale, error } = await getSupabaseClient().rpc('register_product_purchase', {
+    const { data: bale, error } = await getSupabaseClient().rpc('register_product_purchase_with_expiry', {
       p_purchase_date: purchaseDate,
       p_transport_cost: transportCost,
       p_target_profit_amount: targetProfitAmount,
-      p_lines: lines.map((line) => ({ product_variant_id: line.variantId, quantity: line.quantity, unit_cost: line.unitCost })),
+      p_lines: lines.map((line) => ({ product_variant_id: line.variantId, quantity: line.quantity, unit_cost: line.unitCost, expires_on: line.expiresOn || null })),
       p_other_expense_items: otherExpenseItems,
     })
     if (error) throw error
@@ -467,12 +479,12 @@ function AccountPacaDataProvider({ userId, children }) {
   }, [refresh])
 
   const updateProductPurchase = useCallback(async (baleId, { purchaseDate, transportCost, targetProfitAmount, lines, otherExpenseItems, notes }) => {
-    const { error } = await getSupabaseClient().rpc('update_product_purchase', {
+    const { error } = await getSupabaseClient().rpc('update_product_purchase_with_expiry', {
       p_bale_id: baleId,
       p_purchase_date: purchaseDate,
       p_transport_cost: transportCost,
       p_target_profit_amount: targetProfitAmount,
-      p_lines: lines.map((line) => ({ product_variant_id: line.variantId, quantity: line.quantity, unit_cost: line.unitCost })),
+      p_lines: lines.map((line) => ({ product_variant_id: line.variantId, quantity: line.quantity, unit_cost: line.unitCost, expires_on: line.expiresOn || null })),
       p_other_expense_items: otherExpenseItems,
       p_notes: notes || null,
     })
@@ -741,8 +753,8 @@ function AccountPacaDataProvider({ userId, children }) {
   }, [refresh])
 
   const value = useMemo(
-    () => ({ ...state, queryStore, refresh, createBale, saveProduct, archiveProduct, registerProductPurchase, updateProductPurchase, updateBale, archiveBale, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive, createCustomer, updateCustomer, registerSale, updateSaleOrder, registerDamage, updateSaleDeliveryStatus, updateSalePayment, completeSalePayment, saveBusinessSettings, saveBusinessProfile, saveBusinessOnboardingDraft, completeBusinessOnboarding, saveCategoryPrices, createCategory }),
-    [state, queryStore, refresh, createBale, saveProduct, archiveProduct, registerProductPurchase, updateProductPurchase, updateBale, archiveBale, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive, createCustomer, updateCustomer, registerSale, updateSaleOrder, registerDamage, updateSaleDeliveryStatus, updateSalePayment, completeSalePayment, saveBusinessSettings, saveBusinessProfile, saveBusinessOnboardingDraft, completeBusinessOnboarding, saveCategoryPrices, createCategory],
+    () => ({ ...state, queryStore, refresh, createBale, saveProduct, importProducts, archiveProduct, registerProductPurchase, updateProductPurchase, updateBale, archiveBale, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive, createCustomer, updateCustomer, registerSale, updateSaleOrder, registerDamage, updateSaleDeliveryStatus, updateSalePayment, completeSalePayment, saveBusinessSettings, saveBusinessProfile, saveBusinessOnboardingDraft, completeBusinessOnboarding, saveCategoryPrices, createCategory }),
+    [state, queryStore, refresh, createBale, saveProduct, importProducts, archiveProduct, registerProductPurchase, updateProductPurchase, updateBale, archiveBale, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive, createCustomer, updateCustomer, registerSale, updateSaleOrder, registerDamage, updateSaleDeliveryStatus, updateSalePayment, completeSalePayment, saveBusinessSettings, saveBusinessProfile, saveBusinessOnboardingDraft, completeBusinessOnboarding, saveCategoryPrices, createCategory],
   )
   return <PacaDataContext.Provider value={value}>{children}</PacaDataContext.Provider>
 }

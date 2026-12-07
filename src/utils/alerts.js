@@ -135,7 +135,41 @@ export function buildAlerts(data, settings = defaultAlertSettings, now = Date.no
     }
   }
 
+  alerts.push(...buildExpiryAlerts(data.baleInventory ?? [], now))
+
   return alerts.sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id))
+}
+
+export const EXPIRY_WARNING_DAYS = 30
+
+// Productos con existencias que vencen en 30 días o menos, o ya vencidos.
+export function buildExpiryAlerts(baleInventory = [], now = Date.now()) {
+  const today = new Date(now).toLocaleDateString('en-CA', { timeZone: 'America/Managua' })
+  const dayNumber = (value) => Math.round(Date.parse(value + 'T00:00:00Z') / 86400000)
+  const alerts = []
+  for (const row of baleInventory) {
+    if (!row.expiresOn || !row.productVariantId || row.isActive === false || !(row.availablePieces > 0)) continue
+    const days = dayNumber(row.expiresOn) - dayNumber(today)
+    if (days > EXPIRY_WARNING_DAYS) continue
+    const label = [row.productName, row.variantValue1, row.variantValue2].filter(Boolean).join(' · ') || 'Producto'
+    const expired = days < 0
+    const units = `${row.availablePieces} ${row.availablePieces === 1 ? 'unidad' : 'unidades'}`
+    const [year, month, day] = row.expiresOn.split('-')
+    alerts.push({
+      id: `expiry:${row.id}`,
+      revision: expired ? 'expired' : 'soon',
+      type: 'expiry',
+      priority: expired ? 0 : 1,
+      title: expired ? `Vencido: ${label}` : `Vence pronto: ${label}`,
+      description: expired
+        ? `${units} vencieron el ${day}/${month}/${year}. Retíralas de la venta o regístralas como dañadas.`
+        : `${units} vencen ${days === 0 ? 'hoy' : days === 1 ? 'mañana' : `en ${days} días`} (${day}/${month}/${year}). Véndelas primero.`,
+      detail: `Compra ${row.baleCode}`,
+      to: `/pacas?paca=${encodeURIComponent(row.baleId)}`,
+      action: 'Ver compra',
+    })
+  }
+  return alerts
 }
 
 // Solo conservamos lecturas de problemas activos. Si se resuelve y luego

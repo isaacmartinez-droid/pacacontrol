@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { CircleCheck, LoaderCircle, Plus, Search, Trash2 } from 'lucide-react'
+import { CalendarClock, CircleCheck, LoaderCircle, Plus, Search, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Card, Field, MoneyField, StickySubmit, SummaryRow } from '../sales/SaleFormParts'
+import BarcodeScanButton from '../common/BarcodeScanner'
 import { usePacaData } from '../../context/PacaDataContext'
 import { formatCurrency } from '../../utils/currency'
 import { getBusinessDateKey } from '../../utils/dashboardFinancials'
@@ -27,6 +28,7 @@ export default function ProductPurchaseForm({ terms, bale = null, inventory = []
     variantId: row.productVariantId,
     quantity: String(row.receivedPieces),
     unitCost: String(row.unitCost),
+    expiresOn: row.expiresOn ?? '',
     used: (row.soldPieces ?? 0) + (row.damagedPieces ?? 0),
   })))
   const [query, setQuery] = useState('')
@@ -38,7 +40,8 @@ export default function ProductPurchaseForm({ terms, bale = null, inventory = []
   const products = data.products.filter((product) => !product.isArchived && product.variants.some((variant) => variant.isActive))
   const needle = clean(query).toLocaleLowerCase('es')
   const matches = needle ? products.filter((product) => product.name.toLocaleLowerCase('es').includes(needle)
-    || product.variants.some((variant) => variant.sku.toLocaleLowerCase('es').includes(needle))).slice(0, 8) : []
+    || product.brand.toLocaleLowerCase('es').includes(needle)
+    || product.variants.some((variant) => variant.sku.toLocaleLowerCase('es').includes(needle) || variant.barcode === clean(query))).slice(0, 8) : []
   const variantById = useMemo(() => {
     const map = new Map()
     data.products.forEach((product) => product.variants.forEach((variant) => map.set(variant.id, { product, variant })))
@@ -64,10 +67,20 @@ export default function ProductPurchaseForm({ terms, bale = null, inventory = []
     setLines((current) => {
       const existing = new Set(current.map((line) => line.variantId))
       const added = product.variants.filter((variant) => variant.isActive && !existing.has(variant.id))
-        .map((variant) => ({ id: crypto.randomUUID(), variantId: variant.id, quantity: '', unitCost: '', used: 0 }))
+        .map((variant) => ({ id: crypto.randomUUID(), variantId: variant.id, quantity: '', unitCost: '', expiresOn: '', used: 0 }))
       return [...current, ...added].slice(0, MAX_LINES)
     })
     setQuery('')
+    setMessage('')
+  }
+  // Escanear: suma una unidad a la variante (o la agrega con 1).
+  function addByBarcode(code) {
+    const product = products.find((item) => item.variants.some((variant) => variant.isActive && variant.barcode === code))
+    const variant = product?.variants.find((item) => item.isActive && item.barcode === code)
+    if (!variant) { setMessage(`No hay un producto con el código ${code}. Créalo o agrégale ese código en Productos.`); return }
+    setLines((current) => current.some((line) => line.variantId === variant.id)
+      ? current.map((line) => line.variantId === variant.id ? { ...line, quantity: String((Number(line.quantity) || 0) + 1) } : line)
+      : [...current, { id: crypto.randomUUID(), variantId: variant.id, quantity: '1', unitCost: '', expiresOn: '', used: 0 }].slice(0, MAX_LINES))
     setMessage('')
   }
   const updateLine = (id, field, value) => { setLines((current) => current.map((line) => line.id === id ? { ...line, [field]: value } : line)); setMessage('') }
@@ -113,7 +126,7 @@ export default function ProductPurchaseForm({ terms, bale = null, inventory = []
       purchaseDate,
       transportCost: Number(transportCost) || 0,
       targetProfitAmount: Number(targetProfitAmount) || 0,
-      lines: filled.map((line) => ({ variantId: line.variantId, quantity: Number(line.quantity), unitCost: Number(line.unitCost) })),
+      lines: filled.map((line) => ({ variantId: line.variantId, quantity: Number(line.quantity), unitCost: Number(line.unitCost), expiresOn: line.expiresOn || null })),
       otherExpenseItems: items,
     }
     try {
@@ -151,11 +164,14 @@ export default function ProductPurchaseForm({ terms, bale = null, inventory = []
     <form className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,22rem)] lg:gap-6" onSubmit={submit}>
       <div className="min-w-0 space-y-4">
         <Card title={isEdit ? 'Productos de la compra' : '¿Qué compraste?'} action={<Link to="/productos/nuevo?volver=compra" className="summary-card inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-2xl bg-cs-accent-soft px-3 text-[13px] font-bold text-cs-on-accent-soft"><Plus aria-hidden="true" size={16} strokeWidth={2.6} />Crear producto</Link>}>
-          <label className="flex min-h-[3.25rem] items-center gap-2 rounded-2xl bg-cs-surface px-4 ring-1 ring-cs-line-strong focus-within:ring-2 focus-within:ring-cs-focus">
-            <Search aria-hidden="true" className="shrink-0 text-cs-muted" size={19} />
-            <span className="sr-only">Buscar producto</span>
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar producto por nombre o código" className="min-h-11 min-w-0 flex-1 self-stretch bg-transparent text-[15px] font-medium outline-none placeholder:text-cs-muted" />
-          </label>
+          <div className="flex gap-2">
+            <label className="flex min-h-[3.25rem] min-w-0 flex-1 items-center gap-2 rounded-2xl bg-cs-surface px-4 ring-1 ring-cs-line-strong focus-within:ring-2 focus-within:ring-cs-focus">
+              <Search aria-hidden="true" className="shrink-0 text-cs-muted" size={19} />
+              <span className="sr-only">Buscar producto</span>
+              <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nombre, marca o código" className="min-h-11 min-w-0 flex-1 self-stretch bg-transparent text-[15px] font-medium outline-none placeholder:text-cs-muted" />
+            </label>
+            <BarcodeScanButton compact label="Escanear producto comprado" onCode={addByBarcode} />
+          </div>
           {needle && (
             <ul className="mt-2 overflow-hidden rounded-2xl ring-1 ring-cs-line" aria-label="Productos encontrados">
               {matches.map((product) => (
@@ -201,6 +217,7 @@ export default function ProductPurchaseForm({ terms, bale = null, inventory = []
                           <Field label="Cantidad"><input aria-label={`Cantidad de ${label}`} type="number" min={Math.max(1, line.used ?? 0)} step="1" inputMode="numeric" value={line.quantity} onChange={(event) => updateLine(line.id, 'quantity', event.target.value)} className="auth-input text-[17px] font-extrabold" /></Field>
                           <MoneyField label="Costo unitario" ariaLabel={`Costo unitario de ${label}`} value={line.unitCost} onChange={(value) => updateLine(line.id, 'unitCost', value)} />
                         </div>
+                        <ExpiryField line={line} label={label} onChange={(value) => updateLine(line.id, 'expiresOn', value)} />
                         {Number(line.quantity) > 0 && Number(line.unitCost) >= 0 && line.unitCost !== '' && <p className="mt-2 text-right text-[13px] text-cs-muted">Con gastos: <b className="text-cs-ink tabular-nums">{formatCurrency(landed[line.index])}</b> c/u</p>}
                       </li>
                     )
@@ -265,5 +282,19 @@ export default function ProductPurchaseForm({ terms, bale = null, inventory = []
         </StickySubmit>
       </aside>
     </form>
+  )
+}
+
+// Vencimiento opcional del renglón: oculto hasta que se pide.
+function ExpiryField({ line, label, onChange }) {
+  const [open, setOpen] = useState(Boolean(line.expiresOn))
+  if (!open) {
+    return <button type="button" onClick={() => setOpen(true)} className="summary-card mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-xl text-[13px] font-bold text-cs-accent"><CalendarClock aria-hidden="true" size={16} />Agregar vencimiento</button>
+  }
+  return (
+    <div className="mt-2 flex items-end gap-2">
+      <div className="min-w-0 flex-1"><Field label="Vence"><input aria-label={`Vencimiento de ${label}`} type="date" value={line.expiresOn} onChange={(event) => onChange(event.target.value)} className="auth-input" /></Field></div>
+      <button type="button" onClick={() => { onChange(''); setOpen(false) }} className="summary-card min-h-12 shrink-0 rounded-2xl px-3 text-[13px] font-bold text-cs-muted hover:bg-cs-sunken">Sin fecha</button>
+    </div>
   )
 }

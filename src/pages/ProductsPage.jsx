@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Archive, ChevronDown, ChevronRight, LoaderCircle, Plus, RotateCcw, Search, Shapes } from 'lucide-react'
+import { Archive, ChevronDown, ChevronRight, FileUp, LoaderCircle, Plus, RotateCcw, Search, Shapes } from 'lucide-react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
 import EmptyState from '../components/common/EmptyState'
+import BarcodeScanButton from '../components/common/BarcodeScanner'
+import ProductImport from '../components/products/ProductImport'
 import { Card, Field, MoneyField } from '../components/sales/SaleFormParts'
 import { usePacaData } from '../context/PacaDataContext'
 import { formatCurrency } from '../utils/currency'
@@ -12,14 +14,15 @@ import { buildVariantCombinations, MAX_PRODUCT_VARIANTS, parseVariantValues, pro
 const clean = (value) => value.trim().replace(/\s+/g, ' ')
 
 function formFromProduct(product) {
-  if (!product) return { id: null, name: '', categoryId: '', salePrice: '', attributes: [], valueTexts: ['', ''], overrides: {} }
+  if (!product) return { id: null, name: '', brand: '', categoryId: '', salePrice: '', attributes: [], valueTexts: ['', ''], overrides: {} }
   const active = product.variants.filter((variant) => variant.isActive)
   const unique = (field) => [...new Map(active.map((variant) => [variant[field].toLocaleLowerCase('es'), variant[field]])).values()].filter(Boolean)
   const overrides = {}
-  active.forEach((variant) => { overrides[variantKey(variant)] = { salePrice: variant.salePrice === null ? '' : String(variant.salePrice), sku: variant.sku } })
+  active.forEach((variant) => { overrides[variantKey(variant)] = { salePrice: variant.salePrice === null ? '' : String(variant.salePrice), sku: variant.sku, barcode: variant.barcode ?? '' } })
   return {
     id: product.id,
     name: product.name,
+    brand: product.brand ?? '',
     categoryId: product.categoryId,
     salePrice: String(product.salePrice),
     attributes: product.attributes.map((attribute) => ({ key: attribute.key, label: attribute.label ?? '' })),
@@ -29,13 +32,14 @@ function formFromProduct(product) {
 }
 
 export default function ProductsPage() {
-  const { data, isLoading, saveProduct, archiveProduct } = usePacaData()
+  const { data, isLoading, saveProduct, importProducts, archiveProduct } = usePacaData()
   const [params] = useSearchParams()
   const { productId } = useParams()
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [showArchived, setShowArchived] = useState(false)
-  const editingId = productId !== 'nuevo' ? productId : null
+  const isImporting = productId === 'importar'
+  const editingId = productId !== 'nuevo' && !isImporting ? productId : null
   const isCreating = productId === 'nuevo'
   const editing = data.products.find((product) => product.id === editingId)
 
@@ -43,10 +47,15 @@ export default function ProductsPage() {
     const needle = clean(query).toLocaleLowerCase('es')
     return data.products.filter((product) => product.isArchived === showArchived
       && (!needle || product.name.toLocaleLowerCase('es').includes(needle)
+        || product.brand.toLocaleLowerCase('es').includes(needle)
         || product.categoryName.toLocaleLowerCase('es').includes(needle)
-        || product.variants.some((variant) => variant.sku.toLocaleLowerCase('es').includes(needle))))
+        || product.variants.some((variant) => variant.sku.toLocaleLowerCase('es').includes(needle) || variant.barcode === clean(query))))
   }, [data.products, query, showArchived])
   const archivedCount = data.products.filter((product) => product.isArchived).length
+
+  if (isImporting) {
+    return <ProductImport existingNames={data.products.map((product) => product.name)} importProducts={importProducts} onDone={() => navigate('/productos')} />
+  }
 
   if (isCreating || editing) {
     return <ProductForm key={editing?.id ?? 'new'} product={editing} categories={data.categories} onDone={() => navigate('/productos')} saveProduct={saveProduct} archiveProduct={archiveProduct} returnTo={params.get('volver')} />
@@ -60,10 +69,12 @@ export default function ProductsPage() {
           <label className="flex min-h-[3.25rem] min-w-0 flex-1 items-center gap-2 rounded-2xl bg-cs-surface px-4 shadow-cs-card focus-within:ring-2 focus-within:ring-cs-focus">
             <Search aria-hidden="true" className="shrink-0 text-cs-muted" size={19} />
             <span className="sr-only">Buscar producto</span>
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por nombre o código" className="min-h-11 min-w-0 flex-1 self-stretch bg-transparent text-[15px] font-medium outline-none placeholder:text-cs-muted" />
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por nombre, marca o código" className="min-h-11 min-w-0 flex-1 self-stretch bg-transparent text-[15px] font-medium outline-none placeholder:text-cs-muted" />
           </label>
+          <BarcodeScanButton compact label="Buscar por código de barras" onCode={setQuery} />
           <button type="button" onClick={() => navigate('/productos/nuevo')} className="auth-primary inline-flex min-h-[3.25rem] shrink-0 items-center gap-1.5 rounded-2xl bg-cs-accent px-4 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover"><Plus aria-hidden="true" size={18} strokeWidth={2.6} /><span>Nuevo<span className="hidden sm:inline"> producto</span></span></button>
         </div>
+        <button type="button" onClick={() => navigate('/productos/importar')} className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-xl text-sm font-bold text-cs-accent"><FileUp aria-hidden="true" size={17} />Cargar varios desde Excel</button>
         {archivedCount > 0 && (
           <nav className="grid grid-cols-2 rounded-full bg-cs-sunken p-1 sm:w-fit" aria-label="Estado de productos">
             <button type="button" aria-pressed={!showArchived} onClick={() => setShowArchived(false)} className={segmentClass(!showArchived)}>Activos</button>
@@ -81,7 +92,7 @@ export default function ProductsPage() {
                 <li key={product.id} className="border-b border-cs-line last:border-0">
                   <button type="button" onClick={() => navigate('/productos/' + product.id)} className="summary-card flex min-h-[4.25rem] w-full items-center gap-3 px-4 py-3 text-left hover:bg-[#fbfcfd] sm:px-5">
                     <span className="min-w-0 flex-1">
-                      <b className="block truncate text-[15px]">{product.name}</b>
+                      <b className="block truncate text-[15px]">{product.name}{product.brand ? <span className="font-semibold text-cs-muted"> · {product.brand}</span> : null}</b>
                       <span className="block truncate text-[13px] text-cs-muted">{product.categoryName} · {product.attributes.length ? `${active.length} ${active.length === 1 ? 'variante' : 'variantes'} · ${product.attributes.map(productAttributeLabel).join(' y ')}` : 'Sin variantes'}</span>
                     </span>
                     <b className="shrink-0 text-[15px] tabular-nums">{formatCurrency(product.salePrice)}</b>
@@ -142,13 +153,16 @@ function ProductForm({ product, categories, onDone, saveProduct, archiveProduct,
       const override = form.overrides[variantKey(combination)] ?? {}
       const price = override.salePrice === '' || override.salePrice === undefined ? null : Number(override.salePrice)
       if (price !== null && !(price > 0)) return setMessage(`Revisa el precio de ${variantLabel(combination)}.`)
-      variants.push({ ...combination, salePrice: price, sku: clean(override.sku ?? '') })
+      const barcode = (override.barcode ?? '').replace(/\s+/g, '')
+      if (barcode && !/^[0-9A-Za-z\-.]{3,64}$/.test(barcode)) return setMessage(`Revisa el código de barras de ${variantLabel(combination)}: solo números y letras.`)
+      variants.push({ ...combination, salePrice: price, sku: clean(override.sku ?? ''), barcode })
     }
     setIsSaving(true)
     try {
       await saveProduct({
         id: form.id,
         name,
+        brand: clean(form.brand),
         categoryId: form.categoryId,
         salePrice,
         attributes: form.attributes.map((attribute) => attribute.key === 'custom' ? { key: 'custom', label: clean(attribute.label) } : { key: attribute.key }),
@@ -178,7 +192,8 @@ function ProductForm({ product, categories, onDone, saveProduct, archiveProduct,
         <form className="space-y-4" onSubmit={submit}>
           <Card title="Datos del producto">
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="sm:col-span-2"><Field label="Nombre"><input maxLength="80" value={form.name} onChange={(event) => update('name', event.target.value)} placeholder="Ej. Tenis deportivo" className="auth-input" /></Field></div>
+              <Field label="Nombre"><input maxLength="80" value={form.name} onChange={(event) => update('name', event.target.value)} placeholder="Ej. Base líquida" className="auth-input" /></Field>
+              <Field label="Marca (opcional)"><input maxLength="60" value={form.brand} onChange={(event) => update('brand', event.target.value)} className="auth-input" /></Field>
               <Field label="Categoría">
                 <select value={form.categoryId} onChange={(event) => update('categoryId', event.target.value)} className={`auth-input ${form.categoryId ? '' : 'text-cs-muted'}`}>
                   <option value="" disabled>Elige…</option>
@@ -217,9 +232,9 @@ function ProductForm({ product, categories, onDone, saveProduct, archiveProduct,
           </Card>
 
           {combinations.length > 0 && !tooMany && (
-            <Card title="Precio y código por variante">
+            <Card title="Precio y códigos por variante">
               <details className="group">
-                <summary className="summary-card flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl text-[13px] font-bold text-cs-accent"><ChevronDown aria-hidden="true" className="transition group-open:rotate-180" size={16} />Opcional: precio distinto o código (SKU)</summary>
+                <summary className="summary-card flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl text-[13px] font-bold text-cs-accent"><ChevronDown aria-hidden="true" className="transition group-open:rotate-180" size={16} />Opcional: precio distinto, código de barras o código propio</summary>
                 <ul className="mt-2 space-y-3">
                   {combinations.map((combination) => {
                     const key = variantKey(combination)
@@ -229,7 +244,11 @@ function ProductForm({ product, categories, onDone, saveProduct, archiveProduct,
                         <b className="block text-sm">{label}</b>
                         <div className="mt-2 grid grid-cols-2 gap-2">
                           <MoneyField label="Precio" ariaLabel={`Precio de ${label}`} value={form.overrides[key]?.salePrice ?? ''} onChange={(value) => setOverride(key, 'salePrice', value)} />
-                          <Field label="Código"><input aria-label={`Código de ${label}`} maxLength="60" value={form.overrides[key]?.sku ?? ''} onChange={(event) => setOverride(key, 'sku', event.target.value)} className="auth-input" /></Field>
+                          <Field label="Código propio"><input aria-label={`Código de ${label}`} maxLength="60" value={form.overrides[key]?.sku ?? ''} onChange={(event) => setOverride(key, 'sku', event.target.value)} className="auth-input" /></Field>
+                        </div>
+                        <div className="mt-2 flex items-end gap-2">
+                          <div className="min-w-0 flex-1"><Field label="Código de barras"><input aria-label={`Código de barras de ${label}`} inputMode="numeric" maxLength="64" value={form.overrides[key]?.barcode ?? ''} onChange={(event) => setOverride(key, 'barcode', event.target.value)} className="auth-input" /></Field></div>
+                          <BarcodeScanButton compact label={`Escanear código de ${label}`} onCode={(code) => setOverride(key, 'barcode', code)} />
                         </div>
                       </li>
                     )

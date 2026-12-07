@@ -1,4 +1,4 @@
-import { ChevronRight, CircleDollarSign, PackageSearch, TriangleAlert, Truck } from 'lucide-react'
+import { CalendarClock, ChevronRight, CircleDollarSign, PackageSearch, TriangleAlert, Truck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 const styles = {
@@ -7,6 +7,7 @@ const styles = {
   debt: { icon: CircleDollarSign, tone: 'bg-cs-danger-soft text-cs-danger' },
   damage: { icon: TriangleAlert, tone: 'bg-amber-50 text-amber-800' },
   bale: { icon: PackageSearch, tone: 'bg-amber-50 text-amber-800' },
+  expiry: { icon: CalendarClock, tone: 'bg-cs-danger-soft text-cs-danger' },
 }
 
 export default function AlertItem({ notification, onOpen }) {

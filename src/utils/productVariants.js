@@ -65,7 +65,7 @@ export function calculateLandedCosts(lines, extraCosts = 0) {
 }
 
 // Existencias para vender por producto, igual que la base: compras activas por
-// producto, de la más antigua a la más nueva. `extraByInventory` suma lo que un
+// producto, primero lo que vence antes y luego de la más antigua a la más nueva. `extraByInventory` suma lo que un
 // pedido en corrección ya tenía apartado en cada renglón.
 export function productSaleStock(baleInventory = [], bales = [], extraByInventory = new Map()) {
   const baleById = new Map(bales.map((bale) => [bale.id, bale]))
@@ -75,7 +75,9 @@ export function productSaleStock(baleInventory = [], bales = [], extraByInventor
     .sort((a, b) => {
       const left = baleById.get(a.baleId)
       const right = baleById.get(b.baleId)
-      return String(left?.purchaseDate ?? '9999-12-31').localeCompare(String(right?.purchaseDate ?? '9999-12-31'))
+      // Primero lo que vence antes (sin fecha al final), luego la compra más antigua.
+      return String(a.expiresOn || '9999-12-31').localeCompare(String(b.expiresOn || '9999-12-31'))
+        || String(left?.purchaseDate ?? '9999-12-31').localeCompare(String(right?.purchaseDate ?? '9999-12-31'))
         || String(left?.code ?? a.baleCode).localeCompare(String(right?.code ?? b.baleCode), 'es', { numeric: true })
         || String(a.id).localeCompare(String(b.id))
     })
@@ -98,7 +100,7 @@ export function productSaleStock(baleInventory = [], bales = [], extraByInventor
   return stock
 }
 
-// Costo de vender `quantity` unidades tomando primero de la compra más antigua.
+// Costo de vender `quantity` unidades en el mismo orden que productSaleStock.
 export function fifoCost(entry, quantity) {
   let left = Math.max(0, Number(quantity) || 0)
   let cost = 0
