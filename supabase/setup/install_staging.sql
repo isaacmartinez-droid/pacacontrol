@@ -1,5 +1,5 @@
 -- SOLO PARA un proyecto de PRUEBAS nuevo y vacío (staging). Nunca en producción.
--- Instalación inicial generada desde 47 migraciones. Rechaza bases que ya tengan tablas de la app.
+-- Instalación inicial generada desde 48 migraciones. Rechaza bases que ya tengan tablas de la app.
 -- Una sola transacción: cualquier fallo revierte toda la instalación.
 begin;
 do $staging_guard$
@@ -9492,4 +9492,36 @@ revoke execute on function public.update_product_purchase(uuid, date, numeric, n
 grant execute on function public.update_product_purchase(uuid, date, numeric, numeric, jsonb, jsonb, text) to authenticated;
 
 notify pgrst, 'reload schema';
+
+-- Migración: 20261212000000_messages_without_paca.sql
+-- Los mensajes de error y del historial dicen "compra" en vez de "paca".
+-- Reescribe solo los textos de estas funciones; la lógica no cambia.
+do $$
+declare
+  f record;
+  def text;
+begin
+  for f in
+    select p.oid
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname in (
+        'protect_archived_bale_details', 'validate_expense_bale_owner',
+        'update_bale_details_batch', 'update_bale_details_with_profit_batch',
+        'ensure_active_bale_inventory', 'protect_archived_bale_inventory',
+        'create_bale_with_inventory', 'register_sale', 'register_sale_with_prices',
+        'set_bale_archived', 'register_sale_with_items_base', 'update_sale_order_base')
+      and p.prosrc ~ '[Pp]aca'
+  loop
+    def := pg_get_functiondef(f.oid);
+    def := regexp_replace(def, '\mpacas\M', 'compras', 'g');
+    def := regexp_replace(def, '\mPacas\M', 'Compras', 'g');
+    def := regexp_replace(def, '\mpaca\M', 'compra', 'g');
+    def := regexp_replace(def, '\mPaca\M', 'Compra', 'g');
+    def := replace(def, 'de donde salieron las prendas', 'de donde salió la mercadería');
+    def := replace(def, 'piezas disponibles', 'unidades disponibles');
+    execute def;
+  end loop;
+end
+$$;
 commit;
