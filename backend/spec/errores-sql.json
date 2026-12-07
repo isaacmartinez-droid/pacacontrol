@@ -1,0 +1,1800 @@
+{
+  "description": "codes: respuesta al usuario por código. errors: raise exception vigentes; {} es un valor variable que va a details[detailsFromPlaceholder].",
+  "codes": {
+    "unauthorized": {
+      "status": 401,
+      "message": "Tu sesión venció. Vuelve a iniciar sesión.",
+      "detailsFromPlaceholder": null
+    },
+    "account_inactive": {
+      "status": 403,
+      "message": "Tu cuenta no tiene acceso activo. Contacta al administrador.",
+      "detailsFromPlaceholder": null
+    },
+    "admin_required": {
+      "status": 403,
+      "message": "Necesitas permisos de administrador.",
+      "detailsFromPlaceholder": null
+    },
+    "forbidden": {
+      "status": 403,
+      "message": "No tienes permiso para hacer este cambio.",
+      "detailsFromPlaceholder": null
+    },
+    "account_not_found": {
+      "status": 404,
+      "message": "No encontramos esa cuenta. Actualiza la lista.",
+      "detailsFromPlaceholder": null
+    },
+    "expense_not_found": {
+      "status": 404,
+      "message": "No encontramos este gasto. Actualiza la lista.",
+      "detailsFromPlaceholder": null
+    },
+    "profile_not_found": {
+      "status": 404,
+      "message": "No encontramos tu perfil. Contacta al administrador.",
+      "detailsFromPlaceholder": null
+    },
+    "purchase_not_found": {
+      "status": 404,
+      "message": "No encontramos esta compra. Actualiza la lista.",
+      "detailsFromPlaceholder": null
+    },
+    "sale_not_found": {
+      "status": 404,
+      "message": "No encontramos este pedido. Actualiza la lista.",
+      "detailsFromPlaceholder": null
+    },
+    "balance_changed": {
+      "status": 409,
+      "message": "El saldo cambió. Revísalo y vuelve a cobrar.",
+      "detailsFromPlaceholder": null
+    },
+    "cannot_remove_own_admin": {
+      "status": 409,
+      "message": "No puedes quitarte tu propio acceso de administrador.",
+      "detailsFromPlaceholder": null
+    },
+    "expense_breakdown_required": {
+      "status": 409,
+      "message": "Corrige los otros gastos desde su desglose.",
+      "detailsFromPlaceholder": null
+    },
+    "idempotency_key_reused": {
+      "status": 409,
+      "message": "Este envío ya se usó con otros datos. Revisa si se guardó antes de repetirlo.",
+      "detailsFromPlaceholder": null
+    },
+    "insufficient_stock": {
+      "status": 409,
+      "message": "No hay suficientes productos disponibles. Reduce la cantidad.",
+      "detailsFromPlaceholder": "available"
+    },
+    "invitation_exists": {
+      "status": 409,
+      "message": "Ya hay una invitación pendiente para ese usuario.",
+      "detailsFromPlaceholder": null
+    },
+    "invitation_unavailable": {
+      "status": 409,
+      "message": "Esta invitación ya no está disponible. Pide una nueva.",
+      "detailsFromPlaceholder": null
+    },
+    "onboarding_completed": {
+      "status": 409,
+      "message": "La configuración inicial ya está completa.",
+      "detailsFromPlaceholder": null
+    },
+    "onboarding_required": {
+      "status": 409,
+      "message": "Termina primero la configuración inicial.",
+      "detailsFromPlaceholder": null
+    },
+    "payment_required": {
+      "status": 409,
+      "message": "Cobra el pedido completo antes de prepararlo o entregarlo.",
+      "detailsFromPlaceholder": null
+    },
+    "purchase_archived": {
+      "status": 409,
+      "message": "Esta compra está en archivo. Reactívala para hacer cambios.",
+      "detailsFromPlaceholder": null
+    },
+    "quantity_below_committed": {
+      "status": 409,
+      "message": "La cantidad no puede ser menor que lo ya vendido o dañado.",
+      "detailsFromPlaceholder": "committed"
+    },
+    "request_in_progress": {
+      "status": 409,
+      "message": "Todavía se está guardando. Espera un momento e intenta de nuevo.",
+      "detailsFromPlaceholder": null
+    },
+    "sale_already_paid": {
+      "status": 409,
+      "message": "Este pedido ya está pagado.",
+      "detailsFromPlaceholder": null
+    },
+    "total_below_paid": {
+      "status": 409,
+      "message": "El total no puede ser menor que lo ya pagado. Revisa los productos.",
+      "detailsFromPlaceholder": "paidAmount"
+    },
+    "unknown_expense_methods": {
+      "status": 409,
+      "message": "Hay gastos sin medio de pago. Complétalos antes de guardar el arqueo.",
+      "detailsFromPlaceholder": "count"
+    },
+    "username_taken": {
+      "status": 409,
+      "message": "Ese usuario ya existe. Elige otro.",
+      "detailsFromPlaceholder": null
+    },
+    "idempotency_key_required": {
+      "status": 400,
+      "message": "No se pudo enviar. Actualiza la app e intenta de nuevo.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_body": {
+      "status": 400,
+      "message": "No se pudo leer la información. Actualiza la app e intenta de nuevo.",
+      "detailsFromPlaceholder": null
+    },
+    "customer_conflict": {
+      "status": 422,
+      "message": "Elige un cliente existente o crea uno nuevo, no ambos.",
+      "detailsFromPlaceholder": null
+    },
+    "customer_not_found": {
+      "status": 422,
+      "message": "No encontramos ese cliente. Elige otro.",
+      "detailsFromPlaceholder": null
+    },
+    "customer_required": {
+      "status": 422,
+      "message": "Elige un cliente para enviar el pedido o dejar un saldo.",
+      "detailsFromPlaceholder": null
+    },
+    "delivery_cost_required": {
+      "status": 422,
+      "message": "Escribe cuánto cuesta el envío.",
+      "detailsFromPlaceholder": null
+    },
+    "delivery_not_allowed": {
+      "status": 422,
+      "message": "Un pedido para retirar no lleva costo ni cobro de envío.",
+      "detailsFromPlaceholder": null
+    },
+    "duplicate_item": {
+      "status": 422,
+      "message": "Hay un producto repetido. Agrupa sus precios en una sola línea.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_delivery_amount": {
+      "status": 422,
+      "message": "El envío no puede tener un monto negativo.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_delivery_status": {
+      "status": 422,
+      "message": "Elige un estado de entrega válido.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_delivery_transition": {
+      "status": 422,
+      "message": "Un pedido para retirar no puede pasar a En camino.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_first_payment": {
+      "status": 422,
+      "message": "El primer pago debe ser mayor que cero y menor que el total.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_fulfillment_method": {
+      "status": 422,
+      "message": "Elige retiro o envío.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_payment_method": {
+      "status": 422,
+      "message": "Elige un método de pago.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_payment_status": {
+      "status": 422,
+      "message": "Elige si está pagado, parcial o pendiente.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_price_line": {
+      "status": 422,
+      "message": "Revisa la cantidad y el precio de cada producto.",
+      "detailsFromPlaceholder": null
+    },
+    "inventory_mismatch": {
+      "status": 422,
+      "message": "Esa compra no corresponde a la categoría. Elige otra.",
+      "detailsFromPlaceholder": null
+    },
+    "inventory_not_found": {
+      "status": 422,
+      "message": "Ese inventario ya no está disponible. Elige otro.",
+      "detailsFromPlaceholder": null
+    },
+    "inventory_required": {
+      "status": 422,
+      "message": "Elige la categoría y la compra de cada producto.",
+      "detailsFromPlaceholder": null
+    },
+    "items_required": {
+      "status": 422,
+      "message": "Agrega al menos un producto con cantidad y precio.",
+      "detailsFromPlaceholder": null
+    },
+    "partial_payment_not_supported": {
+      "status": 422,
+      "message": "Por ahora solo puedes cobrar el saldo completo.",
+      "detailsFromPlaceholder": null
+    },
+    "category_not_found": {
+      "status": 422,
+      "message": "No encontramos esa categoría. Actualiza la lista.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_archive_state": {
+      "status": 422,
+      "message": "Revisa el motivo e intenta de nuevo.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_categories": {
+      "status": 422,
+      "message": "Revisa las categorías: agrega al menos una y no repitas nombres.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_category_prices": {
+      "status": 422,
+      "message": "Revisa los precios: deben ser mayores que cero.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_custom_price": {
+      "status": 422,
+      "message": "Escribe un precio personalizado mayor que cero.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_damage": {
+      "status": 422,
+      "message": "Revisa la cantidad dañada y escribe el motivo.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_other_expenses": {
+      "status": 422,
+      "message": "Cada otro gasto necesita un concepto y un monto mayor que cero.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_price_level": {
+      "status": 422,
+      "message": "Elige un nivel de precio.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_purchase_costs": {
+      "status": 422,
+      "message": "Revisa la fecha, los costos y la ganancia deseada.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_quantity": {
+      "status": 422,
+      "message": "Escribe cantidades enteras mayores que cero.",
+      "detailsFromPlaceholder": null
+    },
+    "price_order_invalid": {
+      "status": 422,
+      "message": "Ordena los precios: económico, normal y premium, de menor a mayor.",
+      "detailsFromPlaceholder": null
+    },
+    "purchase_lines_mismatch": {
+      "status": 422,
+      "message": "La compra cambió. Ábrela de nuevo antes de editarla.",
+      "detailsFromPlaceholder": null
+    },
+    "related_record_not_found": {
+      "status": 422,
+      "message": "No encontramos la compra elegida. Elige otra.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_amount": {
+      "status": 422,
+      "message": "Revisa el monto: usa hasta dos decimales.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_cash_amount": {
+      "status": 422,
+      "message": "Completa los montos del arqueo con cero o más.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_customer": {
+      "status": 422,
+      "message": "Revisa el nombre y el teléfono del cliente.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_expense": {
+      "status": 422,
+      "message": "Revisa el concepto, el monto, la fecha y el medio de pago.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_monthly_expense": {
+      "status": 422,
+      "message": "Revisa el concepto y el monto de la meta.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_notes": {
+      "status": 422,
+      "message": "Las notas admiten hasta 1000 caracteres.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_period": {
+      "status": 422,
+      "message": "Elige un período válido, sin fechas futuras.",
+      "detailsFromPlaceholder": null
+    },
+    "business_rule": {
+      "status": 422,
+      "message": "No se pudo guardar. Revisa los datos e intenta de nuevo.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_account_update": {
+      "status": 422,
+      "message": "Revisa el acceso, el plan y el rol de la cuenta.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_activity_description": {
+      "status": 422,
+      "message": "La descripción admite hasta 500 caracteres.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_business_modes": {
+      "status": 422,
+      "message": "Elige cómo compras y cómo vendes.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_business_name": {
+      "status": 422,
+      "message": "Escribe un nombre de negocio de hasta 120 caracteres.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_invitation": {
+      "status": 422,
+      "message": "Revisa los datos de la invitación.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_legal_version": {
+      "status": 422,
+      "message": "Actualiza la app para aceptar los términos vigentes.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_onboarding_draft": {
+      "status": 422,
+      "message": "No se pudo guardar tu avance. Intenta de nuevo.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_pricing_rules": {
+      "status": 422,
+      "message": "Revisa las reglas de precio.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_settings": {
+      "status": 422,
+      "message": "Revisa tus preferencias e intenta de nuevo.",
+      "detailsFromPlaceholder": null
+    },
+    "invalid_vocabulary": {
+      "status": 422,
+      "message": "Completa las cuatro palabras, de hasta 40 caracteres cada una.",
+      "detailsFromPlaceholder": null
+    },
+    "template_unavailable": {
+      "status": 422,
+      "message": "Esa plantilla ya no está disponible. Elige otra.",
+      "detailsFromPlaceholder": null
+    },
+    "internal": {
+      "status": 500,
+      "message": "Ocurrió un error. Intenta de nuevo.",
+      "detailsFromPlaceholder": null
+    }
+  },
+  "errors": [
+    {
+      "message": "Debes iniciar sesión para registrar una merma.",
+      "sqlstate": "P0001",
+      "code": "unauthorized",
+      "status": 401,
+      "functions": [
+        "register_damaged_product"
+      ]
+    },
+    {
+      "message": "Debes iniciar sesion para registrar una venta.",
+      "sqlstate": "P0001",
+      "code": "unauthorized",
+      "status": 401,
+      "functions": [
+        "register_sale_with_items"
+      ]
+    },
+    {
+      "message": "Debes iniciar sesión para registrar una venta.",
+      "sqlstate": "P0001",
+      "code": "unauthorized",
+      "status": 401,
+      "functions": [
+        "register_sale",
+        "register_sale_with_prices"
+      ]
+    },
+    {
+      "message": "Debes iniciar sesion.",
+      "sqlstate": "P0001",
+      "code": "unauthorized",
+      "status": 401,
+      "functions": [
+        "accept_legal_terms",
+        "complete_sale_payment",
+        "set_bale_archived",
+        "update_sale_delivery_status"
+      ]
+    },
+    {
+      "message": "Debes iniciar sesión.",
+      "sqlstate": "42501",
+      "code": "unauthorized",
+      "status": 401,
+      "functions": [
+        "enforce_business_write_access"
+      ]
+    },
+    {
+      "message": "Debes iniciar sesión.",
+      "sqlstate": "P0001",
+      "code": "unauthorized",
+      "status": 401,
+      "functions": [
+        "save_category_price_rules",
+        "update_bale_details",
+        "update_bale_details_with_profit",
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "Esta cuenta no tiene acceso activo.",
+      "sqlstate": "42501",
+      "code": "account_inactive",
+      "status": 403,
+      "functions": [
+        "complete_business_onboarding",
+        "create_bale_with_expense_details",
+        "create_bale_with_inventory",
+        "enforce_business_write_access",
+        "save_business_onboarding_draft",
+        "update_bale_with_expense_details",
+        "update_business_profile"
+      ]
+    },
+    {
+      "message": "Esta cuenta no tiene acceso activo.",
+      "sqlstate": "P0001",
+      "code": "account_inactive",
+      "status": 403,
+      "functions": [
+        "complete_sale_payment",
+        "save_cash_reconciliation",
+        "set_bale_archived",
+        "update_business_expense",
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "No tienes permisos de administrador.",
+      "sqlstate": "42501",
+      "code": "admin_required",
+      "status": 403,
+      "functions": [
+        "admin_create_account_invitation",
+        "admin_list_account_invitations",
+        "admin_revoke_account_invitation"
+      ]
+    },
+    {
+      "message": "No tienes permisos de administrador.",
+      "sqlstate": "P0001",
+      "code": "admin_required",
+      "status": 403,
+      "functions": [
+        "admin_list_accounts",
+        "admin_update_account"
+      ]
+    },
+    {
+      "message": "El registro no pertenece a esta cuenta.",
+      "sqlstate": "42501",
+      "code": "forbidden",
+      "status": 403,
+      "functions": [
+        "enforce_business_record_links",
+        "enforce_business_write_access"
+      ]
+    },
+    {
+      "message": "No se puede cambiar el propietario de un registro.",
+      "sqlstate": "42501",
+      "code": "forbidden",
+      "status": 403,
+      "functions": [
+        "enforce_business_write_access"
+      ]
+    },
+    {
+      "message": "La cuenta de acceso no existe.",
+      "sqlstate": "23503",
+      "code": "account_not_found",
+      "status": 404,
+      "functions": [
+        "complete_account_invitation_activation"
+      ]
+    },
+    {
+      "message": "No encontramos esa cuenta.",
+      "sqlstate": "P0001",
+      "code": "account_not_found",
+      "status": 404,
+      "functions": [
+        "admin_update_account"
+      ]
+    },
+    {
+      "message": "No se encontró el gasto o no te pertenece.",
+      "sqlstate": "P0001",
+      "code": "expense_not_found",
+      "status": 404,
+      "functions": [
+        "update_business_expense"
+      ]
+    },
+    {
+      "message": "No encontramos el perfil de esta cuenta.",
+      "sqlstate": "P0001",
+      "code": "profile_not_found",
+      "status": 404,
+      "functions": [
+        "accept_legal_terms"
+      ]
+    },
+    {
+      "message": "No se creó el perfil de la cuenta.",
+      "sqlstate": "P0001",
+      "code": "profile_not_found",
+      "status": 404,
+      "functions": [
+        "complete_account_invitation_activation"
+      ]
+    },
+    {
+      "message": "No se encontró la compra.",
+      "sqlstate": "P0001",
+      "code": "purchase_not_found",
+      "status": 404,
+      "functions": [
+        "update_bale_with_expense_details"
+      ]
+    },
+    {
+      "message": "No se encontro la paca.",
+      "sqlstate": "P0001",
+      "code": "purchase_not_found",
+      "status": 404,
+      "functions": [
+        "set_bale_archived"
+      ]
+    },
+    {
+      "message": "No se encontró la paca.",
+      "sqlstate": "P0001",
+      "code": "purchase_not_found",
+      "status": 404,
+      "functions": [
+        "update_bale_details",
+        "update_bale_details_with_profit"
+      ]
+    },
+    {
+      "message": "No se encontro el pedido.",
+      "sqlstate": "P0001",
+      "code": "sale_not_found",
+      "status": 404,
+      "functions": [
+        "complete_sale_payment",
+        "update_sale_delivery_status"
+      ]
+    },
+    {
+      "message": "No se encontró el pedido.",
+      "sqlstate": "P0001",
+      "code": "sale_not_found",
+      "status": 404,
+      "functions": [
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "No puedes quitarte tu propio acceso administrador.",
+      "sqlstate": "P0001",
+      "code": "cannot_remove_own_admin",
+      "status": 409,
+      "functions": [
+        "admin_update_account"
+      ]
+    },
+    {
+      "message": "Los otros gastos de esta compra deben corregirse mediante su desglose.",
+      "sqlstate": "P0001",
+      "code": "expense_breakdown_required",
+      "status": 409,
+      "functions": [
+        "enforce_bale_other_expense_total"
+      ]
+    },
+    {
+      "message": "Inventario insuficiente: hay {} piezas disponibles.",
+      "sqlstate": "P0001",
+      "code": "insufficient_stock",
+      "status": 409,
+      "functions": [
+        "register_damaged_product"
+      ]
+    },
+    {
+      "message": "La paca elegida solo tiene {} piezas disponibles para este pedido.",
+      "sqlstate": "P0001",
+      "code": "insufficient_stock",
+      "status": 409,
+      "functions": [
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "La paca elegida solo tiene {} piezas disponibles.",
+      "sqlstate": "P0001",
+      "code": "insufficient_stock",
+      "status": 409,
+      "functions": [
+        "register_sale",
+        "register_sale_with_items",
+        "register_sale_with_prices"
+      ]
+    },
+    {
+      "message": "Ya existe una invitación pendiente para ese usuario.",
+      "sqlstate": "23505",
+      "code": "invitation_exists",
+      "status": 409,
+      "functions": [
+        "admin_create_account_invitation"
+      ]
+    },
+    {
+      "message": "La invitación ya no está disponible.",
+      "sqlstate": "P0002",
+      "code": "invitation_unavailable",
+      "status": 409,
+      "functions": [
+        "complete_account_invitation_activation"
+      ]
+    },
+    {
+      "message": "La configuración inicial ya fue completada.",
+      "sqlstate": "P0001",
+      "code": "onboarding_completed",
+      "status": 409,
+      "functions": [
+        "save_business_onboarding_draft"
+      ]
+    },
+    {
+      "message": "Completa primero la configuración inicial del negocio.",
+      "sqlstate": "P0001",
+      "code": "onboarding_required",
+      "status": 409,
+      "functions": [
+        "update_business_profile"
+      ]
+    },
+    {
+      "message": "Primero registra el pago completo antes de preparar o entregar el pedido.",
+      "sqlstate": "P0001",
+      "code": "payment_required",
+      "status": 409,
+      "functions": [
+        "update_sale_delivery_status"
+      ]
+    },
+    {
+      "message": "La paca esta archivada. Reactivala antes de modificar su inventario.",
+      "sqlstate": "P0001",
+      "code": "purchase_archived",
+      "status": 409,
+      "functions": [
+        "ensure_active_bale_inventory"
+      ]
+    },
+    {
+      "message": "Reactiva la compra antes de corregir sus otros gastos.",
+      "sqlstate": "P0001",
+      "code": "purchase_archived",
+      "status": 409,
+      "functions": [
+        "validate_bale_other_expense_item"
+      ]
+    },
+    {
+      "message": "Reactiva la paca antes de agregar inventario.",
+      "sqlstate": "P0001",
+      "code": "purchase_archived",
+      "status": 409,
+      "functions": [
+        "protect_archived_bale_inventory"
+      ]
+    },
+    {
+      "message": "Reactiva la paca antes de corregir su inventario.",
+      "sqlstate": "P0001",
+      "code": "purchase_archived",
+      "status": 409,
+      "functions": [
+        "protect_archived_bale_inventory"
+      ]
+    },
+    {
+      "message": "Reactiva la paca antes de corregir sus datos.",
+      "sqlstate": "P0001",
+      "code": "purchase_archived",
+      "status": 409,
+      "functions": [
+        "protect_archived_bale_details"
+      ]
+    },
+    {
+      "message": "Una categoría ya tiene {} piezas vendidas o dañadas y no puede quedar por debajo.",
+      "sqlstate": "P0001",
+      "code": "quantity_below_committed",
+      "status": 409,
+      "functions": [
+        "update_bale_details",
+        "update_bale_details_with_profit"
+      ]
+    },
+    {
+      "message": "Este pedido ya esta pagado.",
+      "sqlstate": "P0001",
+      "code": "sale_already_paid",
+      "status": 409,
+      "functions": [
+        "complete_sale_payment"
+      ]
+    },
+    {
+      "message": "El nuevo total es menor que lo ya pagado ({}). Ajusta los artículos o registra primero la devolución.",
+      "sqlstate": "P0001",
+      "code": "total_below_paid",
+      "status": 409,
+      "functions": [
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "Revisa el medio de pago de {} gastos antes de guardar el arqueo.",
+      "sqlstate": "P0001",
+      "code": "unknown_expense_methods",
+      "status": 409,
+      "functions": [
+        "save_cash_reconciliation"
+      ]
+    },
+    {
+      "message": "Ese usuario ya existe.",
+      "sqlstate": "23505",
+      "code": "username_taken",
+      "status": 409,
+      "functions": [
+        "admin_create_account_invitation"
+      ]
+    },
+    {
+      "message": "La categoría no existe o no te pertenece.",
+      "sqlstate": "P0001",
+      "code": "category_not_found",
+      "status": 422,
+      "functions": [
+        "register_sale",
+        "register_sale_with_prices"
+      ]
+    },
+    {
+      "message": "Una categoría no existe o no te pertenece.",
+      "sqlstate": "P0001",
+      "code": "category_not_found",
+      "status": 422,
+      "functions": [
+        "save_category_price_rules"
+      ]
+    },
+    {
+      "message": "El cliente no existe o no te pertenece.",
+      "sqlstate": "P0001",
+      "code": "customer_not_found",
+      "status": 422,
+      "functions": [
+        "register_sale",
+        "register_sale_with_items",
+        "register_sale_with_prices",
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "Elige un cliente para conservar un saldo pendiente.",
+      "sqlstate": "P0001",
+      "code": "customer_required",
+      "status": 422,
+      "functions": [
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "Elige un cliente para realizar el envio.",
+      "sqlstate": "P0001",
+      "code": "customer_required",
+      "status": 422,
+      "functions": [
+        "register_sale_with_items"
+      ]
+    },
+    {
+      "message": "Elige un cliente para realizar el envío.",
+      "sqlstate": "P0001",
+      "code": "customer_required",
+      "status": 422,
+      "functions": [
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "Elige un cliente para registrar un pago pendiente o parcial.",
+      "sqlstate": "P0001",
+      "code": "customer_required",
+      "status": 422,
+      "functions": [
+        "register_sale",
+        "register_sale_with_items",
+        "register_sale_with_prices"
+      ]
+    },
+    {
+      "message": "Ingresa el costo real del delivery para este cliente.",
+      "sqlstate": "P0001",
+      "code": "delivery_cost_required",
+      "status": 422,
+      "functions": [
+        "register_sale",
+        "register_sale_with_prices"
+      ]
+    },
+    {
+      "message": "Ingresa el costo real del delivery.",
+      "sqlstate": "P0001",
+      "code": "delivery_cost_required",
+      "status": 422,
+      "functions": [
+        "register_sale_with_items",
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "Un pedido que se recoge en tienda no lleva valores de delivery.",
+      "sqlstate": "P0001",
+      "code": "delivery_not_allowed",
+      "status": 422,
+      "functions": [
+        "register_sale_with_items",
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "Una venta de mostrador no lleva delivery.",
+      "sqlstate": "P0001",
+      "code": "delivery_not_allowed",
+      "status": 422,
+      "functions": [
+        "register_sale",
+        "register_sale_with_prices"
+      ]
+    },
+    {
+      "message": "No repitas la misma categoria y paca; agrega sus precios dentro del mismo articulo.",
+      "sqlstate": "P0001",
+      "code": "duplicate_item",
+      "status": 422,
+      "functions": [
+        "register_sale_with_items"
+      ]
+    },
+    {
+      "message": "No repitas la misma categoría y paca; reúne sus precios en el mismo artículo.",
+      "sqlstate": "P0001",
+      "code": "duplicate_item",
+      "status": 422,
+      "functions": [
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "Estado de acceso invalido.",
+      "sqlstate": "P0001",
+      "code": "invalid_account_update",
+      "status": 422,
+      "functions": [
+        "admin_update_account"
+      ]
+    },
+    {
+      "message": "Plan invalido.",
+      "sqlstate": "P0001",
+      "code": "invalid_account_update",
+      "status": 422,
+      "functions": [
+        "admin_update_account"
+      ]
+    },
+    {
+      "message": "Rol invalido.",
+      "sqlstate": "P0001",
+      "code": "invalid_account_update",
+      "status": 422,
+      "functions": [
+        "admin_update_account"
+      ]
+    },
+    {
+      "message": "Selecciona una cuenta.",
+      "sqlstate": "P0001",
+      "code": "invalid_account_update",
+      "status": 422,
+      "functions": [
+        "admin_update_account"
+      ]
+    },
+    {
+      "message": "La descripción de la actividad no es válida.",
+      "sqlstate": "P0001",
+      "code": "invalid_activity_description",
+      "status": 422,
+      "functions": [
+        "complete_business_onboarding",
+        "update_business_profile"
+      ]
+    },
+    {
+      "message": "El estado de archivo es obligatorio.",
+      "sqlstate": "P0001",
+      "code": "invalid_archive_state",
+      "status": 422,
+      "functions": [
+        "set_bale_archived"
+      ]
+    },
+    {
+      "message": "Revisa cómo compras y vendes tus productos.",
+      "sqlstate": "P0001",
+      "code": "invalid_business_modes",
+      "status": 422,
+      "functions": [
+        "complete_business_onboarding"
+      ]
+    },
+    {
+      "message": "Escribe un nombre de negocio válido.",
+      "sqlstate": "P0001",
+      "code": "invalid_business_name",
+      "status": 422,
+      "functions": [
+        "complete_business_onboarding",
+        "update_business_profile"
+      ]
+    },
+    {
+      "message": "Los montos del arqueo deben ser cero o mayores.",
+      "sqlstate": "P0001",
+      "code": "invalid_cash_amount",
+      "status": 422,
+      "functions": [
+        "save_cash_reconciliation"
+      ]
+    },
+    {
+      "message": "Agrega las categorías de la paca.",
+      "sqlstate": "P0001",
+      "code": "invalid_categories",
+      "status": 422,
+      "functions": [
+        "create_bale_with_inventory"
+      ]
+    },
+    {
+      "message": "Confirma entre 1 y 30 categorías válidas.",
+      "sqlstate": "P0001",
+      "code": "invalid_categories",
+      "status": 422,
+      "functions": [
+        "complete_business_onboarding"
+      ]
+    },
+    {
+      "message": "La paca necesita al menos una categoría.",
+      "sqlstate": "P0001",
+      "code": "invalid_categories",
+      "status": 422,
+      "functions": [
+        "update_bale_details",
+        "update_bale_details_with_profit"
+      ]
+    },
+    {
+      "message": "La paca necesita entre 1 y 100 categorías.",
+      "sqlstate": "P0001",
+      "code": "invalid_categories",
+      "status": 422,
+      "functions": [
+        "create_bale_with_inventory"
+      ]
+    },
+    {
+      "message": "Revisa los nombres de categorías; no pueden repetirse.",
+      "sqlstate": "P0001",
+      "code": "invalid_categories",
+      "status": 422,
+      "functions": [
+        "create_bale_with_inventory"
+      ]
+    },
+    {
+      "message": "Las reglas de precio no son válidas.",
+      "sqlstate": "P0001",
+      "code": "invalid_category_prices",
+      "status": 422,
+      "functions": [
+        "save_category_price_rules"
+      ]
+    },
+    {
+      "message": "Los precios deben ser mayores que cero.",
+      "sqlstate": "P0001",
+      "code": "invalid_category_prices",
+      "status": 422,
+      "functions": [
+        "save_category_price_rules"
+      ]
+    },
+    {
+      "message": "Revisa los precios configurados.",
+      "sqlstate": "P0001",
+      "code": "invalid_category_prices",
+      "status": 422,
+      "functions": [
+        "save_category_price_rules"
+      ]
+    },
+    {
+      "message": "Revisa el precio personalizado de {}.",
+      "sqlstate": "P0001",
+      "code": "invalid_custom_price",
+      "status": 422,
+      "functions": [
+        "create_bale_with_inventory"
+      ]
+    },
+    {
+      "message": "Revisa el precio personalizado de la categoría.",
+      "sqlstate": "P0001",
+      "code": "invalid_custom_price",
+      "status": 422,
+      "functions": [
+        "update_bale_details",
+        "update_bale_details_with_profit"
+      ]
+    },
+    {
+      "message": "Revisa la cantidad y el motivo de daños de {}.",
+      "sqlstate": "P0001",
+      "code": "invalid_damage",
+      "status": 422,
+      "functions": [
+        "create_bale_with_inventory"
+      ]
+    },
+    {
+      "message": "El cobro de delivery no puede ser negativo.",
+      "sqlstate": "P0001",
+      "code": "invalid_delivery_amount",
+      "status": 422,
+      "functions": [
+        "register_sale_with_items",
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "Los valores de delivery no pueden ser negativos.",
+      "sqlstate": "P0001",
+      "code": "invalid_delivery_amount",
+      "status": 422,
+      "functions": [
+        "register_sale",
+        "register_sale_with_prices"
+      ]
+    },
+    {
+      "message": "Estado de entrega invalido.",
+      "sqlstate": "P0001",
+      "code": "invalid_delivery_status",
+      "status": 422,
+      "functions": [
+        "update_sale_delivery_status"
+      ]
+    },
+    {
+      "message": "Un pedido que se recoge en tienda no pasa a En camino.",
+      "sqlstate": "P0001",
+      "code": "invalid_delivery_transition",
+      "status": 422,
+      "functions": [
+        "update_sale_delivery_status"
+      ]
+    },
+    {
+      "message": "Revisa el concepto, monto, fecha y medio de pago del gasto.",
+      "sqlstate": "P0001",
+      "code": "invalid_expense",
+      "status": 422,
+      "functions": [
+        "update_business_expense"
+      ]
+    },
+    {
+      "message": "El primer pago debe ser mayor que cero y menor que el total.",
+      "sqlstate": "P0001",
+      "code": "invalid_first_payment",
+      "status": 422,
+      "functions": [
+        "register_sale",
+        "register_sale_with_items",
+        "register_sale_with_prices"
+      ]
+    },
+    {
+      "message": "Forma de entrega invalida.",
+      "sqlstate": "P0001",
+      "code": "invalid_fulfillment_method",
+      "status": 422,
+      "functions": [
+        "register_sale_with_items"
+      ]
+    },
+    {
+      "message": "Forma de entrega inválida.",
+      "sqlstate": "P0001",
+      "code": "invalid_fulfillment_method",
+      "status": 422,
+      "functions": [
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "Selecciona una forma de entrega válida.",
+      "sqlstate": "P0001",
+      "code": "invalid_fulfillment_method",
+      "status": 422,
+      "functions": [
+        "complete_business_onboarding"
+      ]
+    },
+    {
+      "message": "El correo de contacto no es válido.",
+      "sqlstate": "P0001",
+      "code": "invalid_invitation",
+      "status": 422,
+      "functions": [
+        "admin_create_account_invitation"
+      ]
+    },
+    {
+      "message": "El plan seleccionado no es válido.",
+      "sqlstate": "P0001",
+      "code": "invalid_invitation",
+      "status": 422,
+      "functions": [
+        "admin_create_account_invitation"
+      ]
+    },
+    {
+      "message": "El teléfono de contacto no es válido.",
+      "sqlstate": "P0001",
+      "code": "invalid_invitation",
+      "status": 422,
+      "functions": [
+        "admin_create_account_invitation"
+      ]
+    },
+    {
+      "message": "El usuario debe usar el formato nombre.apellido, sin espacios ni tildes.",
+      "sqlstate": "P0001",
+      "code": "invalid_invitation",
+      "status": 422,
+      "functions": [
+        "admin_create_account_invitation"
+      ]
+    },
+    {
+      "message": "Escribe el nombre de la persona responsable.",
+      "sqlstate": "P0001",
+      "code": "invalid_invitation",
+      "status": 422,
+      "functions": [
+        "admin_create_account_invitation"
+      ]
+    },
+    {
+      "message": "La vigencia de la invitación o prueba no es válida.",
+      "sqlstate": "P0001",
+      "code": "invalid_invitation",
+      "status": 422,
+      "functions": [
+        "admin_create_account_invitation"
+      ]
+    },
+    {
+      "message": "Las versiones legales no son válidas.",
+      "sqlstate": "P0001",
+      "code": "invalid_legal_version",
+      "status": 422,
+      "functions": [
+        "admin_create_account_invitation"
+      ]
+    },
+    {
+      "message": "Version legal invalida.",
+      "sqlstate": "P0001",
+      "code": "invalid_legal_version",
+      "status": 422,
+      "functions": [
+        "accept_legal_terms"
+      ]
+    },
+    {
+      "message": "El avance de configuración no es válido.",
+      "sqlstate": "P0001",
+      "code": "invalid_onboarding_draft",
+      "status": 422,
+      "functions": [
+        "save_business_onboarding_draft"
+      ]
+    },
+    {
+      "message": "Cada otro gasto necesita concepto y monto.",
+      "sqlstate": "P0001",
+      "code": "invalid_other_expenses",
+      "status": 422,
+      "functions": [
+        "bale_other_expense_total"
+      ]
+    },
+    {
+      "message": "Cada otro gasto necesita un concepto y un monto mayor que cero.",
+      "sqlstate": "P0001",
+      "code": "invalid_other_expenses",
+      "status": 422,
+      "functions": [
+        "bale_other_expense_total"
+      ]
+    },
+    {
+      "message": "El total de otros gastos es demasiado grande.",
+      "sqlstate": "P0001",
+      "code": "invalid_other_expenses",
+      "status": 422,
+      "functions": [
+        "bale_other_expense_total"
+      ]
+    },
+    {
+      "message": "Los otros gastos deben enviarse como una lista.",
+      "sqlstate": "P0001",
+      "code": "invalid_other_expenses",
+      "status": 422,
+      "functions": [
+        "bale_other_expense_total"
+      ]
+    },
+    {
+      "message": "Revisa los montos de otros gastos.",
+      "sqlstate": "P0001",
+      "code": "invalid_other_expenses",
+      "status": 422,
+      "functions": [
+        "bale_other_expense_total"
+      ]
+    },
+    {
+      "message": "Una compra admite como máximo 50 conceptos de otros gastos.",
+      "sqlstate": "P0001",
+      "code": "invalid_other_expenses",
+      "status": 422,
+      "functions": [
+        "bale_other_expense_total"
+      ]
+    },
+    {
+      "message": "Metodo de pago invalido.",
+      "sqlstate": "P0001",
+      "code": "invalid_payment_method",
+      "status": 422,
+      "functions": [
+        "complete_sale_payment",
+        "register_sale_with_items"
+      ]
+    },
+    {
+      "message": "Método de pago inválido.",
+      "sqlstate": "P0001",
+      "code": "invalid_payment_method",
+      "status": 422,
+      "functions": [
+        "register_sale",
+        "register_sale_with_prices"
+      ]
+    },
+    {
+      "message": "Estado de pago invalido.",
+      "sqlstate": "P0001",
+      "code": "invalid_payment_status",
+      "status": 422,
+      "functions": [
+        "register_sale_with_items"
+      ]
+    },
+    {
+      "message": "Estado de pago inválido.",
+      "sqlstate": "P0001",
+      "code": "invalid_payment_status",
+      "status": 422,
+      "functions": [
+        "register_sale",
+        "register_sale_with_prices"
+      ]
+    },
+    {
+      "message": "Elige un período válido, sin fechas futuras.",
+      "sqlstate": "P0001",
+      "code": "invalid_period",
+      "status": 422,
+      "functions": [
+        "save_cash_reconciliation"
+      ]
+    },
+    {
+      "message": "Nivel de precio inválido.",
+      "sqlstate": "P0001",
+      "code": "invalid_price_level",
+      "status": 422,
+      "functions": [
+        "create_bale_with_inventory",
+        "update_bale_details",
+        "update_bale_details_with_profit"
+      ]
+    },
+    {
+      "message": "Cada cantidad debe ser mayor que cero.",
+      "sqlstate": "P0001",
+      "code": "invalid_price_line",
+      "status": 422,
+      "functions": [
+        "register_sale_with_prices"
+      ]
+    },
+    {
+      "message": "Cada cantidad y precio debe ser mayor que cero.",
+      "sqlstate": "P0001",
+      "code": "invalid_price_line",
+      "status": 422,
+      "functions": [
+        "register_sale_with_items",
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "Cada precio debe ser mayor que cero.",
+      "sqlstate": "P0001",
+      "code": "invalid_price_line",
+      "status": 422,
+      "functions": [
+        "register_sale_with_prices"
+      ]
+    },
+    {
+      "message": "Cada renglon necesita cantidad y precio numericos.",
+      "sqlstate": "P0001",
+      "code": "invalid_price_line",
+      "status": 422,
+      "functions": [
+        "register_sale_with_items"
+      ]
+    },
+    {
+      "message": "Cada renglón necesita cantidad y precio numéricos.",
+      "sqlstate": "P0001",
+      "code": "invalid_price_line",
+      "status": 422,
+      "functions": [
+        "register_sale_with_prices",
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "El precio por pieza debe ser mayor que cero.",
+      "sqlstate": "P0001",
+      "code": "invalid_price_line",
+      "status": 422,
+      "functions": [
+        "register_sale"
+      ]
+    },
+    {
+      "message": "Revisa las cantidades y precios de la venta.",
+      "sqlstate": "P0001",
+      "code": "invalid_price_line",
+      "status": 422,
+      "functions": [
+        "register_sale_with_items",
+        "register_sale_with_prices"
+      ]
+    },
+    {
+      "message": "Revisa las cantidades y precios del pedido.",
+      "sqlstate": "P0001",
+      "code": "invalid_price_line",
+      "status": 422,
+      "functions": [
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "El margen debe estar entre 1% y 90%.",
+      "sqlstate": "P0001",
+      "code": "invalid_purchase_costs",
+      "status": 422,
+      "functions": [
+        "update_bale_details"
+      ]
+    },
+    {
+      "message": "La ganancia deseada no puede ser negativa.",
+      "sqlstate": "P0001",
+      "code": "invalid_purchase_costs",
+      "status": 422,
+      "functions": [
+        "update_bale_details_with_profit"
+      ]
+    },
+    {
+      "message": "Los costos no pueden ser negativos.",
+      "sqlstate": "P0001",
+      "code": "invalid_purchase_costs",
+      "status": 422,
+      "functions": [
+        "update_bale_details",
+        "update_bale_details_with_profit"
+      ]
+    },
+    {
+      "message": "Revisa la fecha y el costo de compra.",
+      "sqlstate": "P0001",
+      "code": "invalid_purchase_costs",
+      "status": 422,
+      "functions": [
+        "update_bale_details",
+        "update_bale_details_with_profit"
+      ]
+    },
+    {
+      "message": "Revisa la fecha, costos y ganancia deseada de la paca.",
+      "sqlstate": "P0001",
+      "code": "invalid_purchase_costs",
+      "status": 422,
+      "functions": [
+        "create_bale_with_inventory"
+      ]
+    },
+    {
+      "message": "La cantidad debe ser mayor que cero.",
+      "sqlstate": "P0001",
+      "code": "invalid_quantity",
+      "status": 422,
+      "functions": [
+        "register_damaged_product",
+        "register_sale"
+      ]
+    },
+    {
+      "message": "Las cantidades deben ser números enteros; revisa los daños.",
+      "sqlstate": "P0001",
+      "code": "invalid_quantity",
+      "status": 422,
+      "functions": [
+        "create_bale_with_inventory"
+      ]
+    },
+    {
+      "message": "Revisa las cantidades de la paca.",
+      "sqlstate": "P0001",
+      "code": "invalid_quantity",
+      "status": 422,
+      "functions": [
+        "update_bale_details",
+        "update_bale_details_with_profit"
+      ]
+    },
+    {
+      "message": "El vocabulario del negocio está incompleto.",
+      "sqlstate": "P0001",
+      "code": "invalid_vocabulary",
+      "status": 422,
+      "functions": [
+        "validate_business_vocabulary"
+      ]
+    },
+    {
+      "message": "El vocabulario del negocio no es válido.",
+      "sqlstate": "P0001",
+      "code": "invalid_vocabulary",
+      "status": 422,
+      "functions": [
+        "validate_business_vocabulary"
+      ]
+    },
+    {
+      "message": "Revisa las palabras personalizadas del negocio.",
+      "sqlstate": "P0001",
+      "code": "invalid_vocabulary",
+      "status": 422,
+      "functions": [
+        "validate_business_vocabulary"
+      ]
+    },
+    {
+      "message": "La categoría no corresponde al inventario.",
+      "sqlstate": "23514",
+      "code": "inventory_mismatch",
+      "status": 422,
+      "functions": [
+        "enforce_business_record_links"
+      ]
+    },
+    {
+      "message": "La paca elegida no corresponde a esta categoría o no te pertenece.",
+      "sqlstate": "P0001",
+      "code": "inventory_mismatch",
+      "status": 422,
+      "functions": [
+        "register_sale",
+        "register_sale_with_prices"
+      ]
+    },
+    {
+      "message": "Una categoría no pertenece a esta paca.",
+      "sqlstate": "P0001",
+      "code": "inventory_mismatch",
+      "status": 422,
+      "functions": [
+        "update_bale_details",
+        "update_bale_details_with_profit"
+      ]
+    },
+    {
+      "message": "Una paca no corresponde con la categoria seleccionada.",
+      "sqlstate": "P0001",
+      "code": "inventory_mismatch",
+      "status": 422,
+      "functions": [
+        "register_sale_with_items"
+      ]
+    },
+    {
+      "message": "Una paca no corresponde con la categoría seleccionada.",
+      "sqlstate": "P0001",
+      "code": "inventory_mismatch",
+      "status": 422,
+      "functions": [
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "El inventario no existe o no te pertenece.",
+      "sqlstate": "P0001",
+      "code": "inventory_not_found",
+      "status": 422,
+      "functions": [
+        "register_damaged_product"
+      ]
+    },
+    {
+      "message": "Una paca elegida no existe o no te pertenece.",
+      "sqlstate": "P0001",
+      "code": "inventory_not_found",
+      "status": 422,
+      "functions": [
+        "register_sale_with_items",
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "Elige la paca exacta de donde salieron las prendas.",
+      "sqlstate": "P0001",
+      "code": "inventory_required",
+      "status": 422,
+      "functions": [
+        "register_sale",
+        "register_sale_with_prices"
+      ]
+    },
+    {
+      "message": "Revisa la categoria y la paca de cada articulo.",
+      "sqlstate": "P0001",
+      "code": "inventory_required",
+      "status": 422,
+      "functions": [
+        "register_sale_with_items"
+      ]
+    },
+    {
+      "message": "Revisa la categoría y la paca de cada artículo.",
+      "sqlstate": "P0001",
+      "code": "inventory_required",
+      "status": 422,
+      "functions": [
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "Agrega al menos un articulo a la venta.",
+      "sqlstate": "P0001",
+      "code": "items_required",
+      "status": 422,
+      "functions": [
+        "register_sale_with_items"
+      ]
+    },
+    {
+      "message": "Agrega al menos un precio a la venta.",
+      "sqlstate": "P0001",
+      "code": "items_required",
+      "status": 422,
+      "functions": [
+        "register_sale_with_prices"
+      ]
+    },
+    {
+      "message": "Cada articulo necesita al menos una cantidad y precio.",
+      "sqlstate": "P0001",
+      "code": "items_required",
+      "status": 422,
+      "functions": [
+        "register_sale_with_items"
+      ]
+    },
+    {
+      "message": "Cada artículo necesita al menos una cantidad y precio.",
+      "sqlstate": "P0001",
+      "code": "items_required",
+      "status": 422,
+      "functions": [
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "El pedido necesita al menos un artículo.",
+      "sqlstate": "P0001",
+      "code": "items_required",
+      "status": 422,
+      "functions": [
+        "update_sale_order"
+      ]
+    },
+    {
+      "message": "Los pagos parciales solo se registran como primer pago al crear la venta.",
+      "sqlstate": "P0001",
+      "code": "partial_payment_not_supported",
+      "status": 422,
+      "functions": [
+        "update_sale_payment"
+      ]
+    },
+    {
+      "message": "El precio económico no puede superar al precio normal.",
+      "sqlstate": "P0001",
+      "code": "price_order_invalid",
+      "status": 422,
+      "functions": [
+        "save_category_price_rules"
+      ]
+    },
+    {
+      "message": "El precio económico no puede superar al precio premium.",
+      "sqlstate": "P0001",
+      "code": "price_order_invalid",
+      "status": 422,
+      "functions": [
+        "save_category_price_rules"
+      ]
+    },
+    {
+      "message": "El precio normal no puede superar al precio premium.",
+      "sqlstate": "P0001",
+      "code": "price_order_invalid",
+      "status": 422,
+      "functions": [
+        "save_category_price_rules"
+      ]
+    },
+    {
+      "message": "Deben conservarse todas las categorías de la paca.",
+      "sqlstate": "P0001",
+      "code": "purchase_lines_mismatch",
+      "status": 422,
+      "functions": [
+        "update_bale_details",
+        "update_bale_details_with_profit"
+      ]
+    },
+    {
+      "message": "El gasto y la compra deben pertenecer al mismo negocio.",
+      "sqlstate": "23514",
+      "code": "related_record_not_found",
+      "status": 422,
+      "functions": [
+        "validate_bale_other_expense_item"
+      ]
+    },
+    {
+      "message": "La paca del gasto no pertenece a esta cuenta.",
+      "sqlstate": "P0001",
+      "code": "related_record_not_found",
+      "status": 422,
+      "functions": [
+        "validate_expense_bale_owner"
+      ]
+    },
+    {
+      "message": "Los registros relacionados deben pertenecer al mismo negocio.",
+      "sqlstate": "23514",
+      "code": "related_record_not_found",
+      "status": 422,
+      "functions": [
+        "enforce_business_record_links"
+      ]
+    },
+    {
+      "message": "La plantilla seleccionada no está disponible.",
+      "sqlstate": "P0001",
+      "code": "template_unavailable",
+      "status": 422,
+      "functions": [
+        "complete_business_onboarding"
+      ]
+    }
+  ]
+}

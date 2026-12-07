@@ -1,0 +1,108 @@
+{
+  "source": "backend/spec/generate-fixtures.mjs",
+  "cases": [
+    {
+      "name": "2026-09-18T04:00:00Z",
+      "fn": "businessDateKey",
+      "input": {
+        "value": "2026-09-18T04:00:00Z"
+      },
+      "expected": "2026-09-17"
+    },
+    {
+      "name": "2026-09-18T05:59:59Z",
+      "fn": "businessDateKey",
+      "input": {
+        "value": "2026-09-18T05:59:59Z"
+      },
+      "expected": "2026-09-17"
+    },
+    {
+      "name": "2026-09-18T06:00:00Z",
+      "fn": "businessDateKey",
+      "input": {
+        "value": "2026-09-18T06:00:00Z"
+      },
+      "expected": "2026-09-18"
+    },
+    {
+      "name": "2026-01-01T05:59:59Z",
+      "fn": "businessDateKey",
+      "input": {
+        "value": "2026-01-01T05:59:59Z"
+      },
+      "expected": "2025-12-31"
+    },
+    {
+      "name": "2026-09-17",
+      "fn": "businessDateKey",
+      "input": {
+        "value": "2026-09-17"
+      },
+      "expected": "2026-09-17"
+    },
+    {
+      "name": "today en 2026-09-18T04:00:00Z",
+      "fn": "periodStartKey",
+      "input": {
+        "period": "today",
+        "now": "2026-09-18T04:00:00Z"
+      },
+      "expected": "2026-09-17"
+    },
+    {
+      "name": "month en 2026-10-01T05:00:00Z",
+      "fn": "periodStartKey",
+      "input": {
+        "period": "month",
+        "now": "2026-10-01T05:00:00Z"
+      },
+      "expected": "2026-09-01"
+    },
+    {
+      "name": "week en 2026-09-10T18:00:00Z",
+      "fn": "periodStartKey",
+      "input": {
+        "period": "week",
+        "now": "2026-09-10T18:00:00Z"
+      },
+      "expected": "2026-09-07"
+    },
+    {
+      "name": "week en 2026-09-14T06:00:00Z",
+      "fn": "periodStartKey",
+      "input": {
+        "period": "week",
+        "now": "2026-09-14T06:00:00Z"
+      },
+      "expected": "2026-09-14"
+    },
+    {
+      "name": "week en 2026-09-14T05:59:59Z",
+      "fn": "periodStartKey",
+      "input": {
+        "period": "week",
+        "now": "2026-09-14T05:59:59Z"
+      },
+      "expected": "2026-09-07"
+    },
+    {
+      "name": "week en 2026-09-20T18:00:00Z",
+      "fn": "periodStartKey",
+      "input": {
+        "period": "week",
+        "now": "2026-09-20T18:00:00Z"
+      },
+      "expected": "2026-09-14"
+    },
+    {
+      "name": "week en 2027-01-01T18:00:00Z",
+      "fn": "periodStartKey",
+      "input": {
+        "period": "week",
+        "now": "2027-01-01T18:00:00Z"
+      },
+      "expected": "2026-12-28"
+    }
+  ]
+}

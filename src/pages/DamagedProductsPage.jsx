@@ -1,18 +1,22 @@
 import { useEffect, useState } from 'react'
 import { CircleCheck, LoaderCircle } from 'lucide-react'
+import LoadMore from '../components/common/LoadMore'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import { Card, Field, QuantityStepper, Segmented } from '../components/sales/SaleFormParts'
 import { usePacaData } from '../context/PacaDataContext'
+import { useInventoryData } from '../hooks/useInventoryData'
+import { useDamages } from '../hooks/useRecords'
 import { getBusinessTerms, inventoryQuantityLabel } from '../utils/businessProfile'
 import { friendlyErrorMessage } from '../utils/errorMessages'
 
 function DamagedProductsPage() {
-  const { data, registerDamage } = usePacaData()
+  const { data } = usePacaData()
+  const { baleInventory } = useInventoryData()
   const terms = getBusinessTerms(data.businessProfile)
   const [view, setView] = useState('current')
-  const damagedProducts = data.damagedProducts.filter((item) => Boolean(item.isArchived) === (view === 'archived'))
-  const damagedTotal = damagedProducts.reduce((total, item) => total + item.quantity, 0)
-  const availableInventory = data.baleInventory.filter((inventory) => inventory.isActive !== false && inventory.purchaseMode !== 'units' && inventory.availablePieces > 0)
+  const { damagedProducts, total: damagedTotal, registerDamage, list } = useDamages(view === 'archived')
+  const availableInventory = baleInventory.filter((inventory) => inventory.isActive !== false && inventory.purchaseMode !== 'units' && inventory.availablePieces > 0)
   const [inventoryId, setInventoryId] = useState(availableInventory[0]?.id ?? '')
   const [quantity, setQuantity] = useState(1)
   const [reason, setReason] = useState('')
@@ -81,7 +85,8 @@ function DamagedProductsPage() {
             <p className="text-[13px] text-cs-muted"><b className="text-[15px] tabular-nums text-cs-ink">{damagedTotal}</b> {inventoryQuantityLabel(damagedTotal, terms)}</p>
           </div>
           <Segmented label="Qué daños ver" options={[{ id: 'current', label: `${terms.purchasePlural} vigentes` }, { id: 'archived', label: 'En archivo' }]} value={view} onChange={setView} />
-          {damagedProducts.length === 0 ? (
+          {(list.isLoading || list.error) && <div className="mt-3"><LoadNotice error={list.error} onRetry={list.refetch} /></div>}
+          {list.isLoading ? null : damagedProducts.length === 0 ? (
             <p className="mt-3 rounded-2xl bg-cs-sunken p-4 text-[15px] text-cs-muted">{view === 'archived' ? 'No hay daños en compras archivadas.' : 'No hay daños registrados.'}</p>
           ) : (
             <ul className="mt-3 divide-y divide-cs-line">
@@ -96,6 +101,7 @@ function DamagedProductsPage() {
               ))}
             </ul>
           )}
+          <LoadMore list={list} label="Cargar más daños" />
         </section>
       </div>
     </div>

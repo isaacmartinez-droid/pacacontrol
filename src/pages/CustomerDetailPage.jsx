@@ -1,29 +1,27 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { CircleCheck, Crown, Pencil, Phone, ReceiptText } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import EmptyState from '../components/common/EmptyState'
 import FitAmount from '../components/common/FitAmount'
+import LoadMore from '../components/common/LoadMore'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import OrderCard from '../components/sales/OrderCard'
-import { usePacaData } from '../context/PacaDataContext'
+import { useCustomer, useCustomerSales } from '../hooks/useCustomers'
+import { useSaleActions } from '../hooks/useSaleActions'
 import { formatCurrency } from '../utils/currency'
 import { customerInitials } from './CustomersPage'
 import { friendlyErrorMessage } from '../utils/errorMessages'
 
 export default function CustomerDetailPage() {
   const { customerId } = useParams()
-  const { data, completeSalePayment, updateSaleDeliveryStatus, isLoading } = usePacaData()
-  const customer = data.customers.find((item) => item.id === customerId)
-  const sales = useMemo(() => data.sales.filter((sale) => sale.customerId === customerId), [data.sales, customerId])
+  const { payBalance, setDeliveryStatus } = useSaleActions()
+  const { customer, isLoading, error, refetch } = useCustomer(customerId)
+  const history = useCustomerSales(customerId)
+  const { sales, totals } = history
+  const saleById = (saleId) => sales.find((sale) => sale.id === saleId)
   const [updatingId, setUpdatingId] = useState('')
   const [message, setMessage] = useState({ tone: '', text: '' })
-  const totals = sales.reduce((sum, sale) => ({
-    purchased: sum.purchased + sale.total,
-    paid: sum.paid + sale.paidAmount,
-    balance: sum.balance + sale.balance,
-    profit: sum.profit + sale.estimatedProfit,
-    pendingOrders: sum.pendingOrders + (sale.balance > 0 ? 1 : 0),
-  }), { purchased: 0, paid: 0, balance: 0, profit: 0, pendingOrders: 0 })
 
   async function run(saleId, action, success) {
     setUpdatingId(saleId)
@@ -38,6 +36,7 @@ export default function CustomerDetailPage() {
     }
   }
 
+  if (error) return <div className="min-h-full bg-cs-canvas"><PageHeader title="Cliente" backTo="/clientes" /><div className="page-content py-4"><LoadNotice error={error} onRetry={refetch} /></div></div>
   if (!customer && !isLoading) return <div className="min-h-full bg-cs-canvas"><PageHeader title="Cliente no encontrado" backTo="/clientes" /><div className="page-content py-4"><EmptyState icon={ReceiptText} title="Este cliente no está disponible" description="Puede haberse eliminado o no pertenecer a esta cuenta." /></div></div>
   if (!customer) return <div className="min-h-full bg-cs-canvas"><PageHeader title="Cargando cliente…" backTo="/clientes" /></div>
 
@@ -84,7 +83,9 @@ export default function CustomerDetailPage() {
         <section aria-labelledby="customer-orders-title" className="min-w-0">
           <h2 id="customer-orders-title" className="mb-3 text-[17px] font-bold">Sus pedidos</h2>
           {message.text && <p role={message.tone === 'error' ? 'alert' : 'status'} className={`mb-3 rounded-2xl p-3 text-sm font-semibold ${message.tone === 'error' ? 'bg-cs-danger-soft text-cs-danger' : 'bg-cs-success-soft text-cs-success'}`}>{message.text}</p>}
-          {sales.length === 0
+          {history.isLoading || history.error
+            ? <LoadNotice error={history.error} onRetry={history.refetch} label="Cargando pedidos…" />
+            : sales.length === 0
             ? <EmptyState icon={ReceiptText} title="Todavía no tiene compras" description="Sus pedidos aparecerán aquí cuando registres una venta a su nombre." action={{ to: '/ventas/nueva', label: 'Registrar venta' }} />
             : <div className="grid gap-3 xl:grid-cols-2">{sales.map((sale) => (
               <OrderCard
@@ -92,10 +93,11 @@ export default function CustomerDetailPage() {
                 sale={sale}
                 hideCustomer
                 isUpdating={updatingId === sale.id}
-                onConfirmPayment={(saleId, method) => run(saleId, () => completeSalePayment(saleId, method), 'Pago registrado. La deuda se actualizó.')}
-                onAdvanceStatus={(saleId, status) => run(saleId, () => updateSaleDeliveryStatus(saleId, status), 'Estado de entrega actualizado.')}
+                onConfirmPayment={(saleId, method) => run(saleId, () => payBalance(saleById(saleId), method), 'Pago registrado. La deuda se actualizó.')}
+                onAdvanceStatus={(saleId, status) => run(saleId, () => setDeliveryStatus(saleById(saleId), status), 'Estado de entrega actualizado.')}
               />
             ))}</div>}
+          <LoadMore list={history} label="Cargar más pedidos" />
         </section>
       </div>
     </div>

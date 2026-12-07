@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from './AuthContext'
 import { getSupabaseClient } from '../lib/supabaseClient'
+import { getApi, isApiConfigured } from '../lib/api'
+import { fetchBusiness } from '../lib/apiResources'
+import { createQueryStore } from '../lib/queryStore'
 import { formatShortDate } from '../utils/dates'
 import { allocateBaleCollections } from '../utils/baleFinancials'
 import { calculateBaseRecommendedPrice, DEFAULT_TARGET_PROFIT } from '../utils/pricing'
@@ -208,11 +211,13 @@ export function PacaDataProvider({ children }) {
 
 function AccountPacaDataProvider({ userId, children }) {
   const [state, setState] = useState({ isLoading: true, error: '', lastUpdatedAt: null, data: emptyData() })
+  const [queryStore] = useState(createQueryStore)
   const latestRequest = useRef(0)
   const pendingRequests = useRef(0)
   const lastRefreshAt = useRef(0)
 
-  const refresh = useCallback(async ({ silent = false } = {}) => {
+  // Sin la API: descarga completa desde Supabase.
+  const refreshAll = useCallback(async ({ silent = false } = {}) => {
     if (!userId) {
       setState({ isLoading: false, error: '', lastUpdatedAt: null, data: emptyData() })
       return
@@ -328,6 +333,25 @@ function AccountPacaDataProvider({ userId, children }) {
       pendingRequests.current -= 1
     }
   }, [userId])
+
+  // Con la API en Go: solo perfil y preferencias. Cada pantalla pide lo suyo.
+  const refreshBusiness = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setState((current) => ({ ...current, isLoading: true, error: '' }))
+    try {
+      const business = await fetchBusiness(await getApi())
+      lastRefreshAt.current = Date.now()
+      setState((current) => ({ ...current, isLoading: false, error: '', data: { ...current.data, ...business } }))
+    } catch (error) {
+      setState((current) => ({ ...current, isLoading: false, error: error.message || 'No fue posible actualizar los datos.' }))
+    }
+  }, [])
+
+  const refreshFromApi = useCallback(async (options) => {
+    if (!userId) return refreshAll()
+    await Promise.all([refreshBusiness(options), queryStore.invalidate()])
+  }, [userId, refreshAll, refreshBusiness, queryStore])
+
+  const refresh = isApiConfigured ? refreshFromApi : refreshAll
 
   useEffect(() => { refresh() }, [refresh])
 
@@ -702,8 +726,8 @@ function AccountPacaDataProvider({ userId, children }) {
   }, [refresh])
 
   const value = useMemo(
-    () => ({ ...state, refresh, createBale, saveProduct, archiveProduct, registerProductPurchase, updateBale, archiveBale, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive, createCustomer, updateCustomer, registerSale, updateSaleOrder, registerDamage, updateSaleDeliveryStatus, updateSalePayment, completeSalePayment, saveBusinessSettings, saveBusinessProfile, saveBusinessOnboardingDraft, completeBusinessOnboarding, saveCategoryPrices, createCategory }),
-    [state, refresh, createBale, saveProduct, archiveProduct, registerProductPurchase, updateBale, archiveBale, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive, createCustomer, updateCustomer, registerSale, updateSaleOrder, registerDamage, updateSaleDeliveryStatus, updateSalePayment, completeSalePayment, saveBusinessSettings, saveBusinessProfile, saveBusinessOnboardingDraft, completeBusinessOnboarding, saveCategoryPrices, createCategory],
+    () => ({ ...state, queryStore, refresh, createBale, saveProduct, archiveProduct, registerProductPurchase, updateBale, archiveBale, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive, createCustomer, updateCustomer, registerSale, updateSaleOrder, registerDamage, updateSaleDeliveryStatus, updateSalePayment, completeSalePayment, saveBusinessSettings, saveBusinessProfile, saveBusinessOnboardingDraft, completeBusinessOnboarding, saveCategoryPrices, createCategory }),
+    [state, queryStore, refresh, createBale, saveProduct, archiveProduct, registerProductPurchase, updateBale, archiveBale, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive, createCustomer, updateCustomer, registerSale, updateSaleOrder, registerDamage, updateSaleDeliveryStatus, updateSalePayment, completeSalePayment, saveBusinessSettings, saveBusinessProfile, saveBusinessOnboardingDraft, completeBusinessOnboarding, saveCategoryPrices, createCategory],
   )
   return <PacaDataContext.Provider value={value}>{children}</PacaDataContext.Provider>
 }

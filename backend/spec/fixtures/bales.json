@@ -1,0 +1,652 @@
+{
+  "source": "backend/spec/generate-fixtures.mjs",
+  "cases": [
+    {
+      "name": "la más antigua con existencias",
+      "fn": "activeBale",
+      "input": {
+        "bales": [
+          {
+            "id": "new",
+            "purchaseDate": "2026-09-10",
+            "availablePieces": 20
+          },
+          {
+            "id": "archived",
+            "purchaseDate": "2026-07-01",
+            "availablePieces": 30,
+            "isArchived": true
+          },
+          {
+            "id": "old",
+            "purchaseDate": "2026-08-01",
+            "availablePieces": 1
+          }
+        ],
+        "selectedId": ""
+      },
+      "expected": "old"
+    },
+    {
+      "name": "avanza al agotarse",
+      "fn": "activeBale",
+      "input": {
+        "bales": [
+          {
+            "id": "new",
+            "purchaseDate": "2026-09-10",
+            "availablePieces": 20
+          },
+          {
+            "id": "archived",
+            "purchaseDate": "2026-07-01",
+            "availablePieces": 30,
+            "isArchived": true
+          },
+          {
+            "id": "old",
+            "purchaseDate": "2026-08-01",
+            "availablePieces": 0
+          }
+        ],
+        "selectedId": ""
+      },
+      "expected": "new"
+    },
+    {
+      "name": "respeta la selección aunque esté agotada",
+      "fn": "activeBale",
+      "input": {
+        "bales": [
+          {
+            "id": "new",
+            "purchaseDate": "2026-09-10",
+            "availablePieces": 20
+          },
+          {
+            "id": "archived",
+            "purchaseDate": "2026-07-01",
+            "availablePieces": 30,
+            "isArchived": true
+          },
+          {
+            "id": "old",
+            "purchaseDate": "2026-08-01",
+            "availablePieces": 0
+          }
+        ],
+        "selectedId": "old"
+      },
+      "expected": "old"
+    },
+    {
+      "name": "ignora una selección archivada",
+      "fn": "activeBale",
+      "input": {
+        "bales": [
+          {
+            "id": "new",
+            "purchaseDate": "2026-09-10",
+            "availablePieces": 20
+          },
+          {
+            "id": "archived",
+            "purchaseDate": "2026-07-01",
+            "availablePieces": 30,
+            "isArchived": true
+          },
+          {
+            "id": "old",
+            "purchaseDate": "2026-08-01",
+            "availablePieces": 0
+          }
+        ],
+        "selectedId": "archived"
+      },
+      "expected": "new"
+    },
+    {
+      "name": "todas agotadas: la más antigua",
+      "fn": "activeBale",
+      "input": {
+        "bales": [
+          {
+            "id": "new",
+            "purchaseDate": "2026-09-10",
+            "availablePieces": 0
+          },
+          {
+            "id": "archived",
+            "purchaseDate": "2026-07-01",
+            "availablePieces": 30,
+            "isArchived": true
+          },
+          {
+            "id": "old",
+            "purchaseDate": "2026-08-01",
+            "availablePieces": 0
+          }
+        ],
+        "selectedId": ""
+      },
+      "expected": "old"
+    },
+    {
+      "name": "sin compras",
+      "fn": "activeBale",
+      "input": {
+        "bales": [],
+        "selectedId": ""
+      },
+      "expected": null
+    },
+    {
+      "name": "desempate por creación y código",
+      "fn": "activeBale",
+      "input": {
+        "bales": [
+          {
+            "id": "b",
+            "code": "PAC-0002",
+            "purchaseDate": "2026-09-01",
+            "createdAt": "2026-09-01T18:00:00Z",
+            "availablePieces": 5
+          },
+          {
+            "id": "a",
+            "code": "PAC-0001",
+            "purchaseDate": "2026-09-01",
+            "createdAt": "2026-09-01T18:00:00Z",
+            "availablePieces": 5
+          },
+          {
+            "id": "c",
+            "code": "PAC-0003",
+            "purchaseDate": "2026-09-01",
+            "createdAt": "2026-09-01T19:00:00Z",
+            "availablePieces": 5
+          }
+        ],
+        "selectedId": ""
+      },
+      "expected": "a"
+    },
+    {
+      "name": "pedidos de \"a\"",
+      "fn": "baleSales",
+      "input": {
+        "sales": [
+          {
+            "id": "old",
+            "items": [
+              {
+                "baleId": "a"
+              }
+            ]
+          },
+          {
+            "id": "mixed",
+            "items": [
+              {
+                "baleId": "a"
+              },
+              {
+                "baleId": "a"
+              },
+              {
+                "baleId": "b"
+              }
+            ]
+          },
+          {
+            "id": "other",
+            "items": [
+              {
+                "baleId": "b"
+              }
+            ]
+          },
+          {
+            "id": "empty",
+            "items": []
+          }
+        ],
+        "baleId": "a"
+      },
+      "expected": [
+        "old",
+        "mixed"
+      ]
+    },
+    {
+      "name": "pedidos de \"b\"",
+      "fn": "baleSales",
+      "input": {
+        "sales": [
+          {
+            "id": "old",
+            "items": [
+              {
+                "baleId": "a"
+              }
+            ]
+          },
+          {
+            "id": "mixed",
+            "items": [
+              {
+                "baleId": "a"
+              },
+              {
+                "baleId": "a"
+              },
+              {
+                "baleId": "b"
+              }
+            ]
+          },
+          {
+            "id": "other",
+            "items": [
+              {
+                "baleId": "b"
+              }
+            ]
+          },
+          {
+            "id": "empty",
+            "items": []
+          }
+        ],
+        "baleId": "b"
+      },
+      "expected": [
+        "mixed",
+        "other"
+      ]
+    },
+    {
+      "name": "pedidos de \"missing\"",
+      "fn": "baleSales",
+      "input": {
+        "sales": [
+          {
+            "id": "old",
+            "items": [
+              {
+                "baleId": "a"
+              }
+            ]
+          },
+          {
+            "id": "mixed",
+            "items": [
+              {
+                "baleId": "a"
+              },
+              {
+                "baleId": "a"
+              },
+              {
+                "baleId": "b"
+              }
+            ]
+          },
+          {
+            "id": "other",
+            "items": [
+              {
+                "baleId": "b"
+              }
+            ]
+          },
+          {
+            "id": "empty",
+            "items": []
+          }
+        ],
+        "baleId": "missing"
+      },
+      "expected": []
+    },
+    {
+      "name": "pedidos de \"\"",
+      "fn": "baleSales",
+      "input": {
+        "sales": [
+          {
+            "id": "old",
+            "items": [
+              {
+                "baleId": "a"
+              }
+            ]
+          },
+          {
+            "id": "mixed",
+            "items": [
+              {
+                "baleId": "a"
+              },
+              {
+                "baleId": "a"
+              },
+              {
+                "baleId": "b"
+              }
+            ]
+          },
+          {
+            "id": "other",
+            "items": [
+              {
+                "baleId": "b"
+              }
+            ]
+          },
+          {
+            "id": "empty",
+            "items": []
+          }
+        ],
+        "baleId": ""
+      },
+      "expected": []
+    },
+    {
+      "name": "cobro parcial entre dos pacas, sin delivery",
+      "fn": "allocateBaleCollections",
+      "input": {
+        "sales": [
+          {
+            "total": "1100.00",
+            "paidAmount": "550.00",
+            "items": [
+              {
+                "baleId": "a",
+                "quantity": 4,
+                "unitPrice": "100.00"
+              },
+              {
+                "baleId": "b",
+                "quantity": 3,
+                "unitPrice": "200.00"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "a": "200.00",
+        "b": "300.00"
+      }
+    },
+    {
+      "name": "pagado completo",
+      "fn": "allocateBaleCollections",
+      "input": {
+        "sales": [
+          {
+            "total": "1100.00",
+            "paidAmount": "1100.00",
+            "items": [
+              {
+                "baleId": "a",
+                "quantity": 4,
+                "unitPrice": "100.00"
+              },
+              {
+                "baleId": "b",
+                "quantity": 3,
+                "unitPrice": "200.00"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "a": "400.00",
+        "b": "600.00"
+      }
+    },
+    {
+      "name": "sin pago",
+      "fn": "allocateBaleCollections",
+      "input": {
+        "sales": [
+          {
+            "total": "1100.00",
+            "paidAmount": "0.00",
+            "items": [
+              {
+                "baleId": "a",
+                "quantity": 4,
+                "unitPrice": "100.00"
+              },
+              {
+                "baleId": "b",
+                "quantity": 3,
+                "unitPrice": "200.00"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "a": "0.00",
+        "b": "0.00"
+      }
+    },
+    {
+      "name": "pago mayor que el total se limita a 1",
+      "fn": "allocateBaleCollections",
+      "input": {
+        "sales": [
+          {
+            "total": "1000.00",
+            "paidAmount": "1500.00",
+            "items": [
+              {
+                "baleId": "a",
+                "quantity": 4,
+                "unitPrice": "100.00"
+              },
+              {
+                "baleId": "b",
+                "quantity": 3,
+                "unitPrice": "200.00"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "a": "400.00",
+        "b": "600.00"
+      }
+    },
+    {
+      "name": "total cero no divide",
+      "fn": "allocateBaleCollections",
+      "input": {
+        "sales": [
+          {
+            "total": "0.00",
+            "paidAmount": "0.00",
+            "items": [
+              {
+                "baleId": "a",
+                "quantity": 4,
+                "unitPrice": "100.00"
+              },
+              {
+                "baleId": "b",
+                "quantity": 3,
+                "unitPrice": "200.00"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "a": "0.00",
+        "b": "0.00"
+      }
+    },
+    {
+      "name": "se redondea al final, no por pedido",
+      "fn": "allocateBaleCollections",
+      "input": {
+        "sales": [
+          {
+            "total": "30.00",
+            "paidAmount": "10.00",
+            "items": [
+              {
+                "baleId": "a",
+                "quantity": 1,
+                "unitPrice": "10.00"
+              }
+            ]
+          },
+          {
+            "total": "30.00",
+            "paidAmount": "10.00",
+            "items": [
+              {
+                "baleId": "a",
+                "quantity": 1,
+                "unitPrice": "10.00"
+              }
+            ]
+          },
+          {
+            "total": "30.00",
+            "paidAmount": "10.00",
+            "items": [
+              {
+                "baleId": "a",
+                "quantity": 1,
+                "unitPrice": "10.00"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "a": "10.00"
+      }
+    },
+    {
+      "name": "agotada con ganancia final de 4000",
+      "fn": "baleFinancials",
+      "input": {
+        "bale": {
+          "id": "b",
+          "purchaseCost": "7000.00",
+          "currentRevenue": "11000.00",
+          "collectedAmount": "11000.00",
+          "availablePieces": 0,
+          "targetProfitAmount": "4000.00"
+        },
+        "inventory": [],
+        "expenses": []
+      },
+      "expected": {
+        "investment": "7000.00",
+        "operatingExpenses": "0.00",
+        "revenue": "11000.00",
+        "collected": "11000.00",
+        "pending": "0.00",
+        "target": "11000.00",
+        "investmentRemaining": "0.00",
+        "targetRemaining": "0.00",
+        "cashResult": "4000.00",
+        "result": "4000.00",
+        "projectedProfit": "4000.00",
+        "requiredAveragePrice": "0.00"
+      }
+    },
+    {
+      "name": "no mezcla deuda, inversión ni gastos generales",
+      "fn": "baleFinancials",
+      "input": {
+        "bale": {
+          "id": "b",
+          "purchaseCost": "7000.00",
+          "currentRevenue": "5000.00",
+          "collectedAmount": "3000.00",
+          "availablePieces": 50,
+          "targetProfitAmount": "4000.00"
+        },
+        "inventory": [
+          {
+            "baleId": "b",
+            "availablePieces": 50,
+            "recommendedUnitPrice": "140.00"
+          },
+          {
+            "baleId": "x",
+            "availablePieces": 9,
+            "recommendedUnitPrice": "999.00"
+          }
+        ],
+        "expenses": [
+          {
+            "baleId": "b",
+            "amount": "200.00"
+          },
+          {
+            "amount": "500.00"
+          }
+        ]
+      },
+      "expected": {
+        "investment": "7000.00",
+        "operatingExpenses": "200.00",
+        "revenue": "5000.00",
+        "collected": "3000.00",
+        "pending": "2000.00",
+        "target": "11200.00",
+        "investmentRemaining": "4000.00",
+        "targetRemaining": "6200.00",
+        "cashResult": "-4200.00",
+        "result": "-2200.00",
+        "projectedProfit": "4800.00",
+        "requiredAveragePrice": "124.00"
+      }
+    },
+    {
+      "name": "pérdida y precio promedio con decimales",
+      "fn": "baleFinancials",
+      "input": {
+        "bale": {
+          "id": "b",
+          "purchaseCost": "1000.00",
+          "acquisitionTransport": "50.25",
+          "otherExpenses": "10.50",
+          "currentRevenue": "100.00",
+          "collectedAmount": "40.00",
+          "availablePieces": 7,
+          "targetProfitAmount": "0.00"
+        },
+        "inventory": [],
+        "expenses": []
+      },
+      "expected": {
+        "investment": "1060.75",
+        "operatingExpenses": "0.00",
+        "revenue": "100.00",
+        "collected": "40.00",
+        "pending": "60.00",
+        "target": "1060.75",
+        "investmentRemaining": "1020.75",
+        "targetRemaining": "960.75",
+        "cashResult": "-1020.75",
+        "result": "-960.75",
+        "projectedProfit": "-960.75",
+        "requiredAveragePrice": "137.25"
+      }
+    }
+  ]
+}

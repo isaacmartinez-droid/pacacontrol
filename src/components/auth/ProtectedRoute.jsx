@@ -10,6 +10,7 @@ function ProtectedRoute() {
     isLoading,
     isProfileLoading,
     profileError,
+    refreshProfile,
     user,
   } = useAuth()
   const location = useLocation()
@@ -44,6 +45,7 @@ function ProtectedRoute() {
         <div role="alert" className="max-w-md rounded-3xl bg-cs-surface p-6 text-center shadow-cs-card">
           <h1 className="text-xl font-extrabold text-cs-ink">No pudimos verificar tu cuenta</h1>
           <p className="mt-2 text-[15px] leading-6 text-cs-muted">{profileError}</p>
+          <button type="button" onClick={refreshProfile} className="mt-5 min-h-12 rounded-2xl bg-cs-accent px-5 text-[15px] font-bold text-white hover:bg-cs-accent-hover">Reintentar</button>
         </div>
       </div>
     )

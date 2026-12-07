@@ -41,7 +41,7 @@ function Topbar({ eyebrow, title, description, backTo }) {
             )}
             <div className="min-w-0">
               {eyebrow && <p className="text-[13px] font-semibold leading-5 text-cs-muted first-letter:uppercase">{eyebrow}</p>}
-              <h1 className="line-clamp-2 break-words text-[1.375rem] font-extrabold leading-7 tracking-tight md:text-2xl">{title}</h1>
+              <h1 className="line-clamp-2 break-words focus:outline-none text-[1.375rem] font-extrabold leading-7 tracking-tight md:text-2xl">{title}</h1>
             </div>
           </div>
 

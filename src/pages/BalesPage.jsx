@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Archive, ChevronDown, History, PackagePlus, Pencil, RotateCcw, TriangleAlert } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import { usePacaData } from '../context/PacaDataContext'
-import { calculateBaleFinancials, getActiveBale } from '../utils/baleFinancials'
+import { usePurchaseScreen, useSavePurchase } from '../hooks/usePurchases'
 import { SLOW_MOVING_DAYS, SLOW_MOVING_SOLD_RATIO, daysSince, soldRatio } from '../utils/dashboardAttention'
 import { formatCurrency } from '../utils/currency'
 import { formatShortDate } from '../utils/dates'
@@ -18,20 +19,15 @@ const percent = (ratio) => `${percentValue(ratio)} %`
 const barWidth = (ratio) => `${percentValue(ratio)}%`
 
 export default function BalesPage() {
-  const { data, archiveBale, isLoading } = usePacaData()
+  const { data } = usePacaData()
+  const { archiveBale } = useSavePurchase()
   const [params, setParams] = useSearchParams()
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const terms = getBusinessTerms(data.businessProfile)
-  const selected = data.bales.find((item) => item.id === params.get('paca'))
-  const archived = params.get('archivo') === '1' || Boolean(selected?.isArchived)
-  const bales = data.bales.filter((item) => item.isArchived === archived)
-  const bale = selected ?? (archived ? bales[0] : getActiveBale(data.bales))
-  const inventory = data.baleInventory.filter((item) => item.baleId === bale?.id)
-  const otherExpenseItems = data.baleOtherExpenses.filter((item) => item.baleId === bale?.id)
-  const finances = bale ? calculateBaleFinancials(bale, inventory, data.expenses) : null
-  const activeCount = data.bales.filter((item) => !item.isArchived).length
-  const archivedCount = data.bales.length - activeCount
+  const { bale, bales, archived, inventory, otherExpenseItems, finances, counts, isLoading, error, refetch } = usePurchaseScreen({ selectedId: params.get('paca'), showArchived: params.get('archivo') === '1' })
+  const activeCount = counts.active
+  const archivedCount = counts.archived
 
   async function changeArchive() {
     if (!window.confirm(bale.isArchived ? `¿Reactivar ${terms.purchaseSingularLower}? Su inventario volverá a estar disponible.` : `¿Archivar ${terms.purchaseSingularLower}? Su inventario dejará de estar disponible. Se conservarán ventas, pagos, gastos e historial.`)) return
@@ -66,7 +62,7 @@ export default function BalesPage() {
 
         {message && <p role="alert" className="rounded-2xl bg-cs-danger-soft p-4 text-sm font-semibold text-cs-danger">{message}</p>}
 
-        {!bale ? (
+        {error ? <LoadNotice error={error} onRetry={refetch} /> : !bale ? (
           <p className="rounded-3xl bg-cs-surface p-5 text-[15px] font-semibold text-cs-muted shadow-cs-card">{isLoading ? `Cargando ${terms.purchasePluralLower}…` : archived ? `No hay registros en el archivo de ${terms.purchasePluralLower}.` : `No hay ${terms.purchasePluralLower} vigentes. Registra una nueva o reactiva una desde En archivo.`}</p>
         ) : (
           <>

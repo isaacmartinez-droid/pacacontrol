@@ -4,9 +4,35 @@ import { usePacaData } from './PacaDataContext'
 import { buildAlerts, normalizeAlertSettings, parseAlertPreferences, reconcileAlertReads } from '../utils/alerts'
 import { syncDevicePushSettings } from '../lib/devicePush'
 import { getSupabaseClient } from '../lib/supabaseClient'
+import { isApiConfigured } from '../lib/api'
+import { fetchAlerts } from '../lib/apiResources'
+import { useApiQuery } from '../hooks/useApiQuery'
 import { friendlyErrorMessage } from '../utils/errorMessages'
 
 const AlertsContext = createContext(null)
+const NO_ALERTS = []
+
+function useContextAlerts(settings, now, userId) {
+  const { data, isLoading, error, lastUpdatedAt } = usePacaData()
+  const activeAlerts = useMemo(
+    () => userId && lastUpdatedAt ? buildAlerts(data, settings, now) : [],
+    [data, settings, now, userId, lastUpdatedAt],
+  )
+  return { activeAlerts, isLoading, error, lastUpdatedAt }
+}
+
+// La API calcula los avisos con los límites de este dispositivo.
+function useApiAlerts(settings, now, userId) {
+  const query = useApiQuery('alerts', settings, fetchAlerts, { enabled: Boolean(userId) })
+  return {
+    activeAlerts: query.data ?? NO_ALERTS,
+    isLoading: query.isLoading,
+    error: query.error?.message ?? '',
+    lastUpdatedAt: query.updatedAt || null,
+  }
+}
+
+const useActiveAlerts = isApiConfigured ? useApiAlerts : useContextAlerts
 
 export function AlertsProvider({ children }) {
   const { user } = useAuth()
@@ -14,7 +40,6 @@ export function AlertsProvider({ children }) {
 }
 
 function AccountAlertsProvider({ userId, children }) {
-  const { data, isLoading, error, lastUpdatedAt } = usePacaData()
   const storageKey = userId ? `pacacontrol:alerts:v1:${userId}` : null
   const [preferences, setPreferences] = useState(() => {
     try { return parseAlertPreferences(storageKey ? window.localStorage.getItem(storageKey) : null) }
@@ -42,10 +67,7 @@ function AccountAlertsProvider({ userId, children }) {
     return () => window.removeEventListener('storage', syncPreferences)
   }, [storageKey])
 
-  const activeAlerts = useMemo(
-    () => userId && lastUpdatedAt ? buildAlerts(data, preferences.settings, now) : [],
-    [data, preferences.settings, now, userId, lastUpdatedAt],
-  )
+  const { activeAlerts, isLoading, error, lastUpdatedAt } = useActiveAlerts(preferences.settings, now, userId)
 
   useEffect(() => {
     if (!lastUpdatedAt || isLoading || error) return

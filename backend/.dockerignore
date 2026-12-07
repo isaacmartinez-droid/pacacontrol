@@ -1,0 +1,6 @@
+*.md
+spec/fixtures/
+spec/*.mjs
+openapi/
+**/*_test.go
+.env*

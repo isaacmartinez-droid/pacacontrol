@@ -1,13 +1,17 @@
 import { useState } from 'react'
 import { ChevronDown, LoaderCircle, Save } from 'lucide-react'
 import FitAmount from '../components/common/FitAmount'
+import LoadMore from '../components/common/LoadMore'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import { Card, Field, MoneyField } from '../components/sales/SaleFormParts'
 
 import { usePacaData } from '../context/PacaDataContext'
 import { formatCurrency } from '../utils/currency'
 import { getBusinessDateKey } from '../utils/dashboardFinancials'
-import { expenseCategories, summarizeExpenses } from '../utils/expensePlanning'
+import { expenseCategories } from '../utils/expensePlanning'
+import { useExpenses } from '../hooks/useExpenses'
+import { usePurchaseOptions } from '../hooks/usePurchases'
 import { getBusinessTerms } from '../utils/businessProfile'
 import { friendlyErrorMessage } from '../utils/errorMessages'
 
@@ -15,17 +19,18 @@ const today = () => getBusinessDateKey(new Date())
 const initialExpense = () => ({ concept: '', amount: '', expenseDate: today(), category: 'supplies', paymentMethod: 'cash', baleId: '', notes: '' })
 
 export default function ExpensesPage() {
-  const { data, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive, isLoading } = usePacaData()
+  const { data } = usePacaData()
+  const { options: bales } = usePurchaseOptions()
   const terms = getBusinessTerms(data.businessProfile)
   const [month, setMonth] = useState(today().slice(0, 7))
   const [form, setForm] = useState(initialExpense)
   const [commitment, setCommitment] = useState({ concept: '', category: 'utilities', monthlyAmount: '' })
   const [saving, setSaving] = useState('')
   const [message, setMessage] = useState('')
-  const summary = summarizeExpenses(data.expenses, data.monthlyExpenses, month)
+  const source = useExpenses(month)
+  const { movements, monthlyExpenses, isLoading, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive } = source
+  const summary = source.summary ?? { spent: 0, reserve: 0, netResult: 0, movementCount: 0 }
   const days = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()
-  const monthlyGross = data.sales.filter((sale) => getBusinessDateKey(sale.soldAt).slice(0, 7) === month)
-    .reduce((sum, sale) => sum + sale.estimatedProfit, 0)
   const categoryLabel = (id) => expenseCategories.find((item) => item.id === id)?.label ?? 'Otros'
 
   async function submitExpense(event) {
@@ -60,20 +65,21 @@ export default function ExpensesPage() {
   async function toggleCommitment(item) {
     setSaving(item.id)
     setMessage('')
-    try { await setMonthlyExpenseActive(item.id, !item.isActive) }
+    try { await setMonthlyExpenseActive(item, !item.isActive) }
     catch (error) { setMessage(friendlyErrorMessage(error, 'No fue posible cambiar la meta.')) }
     finally { setSaving('') }
   }
 
   const monthName = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1).toLocaleDateString('es-NI', { month: 'long', year: 'numeric' })
-  const afterExpenses = monthlyGross - summary.spent
+  const afterExpenses = summary.netResult
   const isError = /^(Escribe|No fue posible)/.test(message)
 
   return (
     <div className="min-h-full bg-cs-canvas text-cs-ink">
       <PageHeader title="Gastos" backTo="/mas" />
       <div className="page-content space-y-4 pb-5 pt-3 md:pb-8">
-        <section aria-label="Resumen del mes" className="rounded-3xl bg-cs-panel p-5 text-white sm:p-6">
+        {(!source.isReady || source.error) && <LoadNotice error={source.error} onRetry={source.refetch} label="Cargando gastos…" />}
+        <section hidden={!source.isReady} aria-label="Resumen del mes" className="rounded-3xl bg-cs-panel p-5 text-white sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs font-bold uppercase tracking-[0.06em] text-cs-on-panel-muted">Gastaste en {monthName}</p>
             <label className="flex items-center gap-2 text-[13px] font-semibold text-cs-on-panel-muted">
@@ -111,7 +117,7 @@ export default function ExpensesPage() {
                   <Category value={form.category} onChange={(category) => setForm({ ...form, category })} />
                   <Field label="Medio de pago del gasto"><select className="auth-input" value={form.paymentMethod} onChange={(event) => setForm({ ...form, paymentMethod: event.target.value })}>{Object.entries(expensePaymentLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></Field>
                 </div>
-                <Field label={`Asignar a una ${terms.purchaseSingularLower} (opcional)`}><select className="auth-input" value={form.baleId ?? ''} onChange={(event) => setForm({ ...form, baleId: event.target.value })}><option value="">Gasto general del negocio</option>{data.bales.filter((bale) => !bale.isArchived || bale.id === form.baleId).map((bale) => <option key={bale.id} value={bale.id}>{bale.code}{bale.isArchived ? ' (en archivo)' : ''}</option>)}</select></Field>
+                <Field label={`Asignar a una ${terms.purchaseSingularLower} (opcional)`}><select className="auth-input" value={form.baleId ?? ''} onChange={(event) => setForm({ ...form, baleId: event.target.value })}><option value="">Gasto general del negocio</option>{bales.filter((bale) => !bale.isArchived || bale.id === form.baleId).map((bale) => <option key={bale.id} value={bale.id}>{bale.code}{bale.isArchived ? ' (en archivo)' : ''}</option>)}</select></Field>
                 <Field label="Notas"><textarea className="auth-input min-h-20 resize-y py-3" rows="2" maxLength="1000" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></Field>
                 <div className="flex flex-wrap items-center gap-2">
                   <Submit disabled={Boolean(saving) || isLoading} saving={saving === 'expense'} text={form.id ? 'Guardar cambios del gasto' : 'Guardar gasto pagado'} />
@@ -138,9 +144,9 @@ export default function ExpensesPage() {
                 {commitment.id && <button type="button" onClick={() => setCommitment({ concept: '', category: 'utilities', monthlyAmount: '' })} className="summary-card min-h-11 rounded-xl px-3 text-sm font-bold text-cs-muted hover:text-cs-ink">Cancelar edición</button>}
               </div>
             </form>
-            {data.monthlyExpenses.length > 0 && (
+            {monthlyExpenses.length > 0 && (
               <ul className="mt-4 divide-y divide-cs-line rounded-2xl bg-cs-sunken px-3">
-                {data.monthlyExpenses.map((item) => (
+                {monthlyExpenses.map((item) => (
                   <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                     <span className="min-w-0"><b className={`block truncate text-[15px] ${item.isActive ? '' : 'text-cs-muted'}`}>{item.concept}</b><span className="text-[13px] text-cs-muted">{formatCurrency(item.monthlyAmount)} / mes · {item.isActive ? 'Vigente' : 'Pausada'}</span></span>
                     <span className="flex gap-1">
@@ -155,14 +161,14 @@ export default function ExpensesPage() {
         </div>
 
         <section aria-labelledby="movements-title" className="rounded-3xl bg-cs-surface p-4 shadow-cs-card sm:p-5">
-          <h2 id="movements-title" className="text-[17px] font-bold">Gastos de {monthName} <span className="text-cs-muted">({summary.movements.length})</span></h2>
-          {summary.movements.length === 0 ? <p className="mt-3 rounded-2xl bg-cs-sunken p-4 text-[15px] text-cs-muted">No hay gastos registrados en este mes.</p> : (
+          <h2 id="movements-title" className="text-[17px] font-bold">Gastos de {monthName} <span className="text-cs-muted">({source.summary ? summary.movementCount : '…'})</span></h2>
+          {movements.length === 0 ? (source.isLoadingMovements || source.error ? null : <p className="mt-3 rounded-2xl bg-cs-sunken p-4 text-[15px] text-cs-muted">No hay gastos registrados en este mes.</p>) : (
             <ul className="mt-2 divide-y divide-cs-line">
-              {summary.movements.map((expense) => (
+              {movements.map((expense) => (
                 <li key={expense.id} className="flex items-start justify-between gap-3 py-3">
                   <span className="min-w-0">
                     <b className="block break-words text-[15px]">{expense.concept}</b>
-                    <span className="block text-[13px] text-cs-muted">{expense.dateLabel} · {categoryLabel(expense.category)} · {expensePaymentLabels[expense.paymentMethod] ?? 'Sin especificar'}{expense.baleId ? ' · ' + (data.bales.find((bale) => bale.id === expense.baleId)?.code ?? terms.purchaseSingular) : ''}</span>
+                    <span className="block text-[13px] text-cs-muted">{expense.dateLabel} · {categoryLabel(expense.category)} · {expensePaymentLabels[expense.paymentMethod] ?? 'Sin especificar'}{expense.baleId ? ' · ' + (bales.find((bale) => bale.id === expense.baleId)?.code ?? terms.purchaseSingular) : ''}</span>
                     {expense.notes && <span className="mt-0.5 block break-words text-[13px] text-cs-muted">{expense.notes}</span>}
                   </span>
                   <span className="shrink-0 text-right">
@@ -173,6 +179,7 @@ export default function ExpensesPage() {
               ))}
             </ul>
           )}
+          <LoadMore list={source.list} label="Cargar más gastos" />
         </section>
       </div>
     </div>

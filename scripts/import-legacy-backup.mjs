@@ -59,6 +59,10 @@ begin
   set local session_replication_role = replica;
   foreach t in array array[${ORDER.map((t) => `'${t}'`).join(', ')}] loop
     continue when not d ? t;
+    -- Sin disparadores no se completa tenant_id: el negocio es la propia cuenta.
+    if exists (select 1 from information_schema.columns c where c.table_schema = 'public' and c.table_name = t and c.column_name = 'tenant_id') then
+      d := jsonb_set(d, array[t], (select jsonb_agg(r || jsonb_build_object('tenant_id', v_owner)) from jsonb_array_elements(d -> t) r));
+    end if;
     select string_agg(quote_ident(c.column_name), ', ' order by c.ordinal_position) into cols
     from information_schema.columns c
     where c.table_schema = 'public' and c.table_name = t and c.is_generated = 'NEVER'

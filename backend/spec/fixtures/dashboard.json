@@ -1,0 +1,1312 @@
+{
+  "source": "backend/spec/generate-fixtures.mjs",
+  "cases": [
+    {
+      "name": "límites de Nicaragua: today",
+      "fn": "dashboardFinancials",
+      "input": {
+        "data": {
+          "sales": [
+            {
+              "soldAt": "2026-08-31T23:59:59-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-08-31T23:59:59-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-08-31T23:59:59-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-08-31T23:59:59-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-08-31T23:59:59-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-01T00:00:00-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-01T00:00:00-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-01T00:00:00-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-01T00:00:00-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-01T00:00:00-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-13T23:59:59-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-13T23:59:59-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-13T23:59:59-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-13T23:59:59-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-13T23:59:59-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-14T00:00:00-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-14T00:00:00-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-14T00:00:00-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-14T00:00:00-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-14T00:00:00-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-16T23:59:59-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-16T23:59:59-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-16T23:59:59-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-16T23:59:59-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-16T23:59:59-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-17T00:00:00-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-17T00:00:00-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-17T00:00:00-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-17T00:00:00-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-17T00:00:00-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-18T00:00:00-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-18T00:00:00-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-18T00:00:00-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-18T00:00:00-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-18T00:00:00-06:00"
+                }
+              ]
+            }
+          ],
+          "expenses": [
+            {
+              "expenseDate": "2026-08-31",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-01",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-13",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-14",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-16",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-17",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-18",
+              "amount": "7.00"
+            }
+          ],
+          "monthlyExpenses": [],
+          "bales": [],
+          "baleInventory": []
+        },
+        "period": "today",
+        "now": "2026-09-17T18:00:00Z",
+        "baleId": ""
+      },
+      "expected": {
+        "netResult": "33.00",
+        "collected": "65.00",
+        "receivables": "0.00",
+        "operatingExpenses": "7.00",
+        "monthlyExpenseReserve": "0.00",
+        "baleInvestment": "0.00",
+        "inventoryValue": "0.00",
+        "ordersTotal": "100.00",
+        "cashCollected": "25.00",
+        "transferCollected": "40.00",
+        "pendingDeliveries": 0
+      }
+    },
+    {
+      "name": "los KPI de estado no dependen del período: today",
+      "fn": "dashboardFinancials",
+      "input": {
+        "data": {
+          "sales": [
+            {
+              "soldAt": "2026-08-01T18:00:00Z",
+              "balance": "50.00",
+              "fulfillmentMethod": "delivery",
+              "deliveryStatus": "ready"
+            }
+          ],
+          "expenses": [],
+          "monthlyExpenses": [
+            {
+              "monthlyAmount": "500.00",
+              "isActive": true
+            },
+            {
+              "monthlyAmount": "300.00",
+              "isActive": false
+            }
+          ],
+          "bales": [
+            {
+              "id": "old",
+              "purchaseDate": "2026-08-01",
+              "purchaseCost": "7000.00",
+              "availablePieces": 10
+            }
+          ],
+          "baleInventory": [
+            {
+              "availablePieces": 10,
+              "estimatedUnitCost": "20.00",
+              "isActive": true
+            },
+            {
+              "availablePieces": 50,
+              "estimatedUnitCost": "20.00",
+              "isActive": false
+            }
+          ]
+        },
+        "period": "today",
+        "now": "2026-09-17T18:00:00Z",
+        "baleId": ""
+      },
+      "expected": {
+        "netResult": "0.00",
+        "collected": "0.00",
+        "receivables": "50.00",
+        "operatingExpenses": "0.00",
+        "monthlyExpenseReserve": "500.00",
+        "baleInvestment": "7000.00",
+        "inventoryValue": "200.00",
+        "ordersTotal": "0.00",
+        "cashCollected": "0.00",
+        "transferCollected": "0.00",
+        "pendingDeliveries": 1
+      }
+    },
+    {
+      "name": "límites de Nicaragua: week",
+      "fn": "dashboardFinancials",
+      "input": {
+        "data": {
+          "sales": [
+            {
+              "soldAt": "2026-08-31T23:59:59-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-08-31T23:59:59-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-08-31T23:59:59-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-08-31T23:59:59-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-08-31T23:59:59-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-01T00:00:00-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-01T00:00:00-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-01T00:00:00-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-01T00:00:00-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-01T00:00:00-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-13T23:59:59-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-13T23:59:59-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-13T23:59:59-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-13T23:59:59-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-13T23:59:59-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-14T00:00:00-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-14T00:00:00-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-14T00:00:00-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-14T00:00:00-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-14T00:00:00-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-16T23:59:59-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-16T23:59:59-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-16T23:59:59-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-16T23:59:59-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-16T23:59:59-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-17T00:00:00-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-17T00:00:00-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-17T00:00:00-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-17T00:00:00-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-17T00:00:00-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-18T00:00:00-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-18T00:00:00-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-18T00:00:00-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-18T00:00:00-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-18T00:00:00-06:00"
+                }
+              ]
+            }
+          ],
+          "expenses": [
+            {
+              "expenseDate": "2026-08-31",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-01",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-13",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-14",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-16",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-17",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-18",
+              "amount": "7.00"
+            }
+          ],
+          "monthlyExpenses": [],
+          "bales": [],
+          "baleInventory": []
+        },
+        "period": "week",
+        "now": "2026-09-17T18:00:00Z",
+        "baleId": ""
+      },
+      "expected": {
+        "netResult": "99.00",
+        "collected": "195.00",
+        "receivables": "0.00",
+        "operatingExpenses": "21.00",
+        "monthlyExpenseReserve": "0.00",
+        "baleInvestment": "0.00",
+        "inventoryValue": "0.00",
+        "ordersTotal": "300.00",
+        "cashCollected": "75.00",
+        "transferCollected": "120.00",
+        "pendingDeliveries": 0
+      }
+    },
+    {
+      "name": "los KPI de estado no dependen del período: week",
+      "fn": "dashboardFinancials",
+      "input": {
+        "data": {
+          "sales": [
+            {
+              "soldAt": "2026-08-01T18:00:00Z",
+              "balance": "50.00",
+              "fulfillmentMethod": "delivery",
+              "deliveryStatus": "ready"
+            }
+          ],
+          "expenses": [],
+          "monthlyExpenses": [
+            {
+              "monthlyAmount": "500.00",
+              "isActive": true
+            },
+            {
+              "monthlyAmount": "300.00",
+              "isActive": false
+            }
+          ],
+          "bales": [
+            {
+              "id": "old",
+              "purchaseDate": "2026-08-01",
+              "purchaseCost": "7000.00",
+              "availablePieces": 10
+            }
+          ],
+          "baleInventory": [
+            {
+              "availablePieces": 10,
+              "estimatedUnitCost": "20.00",
+              "isActive": true
+            },
+            {
+              "availablePieces": 50,
+              "estimatedUnitCost": "20.00",
+              "isActive": false
+            }
+          ]
+        },
+        "period": "week",
+        "now": "2026-09-17T18:00:00Z",
+        "baleId": ""
+      },
+      "expected": {
+        "netResult": "0.00",
+        "collected": "0.00",
+        "receivables": "50.00",
+        "operatingExpenses": "0.00",
+        "monthlyExpenseReserve": "500.00",
+        "baleInvestment": "7000.00",
+        "inventoryValue": "200.00",
+        "ordersTotal": "0.00",
+        "cashCollected": "0.00",
+        "transferCollected": "0.00",
+        "pendingDeliveries": 1
+      }
+    },
+    {
+      "name": "límites de Nicaragua: month",
+      "fn": "dashboardFinancials",
+      "input": {
+        "data": {
+          "sales": [
+            {
+              "soldAt": "2026-08-31T23:59:59-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-08-31T23:59:59-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-08-31T23:59:59-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-08-31T23:59:59-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-08-31T23:59:59-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-01T00:00:00-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-01T00:00:00-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-01T00:00:00-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-01T00:00:00-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-01T00:00:00-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-13T23:59:59-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-13T23:59:59-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-13T23:59:59-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-13T23:59:59-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-13T23:59:59-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-14T00:00:00-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-14T00:00:00-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-14T00:00:00-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-14T00:00:00-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-14T00:00:00-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-16T23:59:59-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-16T23:59:59-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-16T23:59:59-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-16T23:59:59-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-16T23:59:59-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-17T00:00:00-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-17T00:00:00-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-17T00:00:00-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-17T00:00:00-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-17T00:00:00-06:00"
+                }
+              ]
+            },
+            {
+              "soldAt": "2026-09-18T00:00:00-06:00",
+              "total": "100.00",
+              "estimatedProfit": "40.00",
+              "firstPaymentAmount": "20.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-18T00:00:00-06:00",
+              "secondPaymentAmount": "30.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-18T00:00:00-06:00",
+              "additionalPayments": [
+                {
+                  "amount": "5.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-18T00:00:00-06:00"
+                },
+                {
+                  "amount": "10.00",
+                  "method": "transfer",
+                  "paidAt": "2026-09-18T00:00:00-06:00"
+                }
+              ]
+            }
+          ],
+          "expenses": [
+            {
+              "expenseDate": "2026-08-31",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-01",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-13",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-14",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-16",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-17",
+              "amount": "7.00"
+            },
+            {
+              "expenseDate": "2026-09-18",
+              "amount": "7.00"
+            }
+          ],
+          "monthlyExpenses": [],
+          "bales": [],
+          "baleInventory": []
+        },
+        "period": "month",
+        "now": "2026-09-17T18:00:00Z",
+        "baleId": ""
+      },
+      "expected": {
+        "netResult": "165.00",
+        "collected": "325.00",
+        "receivables": "0.00",
+        "operatingExpenses": "35.00",
+        "monthlyExpenseReserve": "0.00",
+        "baleInvestment": "0.00",
+        "inventoryValue": "0.00",
+        "ordersTotal": "500.00",
+        "cashCollected": "125.00",
+        "transferCollected": "200.00",
+        "pendingDeliveries": 0
+      }
+    },
+    {
+      "name": "los KPI de estado no dependen del período: month",
+      "fn": "dashboardFinancials",
+      "input": {
+        "data": {
+          "sales": [
+            {
+              "soldAt": "2026-08-01T18:00:00Z",
+              "balance": "50.00",
+              "fulfillmentMethod": "delivery",
+              "deliveryStatus": "ready"
+            }
+          ],
+          "expenses": [],
+          "monthlyExpenses": [
+            {
+              "monthlyAmount": "500.00",
+              "isActive": true
+            },
+            {
+              "monthlyAmount": "300.00",
+              "isActive": false
+            }
+          ],
+          "bales": [
+            {
+              "id": "old",
+              "purchaseDate": "2026-08-01",
+              "purchaseCost": "7000.00",
+              "availablePieces": 10
+            }
+          ],
+          "baleInventory": [
+            {
+              "availablePieces": 10,
+              "estimatedUnitCost": "20.00",
+              "isActive": true
+            },
+            {
+              "availablePieces": 50,
+              "estimatedUnitCost": "20.00",
+              "isActive": false
+            }
+          ]
+        },
+        "period": "month",
+        "now": "2026-09-17T18:00:00Z",
+        "baleId": ""
+      },
+      "expected": {
+        "netResult": "0.00",
+        "collected": "0.00",
+        "receivables": "50.00",
+        "operatingExpenses": "0.00",
+        "monthlyExpenseReserve": "500.00",
+        "baleInvestment": "7000.00",
+        "inventoryValue": "200.00",
+        "ordersTotal": "0.00",
+        "cashCollected": "0.00",
+        "transferCollected": "0.00",
+        "pendingDeliveries": 1
+      }
+    },
+    {
+      "name": "cobro del período de una venta anterior",
+      "fn": "dashboardFinancials",
+      "input": {
+        "data": {
+          "sales": [
+            {
+              "soldAt": "2026-08-28T15:00:00Z",
+              "estimatedProfit": "300.00",
+              "firstPaymentAmount": "100.00",
+              "firstPaymentAt": "2026-08-28T15:00:00Z",
+              "firstPaymentMethod": "cash",
+              "secondPaymentAmount": "200.00",
+              "secondPaymentAt": "2026-09-10T15:00:00Z",
+              "secondPaymentMethod": "transfer",
+              "total": "300.00",
+              "balance": "0.00"
+            }
+          ],
+          "expenses": [],
+          "monthlyExpenses": [],
+          "bales": [],
+          "baleInventory": []
+        },
+        "period": "month",
+        "now": "2026-09-10T18:00:00Z",
+        "baleId": ""
+      },
+      "expected": {
+        "netResult": "0.00",
+        "collected": "200.00",
+        "receivables": "0.00",
+        "operatingExpenses": "0.00",
+        "monthlyExpenseReserve": "0.00",
+        "baleInvestment": "0.00",
+        "inventoryValue": "0.00",
+        "ordersTotal": "0.00",
+        "cashCollected": "0.00",
+        "transferCollected": "200.00",
+        "pendingDeliveries": 0
+      }
+    },
+    {
+      "name": "separa resultado, cobros y cuentas por cobrar",
+      "fn": "dashboardFinancials",
+      "input": {
+        "data": {
+          "sales": [
+            {
+              "soldAt": "2026-09-07T15:00:00Z",
+              "estimatedProfit": "100.00",
+              "firstPaymentAmount": "50.00",
+              "firstPaymentAt": "2026-09-07T15:00:00Z",
+              "firstPaymentMethod": "cash",
+              "secondPaymentAmount": "50.00",
+              "secondPaymentAt": "2026-09-08T15:00:00Z",
+              "secondPaymentMethod": "transfer",
+              "total": "100.00",
+              "balance": "0.00",
+              "customerId": "customer-1",
+              "fulfillmentMethod": "delivery",
+              "deliveryStatus": "to_prepare"
+            },
+            {
+              "soldAt": "2026-08-20T15:00:00Z",
+              "estimatedProfit": "500.00",
+              "total": "200.00",
+              "balance": "200.00"
+            }
+          ],
+          "expenses": [
+            {
+              "expenseDate": "2026-09-07",
+              "amount": "20.00"
+            }
+          ],
+          "monthlyExpenses": [],
+          "bales": [
+            {
+              "id": "b",
+              "purchaseDate": "2026-09-01",
+              "purchaseCost": "10000.00",
+              "acquisitionTransport": "300.00",
+              "otherExpenses": "160.00"
+            }
+          ],
+          "baleInventory": [
+            {
+              "availablePieces": 10,
+              "estimatedUnitCost": "20.00",
+              "isActive": true
+            }
+          ]
+        },
+        "period": "month",
+        "now": "2026-09-10T18:00:00Z",
+        "baleId": ""
+      },
+      "expected": {
+        "netResult": "80.00",
+        "collected": "100.00",
+        "receivables": "200.00",
+        "operatingExpenses": "20.00",
+        "monthlyExpenseReserve": "0.00",
+        "baleInvestment": "10460.00",
+        "inventoryValue": "200.00",
+        "ordersTotal": "100.00",
+        "cashCollected": "50.00",
+        "transferCollected": "50.00",
+        "pendingDeliveries": 1
+      }
+    },
+    {
+      "name": "la reserva mensual no es un gasto",
+      "fn": "dashboardFinancials",
+      "input": {
+        "data": {
+          "sales": [],
+          "expenses": [
+            {
+              "expenseDate": "2026-09-15",
+              "amount": "200.00"
+            },
+            {
+              "expenseDate": "2026-08-15",
+              "amount": "1000.00"
+            }
+          ],
+          "monthlyExpenses": [
+            {
+              "monthlyAmount": "500.00",
+              "isActive": true
+            },
+            {
+              "monthlyAmount": "300.00",
+              "isActive": true
+            },
+            {
+              "monthlyAmount": "1000.00",
+              "isActive": false
+            }
+          ],
+          "bales": [],
+          "baleInventory": []
+        },
+        "period": "month",
+        "now": "2026-09-15T18:00:00Z",
+        "baleId": ""
+      },
+      "expected": {
+        "netResult": "-200.00",
+        "collected": "0.00",
+        "receivables": "0.00",
+        "operatingExpenses": "200.00",
+        "monthlyExpenseReserve": "800.00",
+        "baleInvestment": "0.00",
+        "inventoryValue": "0.00",
+        "ordersTotal": "0.00",
+        "cashCollected": "0.00",
+        "transferCollected": "0.00",
+        "pendingDeliveries": 0
+      }
+    },
+    {
+      "name": "un pago de más tarde hoy sí cuenta (a diferencia del arqueo)",
+      "fn": "dashboardFinancials",
+      "input": {
+        "data": {
+          "sales": [
+            {
+              "soldAt": "2026-09-17T15:00:00Z",
+              "total": "80.00",
+              "firstPaymentAmount": "80.00",
+              "firstPaymentMethod": "card",
+              "firstPaymentAt": "2026-09-17T22:00:00Z"
+            }
+          ],
+          "expenses": [],
+          "monthlyExpenses": [],
+          "bales": [],
+          "baleInventory": []
+        },
+        "period": "today",
+        "now": "2026-09-17T18:00:00Z",
+        "baleId": ""
+      },
+      "expected": {
+        "netResult": "0.00",
+        "collected": "80.00",
+        "receivables": "0.00",
+        "operatingExpenses": "0.00",
+        "monthlyExpenseReserve": "0.00",
+        "baleInvestment": "0.00",
+        "inventoryValue": "0.00",
+        "ordersTotal": "80.00",
+        "cashCollected": "0.00",
+        "transferCollected": "0.00",
+        "pendingDeliveries": 0
+      }
+    },
+    {
+      "name": "un pedido archivado no suma entregas pendientes pero sí deuda",
+      "fn": "dashboardFinancials",
+      "input": {
+        "data": {
+          "sales": [
+            {
+              "soldAt": "2026-08-01T18:00:00Z",
+              "isArchived": true,
+              "balance": "75.50",
+              "fulfillmentMethod": "delivery",
+              "deliveryStatus": "ready"
+            }
+          ],
+          "expenses": [],
+          "monthlyExpenses": [],
+          "bales": [],
+          "baleInventory": []
+        },
+        "period": "month",
+        "now": "2026-09-17T18:00:00Z",
+        "baleId": ""
+      },
+      "expected": {
+        "netResult": "0.00",
+        "collected": "0.00",
+        "receivables": "75.50",
+        "operatingExpenses": "0.00",
+        "monthlyExpenseReserve": "0.00",
+        "baleInvestment": "0.00",
+        "inventoryValue": "0.00",
+        "ordersTotal": "0.00",
+        "cashCollected": "0.00",
+        "transferCollected": "0.00",
+        "pendingDeliveries": 0
+      }
+    },
+    {
+      "name": "inversión con baleId \"\"",
+      "fn": "dashboardFinancials",
+      "input": {
+        "data": {
+          "sales": [],
+          "expenses": [],
+          "monthlyExpenses": [],
+          "bales": [
+            {
+              "id": "old",
+              "purchaseDate": "2026-09-01",
+              "purchaseCost": "7000.00",
+              "availablePieces": 10
+            },
+            {
+              "id": "today",
+              "purchaseDate": "2026-09-15",
+              "purchaseCost": "8550.00",
+              "availablePieces": 20
+            },
+            {
+              "id": "archived",
+              "purchaseDate": "2026-09-16",
+              "purchaseCost": "4000.00",
+              "isArchived": true
+            }
+          ],
+          "baleInventory": []
+        },
+        "period": "month",
+        "now": "2026-09-17T18:00:00Z",
+        "baleId": ""
+      },
+      "expected": {
+        "netResult": "0.00",
+        "collected": "0.00",
+        "receivables": "0.00",
+        "operatingExpenses": "0.00",
+        "monthlyExpenseReserve": "0.00",
+        "baleInvestment": "7000.00",
+        "inventoryValue": "0.00",
+        "ordersTotal": "0.00",
+        "cashCollected": "0.00",
+        "transferCollected": "0.00",
+        "pendingDeliveries": 0
+      }
+    },
+    {
+      "name": "inversión con baleId \"today\"",
+      "fn": "dashboardFinancials",
+      "input": {
+        "data": {
+          "sales": [],
+          "expenses": [],
+          "monthlyExpenses": [],
+          "bales": [
+            {
+              "id": "old",
+              "purchaseDate": "2026-09-01",
+              "purchaseCost": "7000.00",
+              "availablePieces": 10
+            },
+            {
+              "id": "today",
+              "purchaseDate": "2026-09-15",
+              "purchaseCost": "8550.00",
+              "availablePieces": 20
+            },
+            {
+              "id": "archived",
+              "purchaseDate": "2026-09-16",
+              "purchaseCost": "4000.00",
+              "isArchived": true
+            }
+          ],
+          "baleInventory": []
+        },
+        "period": "month",
+        "now": "2026-09-17T18:00:00Z",
+        "baleId": "today"
+      },
+      "expected": {
+        "netResult": "0.00",
+        "collected": "0.00",
+        "receivables": "0.00",
+        "operatingExpenses": "0.00",
+        "monthlyExpenseReserve": "0.00",
+        "baleInvestment": "8550.00",
+        "inventoryValue": "0.00",
+        "ordersTotal": "0.00",
+        "cashCollected": "0.00",
+        "transferCollected": "0.00",
+        "pendingDeliveries": 0
+      }
+    },
+    {
+      "name": "inversión con baleId \"old\"",
+      "fn": "dashboardFinancials",
+      "input": {
+        "data": {
+          "sales": [],
+          "expenses": [],
+          "monthlyExpenses": [],
+          "bales": [
+            {
+              "id": "old",
+              "purchaseDate": "2026-09-01",
+              "purchaseCost": "7000.00",
+              "availablePieces": 10
+            },
+            {
+              "id": "today",
+              "purchaseDate": "2026-09-15",
+              "purchaseCost": "8550.00",
+              "availablePieces": 20
+            },
+            {
+              "id": "archived",
+              "purchaseDate": "2026-09-16",
+              "purchaseCost": "4000.00",
+              "isArchived": true
+            }
+          ],
+          "baleInventory": []
+        },
+        "period": "month",
+        "now": "2026-09-17T18:00:00Z",
+        "baleId": "old"
+      },
+      "expected": {
+        "netResult": "0.00",
+        "collected": "0.00",
+        "receivables": "0.00",
+        "operatingExpenses": "0.00",
+        "monthlyExpenseReserve": "0.00",
+        "baleInvestment": "7000.00",
+        "inventoryValue": "0.00",
+        "ordersTotal": "0.00",
+        "cashCollected": "0.00",
+        "transferCollected": "0.00",
+        "pendingDeliveries": 0
+      }
+    },
+    {
+      "name": "inversión con baleId \"archived\"",
+      "fn": "dashboardFinancials",
+      "input": {
+        "data": {
+          "sales": [],
+          "expenses": [],
+          "monthlyExpenses": [],
+          "bales": [
+            {
+              "id": "old",
+              "purchaseDate": "2026-09-01",
+              "purchaseCost": "7000.00",
+              "availablePieces": 10
+            },
+            {
+              "id": "today",
+              "purchaseDate": "2026-09-15",
+              "purchaseCost": "8550.00",
+              "availablePieces": 20
+            },
+            {
+              "id": "archived",
+              "purchaseDate": "2026-09-16",
+              "purchaseCost": "4000.00",
+              "isArchived": true
+            }
+          ],
+          "baleInventory": []
+        },
+        "period": "month",
+        "now": "2026-09-17T18:00:00Z",
+        "baleId": "archived"
+      },
+      "expected": {
+        "netResult": "0.00",
+        "collected": "0.00",
+        "receivables": "0.00",
+        "operatingExpenses": "0.00",
+        "monthlyExpenseReserve": "0.00",
+        "baleInvestment": "7000.00",
+        "inventoryValue": "0.00",
+        "ordersTotal": "0.00",
+        "cashCollected": "0.00",
+        "transferCollected": "0.00",
+        "pendingDeliveries": 0
+      }
+    },
+    {
+      "name": "negocio vacío",
+      "fn": "dashboardFinancials",
+      "input": {
+        "data": {
+          "sales": [],
+          "expenses": [],
+          "monthlyExpenses": [],
+          "bales": [],
+          "baleInventory": []
+        },
+        "period": "month",
+        "now": "2026-09-17T18:00:00Z",
+        "baleId": ""
+      },
+      "expected": {
+        "netResult": "0.00",
+        "collected": "0.00",
+        "receivables": "0.00",
+        "operatingExpenses": "0.00",
+        "monthlyExpenseReserve": "0.00",
+        "baleInvestment": "0.00",
+        "inventoryValue": "0.00",
+        "ordersTotal": "0.00",
+        "cashCollected": "0.00",
+        "transferCollected": "0.00",
+        "pendingDeliveries": 0
+      }
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
 import { Card, Field } from '../components/sales/SaleFormParts'
 import { usePacaData } from '../context/PacaDataContext'
+import { useBusinessSetup, useBusinessTemplates } from '../hooks/useBusinessSetup'
 import { defaultBusinessVocabulary, normalizeBusinessVocabulary } from '../utils/businessProfile'
 import { friendlyErrorMessage } from '../utils/errorMessages'
 
@@ -30,7 +31,9 @@ function draftFromProfile(profile) {
 }
 
 export default function SettingsPage() {
-  const { data, isLoading, saveBusinessProfile } = usePacaData()
+  const { data, isLoading } = usePacaData()
+  const { saveBusinessProfile } = useBusinessSetup()
+  const { templates } = useBusinessTemplates()
   const profile = data.businessProfile
   const [draft, setDraft] = useState(() => draftFromProfile(profile))
   const [isSaving, setIsSaving] = useState(false)
@@ -42,9 +45,9 @@ export default function SettingsPage() {
   }, [profile])
 
   const templateName = useMemo(() => (
-    data.businessTemplates.find((template) => template.key === profile?.templateKey && template.version === profile?.templateVersion)?.name
+    templates.find((template) => template.key === profile?.templateKey && template.version === profile?.templateVersion)?.name
     ?? (profile?.templateKey === 'legacy_bales' ? 'Venta por lotes' : 'Sin plantilla confirmada')
-  ), [data.businessTemplates, profile?.templateKey, profile?.templateVersion])
+  ), [templates, profile?.templateKey, profile?.templateVersion])
 
   function change(field, value) {
     dirty.current = true

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BadgeDollarSign, Check, CircleAlert, LoaderCircle, Plus, Save, Settings2 } from 'lucide-react'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import { Field, MoneyField, Segmented, SwitchTrack } from '../components/sales/SaleFormParts'
 import { usePacaData } from '../context/PacaDataContext'
+import { useBusinessSetup, usePreferencesData } from '../hooks/useBusinessSetup'
 import { normalizeBusinessSettings } from '../utils/businessSettings'
-import { recordedCategories, lastRecordedOperations } from '../utils/recordedPreferences'
 import { formatCurrency } from '../utils/currency'
 import { getBusinessTerms } from '../utils/businessProfile'
 import { friendlyErrorMessage } from '../utils/errorMessages'
@@ -33,7 +34,9 @@ function priceDraft(categories) {
 }
 
 function BusinessPreferencesPage() {
-  const { data, isLoading, saveBusinessSettings, saveCategoryPrices, createCategory } = usePacaData()
+  const { data } = usePacaData()
+  const { saveBusinessSettings, saveCategoryPrices, createCategory } = useBusinessSetup()
+  const { categories, last, isReady, isLoading, error: loadError, refetch } = usePreferencesData()
   const terms = getBusinessTerms(data.businessProfile)
   const [activeTab, setActiveTab] = useState('prices')
   const [settings, setSettings] = useState(() => normalizeBusinessSettings(data.settings))
@@ -44,8 +47,6 @@ function BusinessPreferencesPage() {
   const [addingCategory, setAddingCategory] = useState(false)
   const dirtySettings = useRef(new Set())
   const dirtyPrices = useRef(new Set())
-  const categories = useMemo(() => recordedCategories(data), [data.categories, data.bales, data.baleInventory])
-  const last = useMemo(() => lastRecordedOperations(data), [data.sales, data.bales])
 
   useEffect(() => setSettings((current) => {
     const next = normalizeBusinessSettings(data.settings)
@@ -135,7 +136,8 @@ function BusinessPreferencesPage() {
       <div className="page-content pb-5 pt-3 md:pb-8">
         <div className="mx-auto max-w-3xl space-y-4">
           <Segmented label="Secciones de preferencias" options={tabs(terms)} value={activeTab} onChange={(id) => { setActiveTab(id); setMessage(null) }} />
-          <fieldset disabled={isSaving || addingCategory || isLoading} className="space-y-4">
+          {!isReady && <LoadNotice error={loadError} onRetry={refetch} />}
+          <fieldset hidden={!isReady} disabled={isSaving || addingCategory || isLoading} className="space-y-4">
             {activeTab === 'prices' && (
               <>
                 <PricePreferences prices={prices} updatePrice={updatePrice} isLoading={isLoading} lastPrices={last.prices} />
