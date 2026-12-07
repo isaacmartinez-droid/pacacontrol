@@ -96,7 +96,7 @@ export default function SettingsPage() {
   return (
     <div className="min-h-full bg-cs-canvas text-cs-ink">
       <PageHeader title="Ajustes" backTo="/mas" />
-      <div className="page-content grid items-start gap-4 pb-5 pt-3 md:pb-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.85fr)] lg:gap-6">
+      <div className="page-content grid items-start gap-4 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-3 md:pb-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.85fr)] lg:gap-6">
         <form onSubmit={handleSave} className="space-y-4">
           {!isLoading && !profile && (
             <p role="alert" className="flex gap-2 rounded-2xl bg-amber-50 p-4 text-sm font-semibold text-amber-900">

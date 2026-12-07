@@ -1,5 +1,5 @@
 -- SOLO PARA un proyecto de PRUEBAS nuevo y vacío (staging). Nunca en producción.
--- Instalación inicial generada desde 49 migraciones. Rechaza bases que ya tengan tablas de la app.
+-- Instalación inicial generada desde 50 migraciones. Rechaza bases que ya tengan tablas de la app.
 -- Una sola transacción: cualquier fallo revierte toda la instalación.
 begin;
 do $staging_guard$
@@ -9578,4 +9578,18 @@ $$;
 
 revoke all on function public.export_my_data() from public, anon;
 grant execute on function public.export_my_data() to authenticated;
+
+-- Migración: 20261213010000_better_category_suggestions.sql
+-- Sugerencias de categorías como las organiza de verdad cada tipo de negocio.
+-- Solo son sugerencias del asistente: no cambian categorías ya creadas.
+update public.business_templates t
+set config = jsonb_set(t.config, '{suggested_categories}', s.categories)
+from (values
+  ('legacy_bales', '["Blusas","Pantalones","Vestidos","Ropa de niño","Calzado","Carteras"]'::jsonb),
+  ('general_store', '["Abarrotes","Bebidas","Snacks","Limpieza","Higiene personal","Hogar"]'::jsonb),
+  ('clothing_footwear', '["Blusas","Pantalones","Vestidos","Ropa de niño","Calzado","Accesorios"]'::jsonb),
+  ('beauty_accessories', '["Maquillaje","Cuidado de la piel","Cabello","Perfumes","Uñas","Accesorios"]'::jsonb),
+  ('social_catalog', '["Ropa","Calzado","Accesorios","Belleza","Hogar","Por encargo"]'::jsonb)
+) as s(template_key, categories)
+where t.template_key = s.template_key;
 commit;

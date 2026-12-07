@@ -3,7 +3,7 @@ import { Boxes, ChevronDown, CircleCheck, LoaderCircle, Plus, Shapes, Trash2 } f
 import { Link } from 'react-router-dom'
 import DraftNotice from '../components/common/DraftNotice'
 import PageHeader from '../components/common/PageHeader'
-import { Card, Field, MoneyField, Segmented, StickySubmit, SummaryRow } from '../components/sales/SaleFormParts'
+import { Card, Field, MoneyField, ModeChoice, StickySubmit, SummaryRow } from '../components/sales/SaleFormParts'
 import ProductPurchaseForm from '../components/purchases/ProductPurchaseForm'
 import { formatCurrency } from '../utils/currency'
 import { usePacaData } from '../context/PacaDataContext'
@@ -54,11 +54,12 @@ function NewBalePage() {
   const [isSaving, setIsSaving] = useState(false)
   const [showPurchaseExtras, setShowPurchaseExtras] = useState(false)
   const terms = getBusinessTerms(data.businessProfile)
-  // Lote o por producto: sin preselección cuando el negocio trabaja de las dos formas.
+  // Lote o por producto: sin preselección cuando el negocio trabaja de las dos formas;
+  // si en la configuración dijo que diferencia variantes, empieza por producto.
   const inventoryMode = data.businessProfile?.inventoryMode
   const [purchaseMode, setPurchaseMode] = useState(null)
   // Con la API en Go aún no hay compras por producto: solo lote.
-  const effectiveMode = isApiConfigured ? 'batch' : purchaseMode ?? (inventoryMode === 'units' ? 'units' : inventoryMode === 'both' ? null : 'batch')
+  const effectiveMode = isApiConfigured ? 'batch' : purchaseMode ?? (inventoryMode === 'units' || (data.businessProfile?.tracksVariants && !savedDraft) ? 'units' : inventoryMode === 'both' ? null : 'batch')
   const { message: formError, fail, clear, fieldProps, textFor } = useFieldError({ paused: isSaving })
   const setFormError = (text, field) => text ? fail(text, field) : clear()
   const draft = useFormDraft('purchase', savedDraft, { form, hasContent: purchaseHasContent(form), paused: isSaving || Boolean(registeredBale) })
@@ -232,11 +233,10 @@ function NewBalePage() {
       <PageHeader title={`Registrar ${terms.purchaseSingularLower}`} backTo="/pacas" />
       <div className="page-content pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3 lg:pb-8">
         {!isApiConfigured && <div className="mb-4 max-w-xl">
-          <Segmented label="Tipo de compra" value={effectiveMode} onChange={setPurchaseMode} options={[
-            { id: 'batch', label: 'Lote', icon: Boxes },
-            { id: 'units', label: 'Por producto', icon: Shapes },
+          <ModeChoice label="Tipo de compra" title="¿Cómo compraste?" value={effectiveMode} onChange={setPurchaseMode} options={[
+            { id: 'batch', label: 'Lote', icon: Boxes, hint: 'Mercadería mezclada, un solo precio por todo' },
+            { id: 'units', label: 'Por producto', icon: Shapes, hint: 'Cada producto con su cantidad y costo' },
           ]} />
-          {!effectiveMode && <p className="mt-2 px-1 text-[13px] text-cs-muted">Elige cómo registrar esta compra: un lote por categorías o productos con sus variantes.</p>}
         </div>}
         {effectiveMode === 'units' && <ProductPurchaseForm terms={terms} />}
         {effectiveMode === 'batch' && <DraftNotice notice={draft.notice} listPath="/pacas" listLabel={`Ver ${terms.purchasePluralLower}`} onDiscard={startNewPurchase} onResend={isLocked ? () => send(null, draft.getPendingRequest()) : undefined} disabled={isSaving} />}

@@ -1,4 +1,4 @@
-import { ArrowRight, BarChart3, Bell, Check, ClipboardList, PackagePlus, ReceiptText, ScanLine, SlidersHorizontal, UsersRound } from 'lucide-react'
+import { ArrowRight, BarChart3, Bell, Check, ClipboardList, PackagePlus, ReceiptText, ScanLine, Shapes, SlidersHorizontal, UsersRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
 import { usePacaData } from '../context/PacaDataContext'
@@ -38,7 +38,9 @@ export default function GettingStartedPage() {
   const progress = useBusinessProgress()
   const { hasPurchase, hasCustomer, hasSale, hasFollowUp } = progress
   const hasInventory = hasPurchase && progress.hasInventory
+  const hasProduct = (data.products ?? []).length > 0
   const steps = [
+    ...(data.businessProfile?.tracksVariants ? [{ icon: Shapes, title: 'Crea tu primer producto', description: 'Ponle nombre, precio y sus variantes, como tallas o colores. Después compras y vendes cada variante por separado.', to: '/productos', action: hasProduct ? 'Ver mis productos' : 'Crear mi primer producto', complete: hasProduct }] : []),
     { icon: PackagePlus, title: `Registra una ${terms.purchaseSingularLower}`, description: `Cuánto invertiste, transporte, otros gastos y qué recibiste. Al guardarla se calcula el costo y se suma al inventario.`, to: '/pacas/nueva', action: hasPurchase ? `Registrar otra ${terms.purchaseSingularLower}` : `Registrar mi primera ${terms.purchaseSingularLower}`, complete: hasPurchase },
     { icon: ScanLine, title: 'Revisa inventario y precios', description: 'Qué tienes disponible por categoría y su precio sugerido. Se actualiza con cada compra, venta o daño.', to: '/inventario', action: 'Ver mi inventario', complete: hasInventory },
     { icon: UsersRound, title: 'Agrega a tus clientes', description: 'Guarda sus datos una vez para ver su historial y lo que te deben. Útil si vendes por encargo, apartado o con abonos.', to: '/clientes/nuevo', action: hasCustomer ? 'Agregar otro cliente' : 'Crear mi primer cliente', complete: hasCustomer },

@@ -16,7 +16,7 @@ import { getBusinessTerms } from '../utils/businessProfile'
 import { closeKeyboardOnEnter } from '../utils/touch'
 import { formatCurrency } from '../utils/currency'
 import { summarizePriceLines } from '../utils/pricing'
-import { Card, Field, MoneyField, QuantityStepper, Segmented, StickySubmit, SummaryRow } from '../components/sales/SaleFormParts'
+import { Card, Field, MoneyField, QuantityStepper, ModeChoice, Segmented, StickySubmit, SummaryRow } from '../components/sales/SaleFormParts'
 import { friendlyErrorMessage } from '../utils/errorMessages'
 
 const blankLine = (unitPrice = '') => ({ id: crypto.randomUUID(), quantity: 1, unitPrice })
@@ -223,7 +223,7 @@ export default function EditSalePage() {
                   return (
                     <article key={item.id} className={`space-y-3 ${calculatedItems.length > 1 ? 'rounded-3xl bg-cs-sunken/60 p-3 sm:p-4' : ''}`}>
                       {calculatedItems.length > 1 && <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-extrabold">Artículo {index + 1}</h3><button type="button" onClick={() => removeItem(item.id)} className="summary-card grid size-11 place-items-center rounded-full text-cs-danger hover:bg-cs-danger-soft" aria-label={`Quitar artículo ${index + 1}`}><Trash2 aria-hidden="true" size={18} /></button></div>}
-                      {categories.length > 0 && products.length > 0 && <Segmented label={`Tipo del artículo ${index + 1}`} options={[{ id: 'batch', label: 'Por lote', icon: Boxes }, { id: 'product', label: 'Por producto', icon: Shapes }]} value={isProduct ? 'product' : 'batch'} onChange={(value) => value !== (isProduct ? 'product' : 'batch') && updateItem(item.id, 'kind', value)} />}
+                      {categories.length > 0 && products.length > 0 && <ModeChoice compact label={`Tipo del artículo ${index + 1}`} options={[{ id: 'batch', label: 'Por lote', icon: Boxes, hint: 'De una compra por lote' }, { id: 'product', label: 'Por producto', icon: Shapes, hint: 'Un producto con su variante' }]} value={isProduct ? 'product' : 'batch'} onChange={(value) => value !== (isProduct ? 'product' : 'batch') && updateItem(item.id, 'kind', value)} />}
                       {isProduct ? <ProductSaleFields item={item} itemIndex={index} products={products} onChange={(field, value) => updateItem(item.id, field, value)} fieldProps={fieldProps} textFor={textFor} /> : <div className="grid gap-3 sm:grid-cols-2">
                         <Field label="Categoría"><select className="auth-input" value={item.categoryId} onChange={(event) => updateItem(item.id, 'categoryId', event.target.value)}>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
                         <Field label={`${terms.purchaseSingular} de origen`} error={textFor(`items[${index}].baleInventoryId`)}><select {...fieldProps(`items[${index}].baleInventoryId`)} className="auth-input" required value={item.baleInventoryId} onChange={(event) => updateItem(item.id, 'baleInventoryId', event.target.value)}><option value="">Selecciona {terms.purchaseSingularLower}</option>{options.map((inventory) => <option key={inventory.id} value={inventory.id}>{inventory.baleCode} · {inventory.availablePieces + (originalQuantityByInventory.get(inventory.id) ?? 0)} disponibles</option>)}</select></Field>

@@ -27,6 +27,34 @@ export function Segmented({ label, options, value, onChange }) {
   )
 }
 
+// Elección entre modos (lote o producto) como tarjetas con círculo de radio,
+// para que se lea como "elige uno" y no como pestañas.
+export function ModeChoice({ label, title, options, value, onChange, compact = false }) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className={title ? 'mb-2 px-1 text-[15px] font-extrabold text-cs-ink' : 'sr-only'}>{title || label}</legend>
+      <div role="radiogroup" aria-label={label} className="grid gap-2 sm:grid-cols-2">
+        {options.map((option) => {
+          const Icon = option.icon
+          const selected = option.id === value
+          return (
+            <button key={option.id} type="button" role="radio" aria-checked={selected} onClick={() => onChange(option.id)}
+              className={`flex min-h-12 w-full items-start gap-3 rounded-2xl border-2 bg-cs-surface text-left text-cs-ink transition-colors ${compact ? 'px-3 py-2.5' : 'px-4 py-3'} ${selected ? 'border-cs-accent bg-cs-accent-soft' : 'border-cs-line-strong/60 hover:border-cs-accent'}`}>
+              <span aria-hidden="true" className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 ${selected ? 'border-cs-accent' : 'border-cs-muted/60'}`}>
+                {selected && <span className="size-2.5 rounded-full bg-cs-accent" />}
+              </span>
+              <span className="min-w-0">
+                <span className="flex items-center gap-1.5 text-[15px] font-extrabold leading-5">{Icon && <Icon aria-hidden="true" size={17} className={selected ? 'text-cs-accent' : 'text-cs-ink'} />}{option.label}</span>
+                {option.hint && <span className="mt-0.5 block text-[13px] font-medium leading-5 text-cs-ink/75">{option.hint}</span>}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </fieldset>
+  )
+}
+
 // `error` muestra el mensaje junto al campo que lo causó (ver useFieldError).
 export function Field({ label, error, children }) {
   return <label className="block text-[13px] font-semibold text-cs-muted"><span className="mb-1.5 block">{label}</span>{children}{error && <span className="mt-1.5 block text-[13px] font-semibold text-cs-danger">{error}</span>}</label>

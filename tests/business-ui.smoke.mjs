@@ -716,7 +716,7 @@ try {
   await shot('productos-lista')
 
   await page.goto(origin + '/pacas/nueva')
-  await page.getByRole('button', { name: 'Por producto', exact: true }).click()
+  await page.getByRole('radio', { name: /^Por producto/ }).click()
   await page.getByPlaceholder('Buscar producto por nombre o código').fill('tenis')
   await page.getByRole('button', { name: /Tenis deportivo/ }).click()
   await page.getByLabel('Misma cantidad').fill('2')
@@ -736,7 +736,7 @@ try {
 
   // Venta por producto: elige producto y variante, propone su precio y envía la variante.
   await page.goto(origin + '/ventas/nueva')
-  await page.getByRole('button', { name: 'Por producto', exact: true }).first().click()
+  await page.getByRole('radio', { name: /^Por producto/ }).first().click()
   await page.getByRole('combobox', { name: 'Producto' }).selectOption({ label: 'Tenis deportivo · 8 disponibles' })
   await page.getByRole('combobox', { name: 'Variante' }).selectOption({ label: '38 · Blanco · 2 disponibles' })
   assert.equal(await page.getByLabel(/^Precio por/).first().inputValue(), '900')
