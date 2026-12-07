@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { getSupabaseClient, isAdminPortal, isSupabaseConfigured } from '../lib/supabaseClient'
 import { disableDevicePush, readPushBinding } from '../lib/devicePush'
+import { getApi, isApiConfigured } from '../lib/api'
+import { acceptLegal, fetchAccount } from '../lib/apiResources'
+import { clearDrafts } from '../lib/formDrafts'
 import { isAdminSessionStale } from '../utils/adminSession'
 import { LEGAL_TERMS_VERSION, PRIVACY_VERSION } from '../legal/legalContent'
 import { friendlyErrorMessage } from '../utils/errorMessages'
@@ -36,6 +39,13 @@ function usernameToEmail(username) {
 }
 
 async function fetchProfile(userId) {
+  if (isApiConfigured) {
+    try {
+      return { data: await fetchAccount(await getApi()), error: null }
+    } catch (error) {
+      return error.status === 404 ? { data: null, error: null } : { data: null, error }
+    }
+  }
   const client = getSupabaseClient()
   const withRole = await client
     .from('profiles')
@@ -63,6 +73,9 @@ export function AuthProvider({ children }) {
   const [isProfileLoading, setIsProfileLoading] = useState(false)
   const [profileError, setProfileError] = useState('')
   const inactivityTimerRef = useRef(null)
+  const verifiedUserId = useRef(null)
+
+  useEffect(() => { verifiedUserId.current = profile?.id ?? null }, [profile])
 
   const loadProfile = useCallback(async (userId) => {
     if (!userId) {
@@ -177,13 +190,21 @@ export function AuthProvider({ children }) {
       return undefined
     }
 
+    // Supabase entrega otra sesión al renovar el token y cada vez que se vuelve
+    // a la app. Si ya verificamos a este usuario, se comprueba en segundo plano:
+    // mostrar "Verificando…" desmontaría la pantalla y borraría lo escrito.
+    const isVerified = verifiedUserId.current === session.user.id
     let cancelled = false
-    setIsProfileLoading(true)
-    setProfileError('')
+    if (!isVerified) {
+      setIsProfileLoading(true)
+      setProfileError('')
+    }
 
     fetchProfile(session.user.id)
       .then(({ data, error }) => {
         if (cancelled) return
+        // Sin señal se conserva el perfil; la base sigue validando cada acción.
+        if (error && isVerified) return
         if (error) {
           setProfile(null)
           setProfileError(friendlyErrorMessage(error, 'No pudimos cargar tu cuenta. Intenta de nuevo.'))
@@ -239,6 +260,11 @@ export function AuthProvider({ children }) {
         throw error
       },
       async acceptLegalTerms() {
+        if (isApiConfigured) {
+          const account = await acceptLegal(await getApi(), { termsVersion: LEGAL_TERMS_VERSION, privacyVersion: PRIVACY_VERSION })
+          setProfile(account)
+          return account
+        }
         const { data, error } = await getSupabaseClient()
           .rpc('accept_legal_terms', {
             p_terms_version: LEGAL_TERMS_VERSION,
@@ -253,6 +279,7 @@ export function AuthProvider({ children }) {
         await disableDevicePush(getSupabaseClient()).catch(() => {})
         const { error } = await getSupabaseClient().auth.signOut()
         if (error) throw error
+        clearDrafts(session?.user?.id)
       },
     }),
     [commercialNotices, isLoading, isProfileLoading, loadProfile, profile, profileError, session],

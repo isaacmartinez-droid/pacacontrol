@@ -18,7 +18,7 @@ function getBottomItems(purchasePlural) {
         label: 'Más',
         to: '/mas',
         icon: Grid2X2,
-        matches: ['/mas', '/clientes', '/ajustes', '/preferencias', '/alertas', '/inventario', '/gastos', '/caja', '/historial', '/productos-danados', '/reportes', '/primeros-pasos'],
+        matches: ['/mas', '/clientes', '/ajustes', '/preferencias', '/alertas', '/inventario', '/gastos', '/caja', '/historial', '/productos-danados', '/productos', '/reportes', '/primeros-pasos'],
       },
     ],
   }
@@ -47,7 +47,7 @@ function BottomNavigation() {
   const { left, right } = getBottomItems(getBusinessTerms(data.businessProfile).purchasePlural)
 
   // En los formularios (venta, compra, cliente) y sus ediciones la pantalla tiene su propia barra fija con el total y el botón de registrar.
-  if (/^\/(ventas|pacas|clientes)\/(nueva|nuevo|[^/]+\/editar)$/.test(pathname)) return null
+  if (/^\/(ventas|pacas|clientes)\/(nueva|nuevo|[^/]+\/editar)$/.test(pathname) || /^\/productos\/[^/]+$/.test(pathname)) return null
 
   return (
     <nav aria-label="Navegación principal" className="bottom-navigation fixed inset-x-3 z-50 lg:hidden">

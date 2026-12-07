@@ -4,19 +4,20 @@ import { Link } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
 import CustomerFormFields from '../components/customers/CustomerFormFields'
 import { Card, StickySubmit } from '../components/sales/SaleFormParts'
-import { usePacaData } from '../context/PacaDataContext'
+import { useSaveCustomer } from '../hooks/useCustomers'
+import { useFieldError } from '../hooks/useFieldError'
 import { friendlyErrorMessage } from '../utils/errorMessages'
 
 function NewCustomerPage() {
-  const { createCustomer } = usePacaData()
+  const { createCustomer } = useSaveCustomer()
   const [form, setForm] = useState({ name: '', phone: '', isPriority: false })
   const [createdCustomer, setCreatedCustomer] = useState(null)
-  const [formError, setFormError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+  const formError = useFieldError({ paused: isSaving })
 
   function updateForm(field, value) {
     setForm((current) => ({ ...current, [field]: value }))
-    setFormError('')
+    formError.clear()
   }
 
   async function handleSubmit(event) {
@@ -24,18 +25,18 @@ function NewCustomerPage() {
     const name = form.name.trim()
 
     if (!name) {
-      setFormError('Escribe el nombre del cliente.')
+      formError.fail('Escribe el nombre del cliente.', 'name')
       return
     }
 
     setIsSaving(true)
-    setFormError('')
+    formError.clear()
 
     try {
       const customer = await createCustomer({ ...form, name })
       setCreatedCustomer(customer)
     } catch (error) {
-      setFormError(friendlyErrorMessage(error, 'No fue posible registrar el cliente.'))
+      formError.fail(friendlyErrorMessage(error, 'No fue posible registrar el cliente.'), error.field)
     } finally {
       setIsSaving(false)
     }
@@ -55,9 +56,9 @@ function NewCustomerPage() {
         ) : (
           <form className="mx-auto max-w-xl space-y-4" onSubmit={handleSubmit}>
             <Card title="¿Quién es?">
-              <CustomerFormFields form={form} onChange={updateForm} />
+              <CustomerFormFields form={form} onChange={updateForm} fieldProps={formError.fieldProps} />
             </Card>
-            {formError && <p role="alert" className="rounded-2xl bg-cs-danger-soft p-3 text-sm font-semibold text-cs-danger">{formError}</p>}
+            {formError.message && <p role="alert" className="rounded-2xl bg-cs-danger-soft p-3 text-sm font-semibold text-cs-danger">{formError.message}</p>}
             <StickySubmit totalLabel="Cliente" total={form.name.trim() ? <span className="line-clamp-2 max-w-[11rem] break-words text-[15px] leading-5">{form.name.trim()}</span> : '—'}>
               <button type="submit" disabled={isSaving} className="auth-primary ml-auto inline-flex min-h-[3.25rem] flex-1 items-center whitespace-nowrap justify-center gap-2 rounded-2xl bg-cs-accent px-5 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover disabled:opacity-60 lg:w-full">
                 {isSaving ? <LoaderCircle aria-hidden="true" className="animate-spin" size={18} /> : <UserPlus aria-hidden="true" size={18} />}{isSaving ? 'Guardando…' : 'Registrar cliente'}

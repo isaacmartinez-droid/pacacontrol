@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { Plus, Search, SlidersHorizontal } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
+import LoadMore from '../components/common/LoadMore'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import OrderCard from '../components/sales/OrderCard'
 import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms } from '../utils/businessProfile'
-import { getBaleSales } from '../utils/baleFinancials'
+import { useSaleActions } from '../hooks/useSaleActions'
+import { useSalesData } from '../hooks/useSalesData'
 import { friendlyErrorMessage } from '../utils/errorMessages'
 
 // Filtros por lo que el vendedor necesita hacer con cada pedido.
@@ -19,7 +22,8 @@ const statusFilters = [
 const normalize = (value = '') => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 function SalesPage() {
-  const { data, updateSaleDeliveryStatus, completeSalePayment } = usePacaData()
+  const { data } = usePacaData()
+  const { setDeliveryStatus, payBalance } = useSaleActions()
   const terms = getBusinessTerms(data.businessProfile)
   const [searchParams, setSearchParams] = useSearchParams()
   const [query, setQuery] = useState('')
@@ -27,14 +31,13 @@ function SalesPage() {
   const showArchived = searchParams.get('archivo') === '1'
   const baleId = searchParams.get('paca')
   const statusId = statusFilters.some((filter) => filter.id === searchParams.get('estado')) ? searchParams.get('estado') : 'todos'
-  const selectedBale = data.bales.find((bale) => bale.id === baleId)
-  const scopedSales = baleId ? getBaleSales(data.sales, baleId) : data.sales
-  const baseSales = scopedSales.filter((sale) => Boolean(sale.isArchived) === showArchived)
+  const list = useSalesData({ baleId, archived: showArchived, selectedId })
+  const { bales, sales: baseSales, selectedSale } = list
+  const selectedBale = bales.find((bale) => bale.id === baleId)
   const statusFilter = statusFilters.find((filter) => filter.id === statusId)
   const visibleSales = baseSales
     .filter(statusFilter.match)
     .filter((sale) => !query.trim() || normalize(sale.customerName).includes(normalize(query.trim())))
-  const selectedSale = selectedId ? scopedSales.find((sale) => sale.id === selectedId) : null
   const salesPath = (archived = false) => {
     const params = new URLSearchParams()
     if (baleId) params.set('paca', baleId)
@@ -55,11 +58,13 @@ function SalesPage() {
     setSearchParams(params, { replace: true })
   }
 
+  const saleById = (saleId) => orderedSales.find((sale) => sale.id === saleId)
+
   async function handleAdvanceStatus(saleId, deliveryStatus) {
     setUpdatingSaleId(saleId)
     setStatusError('')
     try {
-      await updateSaleDeliveryStatus(saleId, deliveryStatus)
+      await setDeliveryStatus(saleById(saleId), deliveryStatus)
     } catch (error) {
       setStatusError(friendlyErrorMessage(error, 'No fue posible actualizar el estado del pedido.'))
     } finally {
@@ -70,7 +75,7 @@ function SalesPage() {
   async function handleConfirmPayment(saleId, paymentMethod) {
     setUpdatingSaleId(saleId)
     setStatusError('')
-    try { await completeSalePayment(saleId, paymentMethod) }
+    try { await payBalance(saleById(saleId), paymentMethod) }
     catch (error) { setStatusError(friendlyErrorMessage(error, 'No fue posible actualizar el pago.')) }
     finally { setUpdatingSaleId('') }
   }
@@ -113,7 +118,7 @@ function SalesPage() {
               params.delete('venta')
               if (event.target.value) params.set('paca', event.target.value)
               else params.delete('paca')
-              const bale = data.bales.find((item) => item.id === event.target.value)
+              const bale = bales.find((item) => item.id === event.target.value)
               if (bale) {
                 if (bale.isArchived) params.set('archivo', '1')
                 else params.delete('archivo')
@@ -122,7 +127,7 @@ function SalesPage() {
             }}>
               <option value="">Todas las {terms.purchasePluralLower}</option>
               {baleId && !selectedBale && <option value={baleId}>Registro no disponible</option>}
-              {data.bales.map((bale) => <option key={bale.id} value={bale.id}>{bale.code}{bale.isArchived ? ' · en archivo' : ''}</option>)}
+              {bales.map((bale) => <option key={bale.id} value={bale.id}>{bale.code}{bale.isArchived ? ' · en archivo' : ''}</option>)}
             </select>
           </label>
           <nav className="grid grid-cols-2 rounded-full bg-cs-sunken p-1" aria-label="Archivo de pedidos">
@@ -135,8 +140,9 @@ function SalesPage() {
           <h2 id="sales-list-title" className="mb-3 text-[17px] font-bold">{listTitle}</h2>
           {selectedSale && <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-cs-accent-soft p-4 text-sm font-semibold text-cs-on-accent-soft"><span>El pedido seleccionado aparece primero.</span><Link to={salesPath(showArchived)} className="font-bold underline underline-offset-2">Quitar selección</Link></div>}
           {statusError && <p role="alert" className="mb-3 rounded-2xl bg-cs-danger-soft px-4 py-3 text-sm font-semibold text-cs-danger">{statusError}</p>}
-          {selectedId && !selectedSale && <p className="mb-3 rounded-2xl bg-cs-surface p-4 text-sm text-cs-muted shadow-cs-card">El pedido seleccionado ya no está disponible. Estos son los demás pedidos.</p>}
-          {!orderedSales.length ? (
+          {selectedId && !selectedSale && !list.isSelectedLoading && !list.error && <p className="mb-3 rounded-2xl bg-cs-surface p-4 text-sm text-cs-muted shadow-cs-card">El pedido seleccionado ya no está disponible. Estos son los demás pedidos.</p>}
+          {(list.isLoading || list.error) && <LoadNotice error={list.error} onRetry={list.refetch} label="Cargando pedidos…" />}
+          {list.isLoading || list.error ? null : !orderedSales.length ? (
             <p className="rounded-3xl bg-cs-surface p-5 text-[15px] font-semibold text-cs-muted shadow-cs-card">
               {query.trim() ? `Ningún pedido coincide con "${query.trim()}".` : statusId !== 'todos' ? `No hay pedidos ${statusFilter.label.toLowerCase()}.` : 'No hay pedidos en esta sección.'}
             </p>
@@ -147,6 +153,7 @@ function SalesPage() {
               ))}
             </div>
           )}
+          <LoadMore list={list} label="Cargar más pedidos" />
         </section>
       </div>
     </div>

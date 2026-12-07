@@ -1,13 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronDown, CircleCheck, LoaderCircle, Plus, Trash2 } from 'lucide-react'
+import { Boxes, ChevronDown, CircleCheck, LoaderCircle, Plus, Shapes, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import DraftNotice from '../components/common/DraftNotice'
 import PageHeader from '../components/common/PageHeader'
-import { Card, Field, MoneyField, StickySubmit, SummaryRow } from '../components/sales/SaleFormParts'
+import { Card, Field, MoneyField, Segmented, StickySubmit, SummaryRow } from '../components/sales/SaleFormParts'
+import ProductPurchaseForm from '../components/purchases/ProductPurchaseForm'
 import { formatCurrency } from '../utils/currency'
 import { usePacaData } from '../context/PacaDataContext'
-import { recordedCategories } from '../utils/recordedPreferences'
+import { isApiConfigured } from '../lib/api'
 import { getBusinessDateKey } from '../utils/dashboardFinancials'
 import { getBusinessTerms } from '../utils/businessProfile'
+import { closeKeyboardOnEnter } from '../utils/touch'
+import { useFieldError } from '../hooks/useFieldError'
+import { useFormDraft, useSavedDraft } from '../hooks/useFormDraft'
+import { usePurchaseForm } from '../hooks/usePurchases'
+import { isPurchaseDraft, purchaseHasContent } from '../lib/formDrafts'
 import {
   calculateBaseRecommendedPrice,
   calculateRecommendedPrice,
@@ -37,14 +44,24 @@ const initialForm = (settings = {}) => ({
 })
 
 function NewBalePage() {
-  const { data, createBale, isLoading } = usePacaData()
-  const [form, setForm] = useState(() => initialForm(data.settings))
-  const [settingsApplied, setSettingsApplied] = useState(false)
-  const [formError, setFormError] = useState('')
+  const { data } = usePacaData()
+  const source = usePurchaseForm()
+  const { isLoading } = source
+  const savedDraft = useSavedDraft('purchase', isPurchaseDraft)
+  const [form, setForm] = useState(() => ({ ...initialForm(data.settings), ...savedDraft?.form }))
+  const [settingsApplied, setSettingsApplied] = useState(Boolean(savedDraft))
   const [registeredBale, setRegisteredBale] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
   const [showPurchaseExtras, setShowPurchaseExtras] = useState(false)
   const terms = getBusinessTerms(data.businessProfile)
+  // Lote o por producto: sin preselección cuando el negocio trabaja de las dos formas.
+  const inventoryMode = data.businessProfile?.inventoryMode
+  const [purchaseMode, setPurchaseMode] = useState(null)
+  // Con la API en Go aún no hay compras por producto: solo lote.
+  const effectiveMode = isApiConfigured ? 'batch' : purchaseMode ?? (inventoryMode === 'units' ? 'units' : inventoryMode === 'both' ? null : 'batch')
+  const { message: formError, fail, clear, fieldProps, textFor } = useFieldError({ paused: isSaving })
+  const setFormError = (text, field) => text ? fail(text, field) : clear()
+  const draft = useFormDraft('purchase', savedDraft, { form, hasContent: purchaseHasContent(form), paused: isSaving || Boolean(registeredBale) })
 
   useEffect(() => {
     if (!isLoading && !settingsApplied) {
@@ -75,7 +92,7 @@ function NewBalePage() {
 
   const recommendationFor = (entry) => {
     if (!entry.priceLevel) return 0
-    const category = data.categories.find((item) => clean(item.name).toLocaleLowerCase('es') === clean(entry.name).toLocaleLowerCase('es'))
+    const category = source.categories.find((item) => clean(item.name).toLocaleLowerCase('es') === clean(entry.name).toLocaleLowerCase('es'))
     return calculateRecommendedPrice({
       unitCost: totals.costPerPiece,
       targetProfit: totals.targetProfitAmount,
@@ -123,37 +140,50 @@ function NewBalePage() {
     otherExpenseItems: current.otherExpenseItems.filter((item) => item.id !== id),
   }))
 
+  function startNewPurchase() {
+    draft.clear()
+    setRegisteredBale(null)
+    setFormError('')
+    setForm(initialForm(data.settings))
+    window.scrollTo(0, 0)
+  }
+
+  // Con la API, un envío sin confirmar se repite igual antes de editar nada.
+  const isLocked = source.canResend && draft.notice === 'uncertain' && Boolean(draft.getPendingRequest())
+
   async function submit(event) {
     event.preventDefault()
+    if (isLocked) return send(null, draft.getPendingRequest())
     const purchaseCost = Number(form.purchaseCost) || 0
     const targetProfitAmount = Number(form.targetProfitAmount) || 0
-    if (!form.purchaseDate || purchaseCost <= 0) return setFormError('Selecciona la fecha e ingresa el costo de compra.')
-    if (targetProfitAmount < 0) return setFormError('La ganancia deseada no puede ser negativa.')
+    if (!form.purchaseDate || purchaseCost <= 0) return setFormError('Selecciona la fecha e ingresa el costo de compra.', form.purchaseDate ? 'purchaseCost' : 'purchaseDate')
+    if (targetProfitAmount < 0) return setFormError('La ganancia deseada no puede ser negativa.', 'targetProfitAmount')
 
     const otherExpenseItems = []
-    for (const item of form.otherExpenseItems) {
+    for (const [index, item] of form.otherExpenseItems.entries()) {
       const concept = clean(item.concept)
       const amount = Number(item.amount)
       if (!concept || concept.length > 160 || !Number.isFinite(amount) || amount <= 0) {
-        return setFormError('Cada otro gasto necesita un concepto y un monto mayor que cero.')
+        return setFormError('Cada otro gasto necesita un concepto y un monto mayor que cero.', `otherExpenseItems[${index}].${concept ? 'amount' : 'concept'}`)
       }
       otherExpenseItems.push({ concept, amount })
     }
 
     const names = new Set()
     const categoryEntries = []
-    for (const entry of form.entries) {
+    for (const [index, entry] of form.entries.entries()) {
+      const at = (field) => `categoryEntries[${index}].${field}`
       const name = clean(entry.name)
       const quantity = Number(entry.quantity) || 0
       const damagedPieces = Number(entry.damagedPieces) || 0
       const damageReason = clean(entry.damageReason)
       const customRecommendedPrice = Number(entry.customRecommendedPrice) || 0
-      if (!name || quantity < 1) return setFormError(`Cada categoría necesita nombre y al menos ${terms.inventoryUnitSingularLower}.`)
-      if (name.length > 80 || names.has(name.toLocaleLowerCase('es'))) return setFormError('No repitas categorías y usa nombres de hasta 80 caracteres.')
-      if (damagedPieces < 0 || damagedPieces > quantity) return setFormError(`Revisa los daños de ${name}.`)
-      if (damagedPieces > 0 && !damageReason) return setFormError(`Escribe por qué no se pueden vender en ${name}.`)
-      if (!entry.priceLevel) return setFormError(`Elige el nivel de precio de ${name}.`)
-      if (entry.priceLevel === 'custom' && customRecommendedPrice <= 0) return setFormError(`Escribe el precio personalizado de ${name}.`)
+      if (!name || quantity < 1) return setFormError(`Cada categoría necesita nombre y al menos ${terms.inventoryUnitSingularLower}.`, at(name ? 'quantity' : 'name'))
+      if (name.length > 80 || names.has(name.toLocaleLowerCase('es'))) return setFormError('No repitas categorías y usa nombres de hasta 80 caracteres.', at('name'))
+      if (damagedPieces < 0 || damagedPieces > quantity) return setFormError(`Revisa los daños de ${name}.`, at('damagedPieces'))
+      if (damagedPieces > 0 && !damageReason) return setFormError(`Escribe por qué no se pueden vender en ${name}.`, at('damageReason'))
+      if (!entry.priceLevel) return setFormError(`Elige el nivel de precio de ${name}.`, at('priceLevel'))
+      if (entry.priceLevel === 'custom' && customRecommendedPrice <= 0) return setFormError(`Escribe el precio personalizado de ${name}.`, at('customRecommendedPrice'))
       names.add(name.toLocaleLowerCase('es'))
       categoryEntries.push({
         name,
@@ -166,44 +196,63 @@ function NewBalePage() {
       })
     }
 
+    const values = {
+      purchaseDate: form.purchaseDate,
+      purchaseCost,
+      transportCost: Number(form.transportCost) || 0,
+      otherExpenseItems,
+      receivedPieces: totals.receivedPieces,
+      targetProfitAmount,
+      categoryEntries,
+    }
+    await send(values, source.createRequest(values))
+  }
+
+  async function send(values, request) {
     setIsSaving(true)
+    setFormError('')
+    draft.markSubmitted(request)
     try {
-      const bale = await createBale({
-        purchaseDate: form.purchaseDate,
-        purchaseCost,
-        transportCost: Number(form.transportCost) || 0,
-        otherExpenseItems,
-        receivedPieces: totals.receivedPieces,
-        targetProfitAmount,
-        categoryEntries,
-      })
-      setRegisteredBale({ ...bale, ...totals, categoryEntries })
+      const bale = await source.submitPurchase(values, request)
+      draft.clear()
+      window.scrollTo(0, 0)
+      setRegisteredBale({ ...bale, ...totals })
     } catch (error) {
-      setFormError(friendlyErrorMessage(error, `No fue posible registrar ${terms.purchaseSingularLower}.`))
+      draft.markFailed(source.isRejected(error))
+      setFormError(friendlyErrorMessage(error, `No fue posible registrar ${terms.purchaseSingularLower}.`), error.field)
     } finally {
       setIsSaving(false)
     }
   }
 
-  if (registeredBale) return <Confirmation bale={registeredBale} terms={terms} onAgain={() => { setRegisteredBale(null); setForm(initialForm(data.settings)); setSettingsApplied(false) }} />
+  if (registeredBale) return <Confirmation bale={registeredBale} terms={terms} onAgain={startNewPurchase} />
 
   return (
     <div className="min-h-full bg-cs-canvas text-cs-ink">
       <PageHeader title={`Registrar ${terms.purchaseSingularLower}`} backTo="/pacas" />
       <div className="page-content pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3 lg:pb-8">
-        <form className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,22rem)] lg:gap-6" onSubmit={submit}>
-          <div className="min-w-0 space-y-4">
+        {!isApiConfigured && <div className="mb-4 max-w-xl">
+          <Segmented label="Tipo de compra" value={effectiveMode} onChange={setPurchaseMode} options={[
+            { id: 'batch', label: 'Lote', icon: Boxes },
+            { id: 'units', label: 'Por producto', icon: Shapes },
+          ]} />
+          {!effectiveMode && <p className="mt-2 px-1 text-[13px] text-cs-muted">Elige cómo registrar esta compra: un lote por categorías o productos con sus variantes.</p>}
+        </div>}
+        {effectiveMode === 'units' && <ProductPurchaseForm terms={terms} />}
+        {effectiveMode === 'batch' && <DraftNotice notice={draft.notice} listPath="/pacas" listLabel={`Ver ${terms.purchasePluralLower}`} onDiscard={startNewPurchase} onResend={isLocked ? () => send(null, draft.getPendingRequest()) : undefined} disabled={isSaving} />}
+        {effectiveMode === 'batch' && <form className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,22rem)] lg:gap-6" onSubmit={submit} onKeyDown={closeKeyboardOnEnter}>
+          <div inert={isLocked || isSaving} className={`min-w-0 space-y-4 ${isLocked ? 'opacity-60' : ''}`}>
             <Card title="¿Cuánto te costó?">
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Fecha de compra"><input type="date" required value={form.purchaseDate} onChange={(event) => update('purchaseDate', event.target.value)} className="auth-input" /></Field>
-                <MoneyField label="Costo de compra" required value={form.purchaseCost} onChange={(value) => update('purchaseCost', value)} />
+                <Field label="Fecha de compra" error={textFor('purchaseDate')}><input {...fieldProps('purchaseDate')} type="date" required value={form.purchaseDate} onChange={(event) => update('purchaseDate', event.target.value)} className="auth-input" /></Field>
+                <MoneyField inputProps={fieldProps('purchaseCost')} error={textFor('purchaseCost')} label="Costo de compra" required value={form.purchaseCost} onChange={(value) => update('purchaseCost', value)} />
               </div>
               {!(showPurchaseExtras || Number(form.transportCost) > 0 || form.otherExpenseItems.length > 0) ? (
                 <button type="button" onClick={() => setShowPurchaseExtras(true)} className="summary-card mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-2xl px-1 text-[13px] font-bold text-cs-accent"><Plus aria-hidden="true" size={15} />Agregar transporte u otros gastos</button>
               ) : (
               <>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <MoneyField label="Transporte" value={form.transportCost} onChange={(value) => update('transportCost', value)} />
+                <MoneyField inputProps={fieldProps('transportCost')} error={textFor('transportCost')} label="Transporte" value={form.transportCost} onChange={(value) => update('transportCost', value)} />
               </div>
               <div className="mt-4 rounded-2xl bg-cs-sunken p-3 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -214,8 +263,8 @@ function NewBalePage() {
                   <div className="mt-3 space-y-3">
                     {form.otherExpenseItems.map((item, index) => (
                       <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_11rem_auto]">
-                        <div className="col-span-2 sm:col-span-1"><Field label={`Concepto de otro gasto ${index + 1}`}><input maxLength="160" value={item.concept} onChange={(event) => updateOtherExpense(item.id, 'concept', event.target.value)} placeholder="Ej. Empaque o carga" className="auth-input" /></Field></div>
-                        <MoneyField label={`Monto de otro gasto ${index + 1}`} required value={item.amount} onChange={(value) => updateOtherExpense(item.id, 'amount', value)} />
+                        <div className="col-span-2 sm:col-span-1"><Field label={`Concepto de otro gasto ${index + 1}`} error={textFor(`otherExpenseItems[${index}].concept`)}><input {...fieldProps(`otherExpenseItems[${index}].concept`)} maxLength="160" value={item.concept} onChange={(event) => updateOtherExpense(item.id, 'concept', event.target.value)} placeholder="Ej. Empaque o carga" className="auth-input" /></Field></div>
+                        <MoneyField inputProps={fieldProps(`otherExpenseItems[${index}].amount`)} error={textFor(`otherExpenseItems[${index}].amount`)} label={`Monto de otro gasto ${index + 1}`} required value={item.amount} onChange={(value) => updateOtherExpense(item.id, 'amount', value)} />
                         <button type="button" onClick={() => removeOtherExpense(item.id)} aria-label={`Quitar otro gasto ${index + 1}`} className="summary-card mb-1 grid size-11 place-items-center rounded-full text-cs-danger hover:bg-cs-danger-soft"><Trash2 aria-hidden="true" size={18} /></button>
                       </div>
                     ))}
@@ -228,25 +277,26 @@ function NewBalePage() {
             </Card>
 
             <Card title="¿Qué compraste?" action={<button type="button" onClick={addEntry} className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-cs-accent-soft px-3.5 text-[13px] font-bold text-cs-on-accent-soft hover:bg-[#c8ebe9]"><Plus aria-hidden="true" size={16} strokeWidth={2.6} />Otra categoría</button>}>
-              <datalist id="categories">{recordedCategories(data).map((category) => <option key={category.id} value={category.name} />)}</datalist>
+              <datalist id="categories">{source.suggestedCategories.map((category) => <option key={category.id} value={category.name} />)}</datalist>
               <div className="space-y-3">
                 {form.entries.map((entry, index) => {
                   const recommendedPrice = recommendationFor(entry)
+                  const at = (field) => `categoryEntries[${index}].${field}`
                   return (
                     <article key={entry.id} className={`space-y-3 ${form.entries.length > 1 ? 'rounded-3xl bg-cs-sunken/60 p-3 sm:p-4' : ''}`}>
                       {form.entries.length > 1 && <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-extrabold">Categoría {index + 1}</h3><button type="button" onClick={() => removeEntry(entry.id)} className="summary-card grid size-11 place-items-center rounded-full text-cs-danger hover:bg-cs-danger-soft" aria-label={`Quitar categoría ${index + 1}`}><Trash2 aria-hidden="true" size={18} /></button></div>}
                       <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-3">
-                        <Field label="Nombre"><input list="categories" placeholder="Ej. Pantalones" value={entry.name} onChange={(event) => updateEntry(entry.id, 'name', event.target.value)} className="auth-input" /></Field>
-                        <Field label={terms.inventoryUnitPlural}><input type="number" min="1" inputMode="numeric" value={entry.quantity} onChange={(event) => updateEntry(entry.id, 'quantity', event.target.value)} className="auth-input text-[17px] font-extrabold" /></Field>
+                        <Field label="Nombre" error={textFor(at('name'))}><input {...fieldProps(at('name'))} list="categories" placeholder="Ej. Pantalones" value={entry.name} onChange={(event) => updateEntry(entry.id, 'name', event.target.value)} className="auth-input" /></Field>
+                        <Field label={terms.inventoryUnitPlural} error={textFor(at('quantity'))}><input {...fieldProps(at('quantity'))} type="number" enterKeyHint="done" min="1" inputMode="numeric" value={entry.quantity} onChange={(event) => updateEntry(entry.id, 'quantity', event.target.value)} className="auth-input text-[17px] font-extrabold" /></Field>
                       </div>
                       {entry.showDamage || Number(entry.damagedPieces) > 0
-                        ? <Field label="No se pueden vender"><input type="number" min="0" inputMode="numeric" max={Number(entry.quantity) || undefined} value={entry.damagedPieces} onChange={(event) => updateEntry(entry.id, 'damagedPieces', event.target.value)} className="auth-input text-[17px] font-extrabold" /></Field>
+                        ? <Field label="No se pueden vender" error={textFor(at('damagedPieces'))}><input {...fieldProps(at('damagedPieces'))} type="number" enterKeyHint="done" min="0" inputMode="numeric" max={Number(entry.quantity) || undefined} value={entry.damagedPieces} onChange={(event) => updateEntry(entry.id, 'damagedPieces', event.target.value)} className="auth-input text-[17px] font-extrabold" /></Field>
                         : <button type="button" onClick={() => updateEntry(entry.id, 'showDamage', true)} className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-2xl px-1 text-[13px] font-bold text-cs-accent"><Plus aria-hidden="true" size={15} />¿Hay {terms.inventoryUnitPluralLower} que no se pueden vender?</button>}
-                      {Number(entry.damagedPieces) > 0 && <Field label="Motivo"><input placeholder="Ej. Manchas, rotas o vencidas" value={entry.damageReason} onChange={(event) => updateEntry(entry.id, 'damageReason', event.target.value)} className="auth-input" /></Field>}
+                      {Number(entry.damagedPieces) > 0 && <Field label="Motivo" error={textFor(at('damageReason'))}><input {...fieldProps(at('damageReason'))} placeholder="Ej. Manchas, rotas o vencidas" value={entry.damageReason} onChange={(event) => updateEntry(entry.id, 'damageReason', event.target.value)} className="auth-input" /></Field>}
                       <div className="grid items-end gap-3 sm:grid-cols-2">
-                        <Field label="Nivel de precio"><select value={entry.priceLevel} onChange={(event) => updateEntry(entry.id, 'priceLevel', event.target.value)} className={`auth-input ${entry.priceLevel ? '' : 'text-cs-muted'}`}><option value="" disabled>Elige…</option>{pricingLevels.map((level) => <option key={level.id} value={level.id}>{level.label}</option>)}</select></Field>
+                        <Field label="Nivel de precio" error={textFor(at('priceLevel'))}><select {...fieldProps(at('priceLevel'))} value={entry.priceLevel} onChange={(event) => updateEntry(entry.id, 'priceLevel', event.target.value)} className={`auth-input ${entry.priceLevel ? '' : 'text-cs-muted'}`}><option value="" disabled>Elige…</option>{pricingLevels.map((level) => <option key={level.id} value={level.id}>{level.label}</option>)}</select></Field>
                         {entry.priceLevel === 'custom'
-                          ? <MoneyField label="Precio recomendado personalizado" required value={entry.customRecommendedPrice} onChange={(value) => updateEntry(entry.id, 'customRecommendedPrice', value)} />
+                          ? <MoneyField inputProps={fieldProps(at('customRecommendedPrice'))} error={textFor(at('customRecommendedPrice'))} label="Precio recomendado personalizado" required value={entry.customRecommendedPrice} onChange={(value) => updateEntry(entry.id, 'customRecommendedPrice', value)} />
                           : <p className="flex min-h-[3.25rem] items-center justify-between gap-3 rounded-2xl bg-cs-accent-soft px-4"><span className="text-[13px] font-semibold text-cs-on-accent-soft">Precio recomendado</span><b className="text-xl tabular-nums text-cs-on-accent-soft">{recommendedPrice ? formatCurrency(recommendedPrice) : '—'}</b></p>}
                       </div>
                       {entry.priceLevel === 'custom' && Number(entry.customRecommendedPrice) > 0 && Number(entry.customRecommendedPrice) < totals.costPerPiece && <p className="rounded-2xl bg-cs-danger-soft p-3 text-sm font-semibold text-cs-danger">Este precio está debajo del costo real y produciría pérdida.</p>}
@@ -257,7 +307,7 @@ function NewBalePage() {
             </Card>
 
             <Card title="¿Cuánto quieres ganar?">
-              <MoneyField label={`Ganancia deseada para ${terms.purchaseSingularLower}`} required value={form.targetProfitAmount} onChange={(value) => update('targetProfitAmount', value)} />
+              <MoneyField inputProps={fieldProps('targetProfitAmount')} error={textFor('targetProfitAmount')} label={`Ganancia deseada para ${terms.purchaseSingularLower}`} required value={form.targetProfitAmount} onChange={(value) => update('targetProfitAmount', value)} />
               {Number(form.purchaseCost) > 0 && (
                 <div className="mt-3 flex flex-wrap gap-2" aria-label="Ganancia rápida">
                   {[30, 50, 100].map((percent) => {
@@ -301,7 +351,7 @@ function NewBalePage() {
               </button>
             </StickySubmit>
           </aside>
-        </form>
+        </form>}
       </div>
     </div>
   )

@@ -1,44 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { History } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import LoadMore from '../components/common/LoadMore'
 import PageHeader from '../components/common/PageHeader'
-import { getSupabaseClient } from '../lib/supabaseClient'
+import { useHistory } from '../hooks/useRecords'
 import { formatCurrency } from '../utils/currency'
 import { formatBusinessDateTime } from '../utils/dates'
 import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms } from '../utils/businessProfile'
-import { friendlyErrorMessage } from '../utils/errorMessages'
 
-const PAGE_SIZE = 20
 export default function HistoryPage() {
   const { data } = usePacaData()
   const terms = getBusinessTerms(data.businessProfile)
   const actionNames = { archived: `En archivo: ${terms.purchaseSingular}`, reactivated: `Reactivación: ${terms.purchaseSingular}`, purchase_corrected: `Corrección: ${terms.purchaseSingular}`, order_corrected: 'Pedido corregido', expense_corrected: 'Gasto corregido' }
-  const [page, setPage] = useState(0)
   const [type, setType] = useState('all')
-  const [rows, setRows] = useState([])
-  const [count, setCount] = useState(0)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    let cancelled = false
-    setLoading(true)
-    setError('')
-    setRows([])
-    async function fetchHistory() {
-      try {
-        let query = getSupabaseClient().from('business_history').select('*', { count: 'exact' })
-        if (type !== 'all') query = query.eq('entity_type', type)
-        const result = await query.order('created_at', { ascending: false }).order('id').range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
-        if (result.error) throw result.error
-        if (!cancelled) { setRows(result.data); setCount(result.count ?? 0) }
-      } catch (failure) { if (!cancelled) setError(friendlyErrorMessage(failure, 'No fue posible cargar el historial.')) }
-      finally { if (!cancelled) setLoading(false) }
-    }
-    fetchHistory()
-    return () => { cancelled = true }
-  }, [page, type])
+  const { rows, isLoading: loading, error, list, pages } = useHistory(type)
 
   const filters = [
     { id: 'all', label: 'Todo' },
@@ -46,7 +22,6 @@ export default function HistoryPage() {
     { id: 'sale', label: 'Pedidos' },
     { id: 'expense', label: 'Gastos' },
   ]
-  const totalPages = Math.max(1, Math.ceil(count / PAGE_SIZE))
 
   return (
     <div className="min-h-full bg-cs-canvas text-cs-ink">
@@ -56,7 +31,7 @@ export default function HistoryPage() {
         <div role="group" aria-label="Mostrar" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
           {filters.map((filter) => {
             const isActive = filter.id === type
-            return <button key={filter.id} type="button" aria-pressed={isActive} onClick={() => { setType(filter.id); setPage(0) }} className={`summary-card inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-bold transition ${isActive ? 'bg-cs-ink text-white' : 'bg-cs-surface text-cs-ink ring-1 ring-cs-line hover:ring-cs-line-strong'}`}>{filter.label}</button>
+            return <button key={filter.id} type="button" aria-pressed={isActive} onClick={() => setType(filter.id)} className={`summary-card inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-bold transition ${isActive ? 'bg-cs-ink text-white' : 'bg-cs-surface text-cs-ink ring-1 ring-cs-line hover:ring-cs-line-strong'}`}>{filter.label}</button>
           })}
         </div>
         {error && <p role="alert" className="rounded-2xl bg-cs-danger-soft p-3 text-sm font-semibold text-cs-danger">{error}</p>}
@@ -85,11 +60,12 @@ export default function HistoryPage() {
           </ul>
         )}
         {!loading && !rows.length && !error && <p className="rounded-3xl bg-cs-surface p-5 text-[15px] text-cs-muted shadow-cs-card">Todavía no hay cambios en esta sección.</p>}
-        {count > PAGE_SIZE && (
+        <LoadMore list={list} label="Cargar más cambios" />
+        {pages && pages.count > pages.pageSize && (
           <div className="flex items-center justify-between gap-3">
-            <button type="button" disabled={page === 0 || loading} onClick={() => setPage(page - 1)} className="summary-card min-h-11 rounded-2xl bg-cs-surface px-4 text-sm font-bold text-cs-ink ring-1 ring-cs-line disabled:opacity-40">Anterior</button>
-            <span className="text-[13px] text-cs-muted">Página {page + 1} de {totalPages}</span>
-            <button type="button" disabled={(page + 1) * PAGE_SIZE >= count || loading} onClick={() => setPage(page + 1)} className="summary-card min-h-11 rounded-2xl bg-cs-surface px-4 text-sm font-bold text-cs-ink ring-1 ring-cs-line disabled:opacity-40">Siguiente</button>
+            <button type="button" disabled={pages.page === 0 || loading} onClick={() => pages.setPage(pages.page - 1)} className="summary-card min-h-11 rounded-2xl bg-cs-surface px-4 text-sm font-bold text-cs-ink ring-1 ring-cs-line disabled:opacity-40">Anterior</button>
+            <span className="text-[13px] text-cs-muted">Página {pages.page + 1} de {Math.max(1, Math.ceil(pages.count / pages.pageSize))}</span>
+            <button type="button" disabled={!pages.hasNext || loading} onClick={() => pages.setPage(pages.page + 1)} className="summary-card min-h-11 rounded-2xl bg-cs-surface px-4 text-sm font-bold text-cs-ink ring-1 ring-cs-line disabled:opacity-40">Siguiente</button>
           </div>
         )}
         <p className="text-xs leading-5 text-cs-muted">El historial empezó con esta versión de la app. Las ventas y {terms.purchasePluralLower} anteriores siguen en sus pantallas.</p>

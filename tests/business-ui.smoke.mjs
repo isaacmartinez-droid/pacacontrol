@@ -26,6 +26,11 @@ const commitments = []
 const history = []
 const cashCounts = []
 const baleOtherExpenseItems = []
+const productRows = []
+const variantRows = []
+let productPurchaseBody
+const unitsBales = []
+const unitsInventory = []
 const extraCategories = [{ category_id: 'unused-blouses', name: 'Blusas' }, { category_id: 'unused-other', name: 'Otros' }]
 const categoryPrices = {}
 let businessSettings = null
@@ -135,7 +140,7 @@ try {
       })
       result = businessProfile
     }
-    else if (table === 'bale_summary') result = bales
+    else if (table === 'bale_summary') result = [...bales, ...unitsBales]
     else if (table === 'inventory_summary') result = [{ category_id: 'category-1', name: 'Pantalones', ...categoryPrices, received_pieces: bales.filter((bale) => !bale.archived_at).reduce((sum, bale) => sum + bale.received_pieces, 0), available_pieces: bales.filter((bale) => !bale.archived_at).reduce((sum, bale) => sum + bale.available_pieces, 0) }, ...extraCategories]
     else if (table === 'business_settings') {
       if (method === 'POST') businessSettings = body
@@ -149,7 +154,7 @@ try {
       if (method === 'PATCH') Object.assign(extraCategories.find((item) => 'eq.' + item.category_id === url.searchParams.get('id')), body)
       result = extraCategories
     }
-    else if (table === 'bale_inventory_pricing') result = bales.map((bale) => ({ id: bale.id + '-inventory', bale_id: bale.id, bale_code: bale.code, category_id: 'category-1', category_name: 'Pantalones', received_quantity: bale.received_pieces, sold_quantity: bale.sold_pieces, damaged_quantity: 0, available_quantity: bale.available_pieces, is_active: !bale.archived_at, bale_archived_at: bale.archived_at, price_level: 'economic', estimated_unit_cost: 57, recommended_unit_price: 100, target_profit_amount: 4000 }))
+    else if (table === 'bale_inventory_pricing') result = [...unitsInventory, ...bales.map((bale) => ({ id: bale.id + '-inventory', bale_id: bale.id, bale_code: bale.code, category_id: 'category-1', category_name: 'Pantalones', received_quantity: bale.received_pieces, sold_quantity: bale.sold_pieces, damaged_quantity: 0, available_quantity: bale.available_pieces, is_active: !bale.archived_at, bale_archived_at: bale.archived_at, price_level: 'economic', estimated_unit_cost: 57, recommended_unit_price: 100, target_profit_amount: 4000 }))]
     else if (table === 'bale_other_expense_items') result = baleOtherExpenseItems
     else if (table === 'customer_summary') result = customers.map((customer) => ({ ...customer, purchases: 1, total_spent: orders.filter((order) => order.customer_id === customer.id).reduce((sum, order) => sum + order.total, 0) }))
     else if (table === 'sales') result = orders.map((order) => ({ ...order, merchandise_total: order.total, estimated_merchandise_cost: order.quantity * 57, additional_payments: [], customer: customers.find((customer) => customer.id === order.customer_id), sale_items: [{ id: order.id + '-item', category_id: 'category-1', quantity: order.quantity, unit_price: 100, reference_unit_cost: 57, recommended_unit_price: 100, category: { id: 'category-1', name: 'Pantalones' }, sale_item_allocations: [{ quantity: order.quantity, inventory: { id: order.baleId + '-inventory', bale: bales.find((bale) => bale.id === order.baleId) } }] }] }))
@@ -203,6 +208,27 @@ try {
         baleOtherExpenseItems.splice(0, baleOtherExpenseItems.length, ...baleOtherExpenseItems.filter((item) => item.bale_id !== bale.id))
         body.p_other_expense_items.forEach((item, sortOrder) => baleOtherExpenseItems.push({ id: 'edited-other-' + sortOrder, bale_id: bale.id, concept: item.concept, amount: item.amount, sort_order: sortOrder }))
       }
+      result = bale
+    } else if (table === 'products') result = productRows
+    else if (table === 'product_variants') result = variantRows
+    else if (table === 'save_product') {
+      const product = { id: 'product-' + productRows.length, owner_id: owner, name: body.p_name, category_id: body.p_category_id, sale_price: body.p_sale_price, attributes: body.p_attributes, archived_at: null }
+      productRows.push(product)
+      body.p_variants.forEach((variant, index) => variantRows.push({ id: product.id + '-v' + index, owner_id: owner, product_id: product.id, value_1: variant.value_1, value_2: variant.value_2, sku: variant.sku, sale_price: variant.sale_price, is_active: true, sort_order: index }))
+      result = product
+    } else if (table === 'register_product_purchase') {
+      productPurchaseBody = body
+      const quantity = body.p_lines.reduce((sum, line) => sum + line.quantity, 0)
+      const bale = { id: 'units-bale', code: 'PAC-0005', owner_id: owner, created_at: soldAt, purchase_mode: 'units',
+        purchase_date: body.p_purchase_date, purchase_cost: body.p_lines.reduce((sum, line) => sum + line.quantity * line.unit_cost, 0),
+        transport_cost: body.p_transport_cost, other_expenses: 0, target_profit_amount: body.p_target_profit_amount,
+        received_pieces: quantity, sold_pieces: 0, damaged_pieces: 0, available_pieces: quantity }
+      unitsBales.push(bale)
+      body.p_lines.forEach((line, index) => {
+        const variant = variantRows.find((row) => row.id === line.product_variant_id)
+        const product = productRows.find((row) => row.id === variant.product_id)
+        unitsInventory.push({ id: 'units-row-' + index, bale_id: bale.id, bale_code: bale.code, category_id: product.category_id, category_name: 'Pantalones', received_quantity: line.quantity, sold_quantity: 0, damaged_quantity: 0, available_quantity: line.quantity, is_active: true, bale_archived_at: null, price_level: 'standard', estimated_unit_cost: line.unit_cost + 10, recommended_unit_price: variant.sale_price ?? product.sale_price, target_profit_amount: 0, purchase_mode: 'units', product_variant_id: variant.id, product_id: product.id, product_name: product.name, variant_value_1: variant.value_1, variant_value_2: variant.value_2, unit_cost: line.unit_cost, landed_unit_cost: line.unit_cost + 10 })
+      })
       result = bale
     } else if (table === 'register_sale_with_items') {
       saleRegistrationBody = body
@@ -652,6 +678,81 @@ try {
   assert.equal(await guest.getByRole('button', { name: /Crear.*cuenta/ }).count(), 0)
   await guest.close()
   console.log('OK: registro publico permanece cerrado aunque existan variables VITE antiguas.')
+
+  // Modo por producto: crear un producto con 2 características y comprarlo por variante.
+  const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+  const shot = async (name) => {
+    if (!process.env.PACA_SHOT_DIR) return
+    const original = page.viewportSize()
+    for (const width of [360, 390, 768, 1366, 1920]) {
+      await page.setViewportSize({ width, height: width < 700 ? 844 : 1000 })
+      await page.waitForTimeout(150)
+      assert.equal(await noOverflow(), true, name + ' sin desborde a ' + width)
+      await page.screenshot({ path: process.env.PACA_SHOT_DIR + '/' + name + '-' + width + '.png', fullPage: true })
+    }
+    await page.setViewportSize(original)
+  }
+  await page.goto(origin + '/productos')
+  await page.getByRole('heading', { name: 'Productos', exact: true }).waitFor()
+  await page.getByText('Aún no tienes productos', { exact: true }).waitFor()
+  await shot('productos-vacio')
+  await page.getByRole('button', { name: /^Nuevo/ }).click()
+  await page.waitForURL('**/productos/nuevo')
+  await page.getByLabel('Nombre', { exact: true }).fill('Tenis deportivo')
+  await page.getByRole('combobox', { name: /^Categoría/ }).selectOption('category-1')
+  await page.getByLabel('Precio de venta').fill('900')
+  await page.getByRole('button', { name: 'Talla', exact: true }).click()
+  await page.getByRole('button', { name: 'Color', exact: true }).click()
+  assert.equal(await page.getByRole('button', { name: 'Material', exact: true }).isDisabled(), true, 'máximo 2 características')
+  await page.getByLabel(/Valores de talla/).fill('38, 39')
+  await page.getByLabel(/Valores de color/).fill('Negro, Blanco')
+  await page.getByText('4 variantes', { exact: true }).waitFor()
+  assert.equal(await noOverflow(), true)
+  await shot('producto-formulario')
+  await page.getByRole('button', { name: 'Guardar producto', exact: true }).click()
+  await page.getByRole('button', { name: /Tenis deportivo/ }).waitFor()
+  assert.equal(variantRows.length, 4)
+  assert.deepEqual(productRows[0].attributes, [{ key: 'size' }, { key: 'color' }])
+  await shot('productos-lista')
+
+  await page.goto(origin + '/pacas/nueva')
+  await page.getByRole('button', { name: 'Por producto', exact: true }).click()
+  await page.getByPlaceholder('Buscar producto por nombre o código').fill('tenis')
+  await page.getByRole('button', { name: /Tenis deportivo/ }).click()
+  await page.getByLabel('Misma cantidad').fill('2')
+  await page.getByLabel('Mismo costo').fill('100')
+  await page.getByRole('button', { name: 'Aplicar a todas', exact: true }).click()
+  await page.getByLabel('Transporte').fill('80')
+  await page.getByText('C$880', { exact: true }).first().waitFor()
+  assert.equal(await noOverflow(), true)
+  await shot('compra-por-producto')
+  await page.locator('form button[type="submit"]').click()
+  await page.getByText('Registro completado', { exact: true }).waitFor()
+  assert.equal(productPurchaseBody.p_lines.length, 4)
+  assert.deepEqual(productPurchaseBody.p_lines[0], { product_variant_id: 'product-0-v0', quantity: 2, unit_cost: 100 })
+  assert.equal(productPurchaseBody.p_transport_cost, 80)
+  assert.deepEqual(errors, [])
+  console.log('OK: crea un producto con talla y color (4 variantes) y registra una compra por producto.')
+
+  // Venta por producto: elige producto y variante, propone su precio y envía la variante.
+  await page.goto(origin + '/ventas/nueva')
+  await page.getByRole('button', { name: 'Por producto', exact: true }).first().click()
+  await page.getByRole('combobox', { name: 'Producto' }).selectOption({ label: 'Tenis deportivo · 8 disponibles' })
+  await page.getByRole('combobox', { name: 'Variante' }).selectOption({ label: '38 · Blanco · 2 disponibles' })
+  assert.equal(await page.getByLabel(/^Precio por/).first().inputValue(), '900')
+  await page.getByText('Sugerido', { exact: false }).first().waitFor()
+  assert.equal(await noOverflow(), true)
+  await shot('venta-por-producto')
+  await page.getByRole('button', { name: 'Registrar pedido', exact: true }).click()
+  await page.getByText('Pedido registrado', { exact: true }).waitFor()
+  assert.deepEqual(saleRegistrationBody.p_items, [{ product_variant_id: 'product-0-v1', price_lines: [{ quantity: 1, unit_price: 900 }] }])
+  // Corregir la compra por producto: no deja bajar de lo vendido.
+  await page.goto(origin + '/pacas/units-bale/editar')
+  await page.getByRole('heading', { name: 'Productos de la compra', exact: true }).waitFor()
+  assert.equal(await page.getByLabel('Cantidad de 38 · Negro').inputValue(), '2')
+  await shot('editar-compra-por-producto')
+  assert.deepEqual(errors, [])
+  console.log('OK: vende por producto y variante con su precio y abre la corrección de la compra por producto.')
 
   await page.goto(origin + '/admin')
   await page.getByRole('heading', { name: 'Esta pantalla no existe', exact: true }).waitFor()

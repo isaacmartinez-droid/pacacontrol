@@ -1,9 +1,11 @@
 import { ChevronRight, Crown, Search, UserPlus, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import EmptyState from '../components/common/EmptyState'
+import LoadMore from '../components/common/LoadMore'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
-import { usePacaData } from '../context/PacaDataContext'
+import { useCustomers } from '../hooks/useCustomers'
 import { formatCurrency } from '../utils/currency'
 
 export function customerInitials(name = '') {
@@ -12,35 +14,24 @@ export function customerInitials(name = '') {
 }
 
 function CustomersPage() {
-  const { data } = usePacaData()
-  const customers = data.customers
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
-  const balanceByCustomer = useMemo(() => data.sales.reduce((balances, sale) => {
-    if (!sale.customerId || sale.balance <= 0) return balances
-    balances.set(sale.customerId, (balances.get(sale.customerId) ?? 0) + sale.balance)
-    return balances
-  }, new Map()), [data.sales])
-  const balanceOf = (customer) => balanceByCustomer.get(customer.id) ?? 0
-  const normalizedSearch = search.trim().toLocaleLowerCase('es')
+  const list = useCustomers({ search, filter })
+  const { customers: filteredCustomers, counts, totalOwed } = list
+  const balanceOf = (customer) => customer.balance ?? 0
   const filters = [
-    { id: 'all', label: 'Todos', match: () => true },
-    { id: 'pending', label: 'Te deben', match: (customer) => balanceOf(customer) > 0 },
-    { id: 'priority', label: 'Prioritarios', match: (customer) => customer.priority },
+    { id: 'all', label: 'Todos', count: counts.all },
+    { id: 'pending', label: 'Te deben', count: counts.pending },
+    { id: 'priority', label: 'Prioritarios', count: counts.priority },
   ]
-  const activeFilter = filters.find((item) => item.id === filter) ?? filters[0]
-  const filteredCustomers = customers
-    .filter((customer) => !normalizedSearch || customer.name.toLocaleLowerCase('es').includes(normalizedSearch) || (customer.phone ?? '').replace(/\s/g, '').includes(normalizedSearch.replace(/\s/g, '')))
-    .filter(activeFilter.match)
-  // Con "Te deben" primero quien más debe.
-  if (filter === 'pending') filteredCustomers.sort((a, b) => balanceOf(b) - balanceOf(a))
-  const totalOwed = customers.reduce((sum, customer) => sum + balanceOf(customer), 0)
+  const isWaiting = list.isLoading || (list.error && !filteredCustomers.length)
 
   return (
     <div className="min-h-full bg-cs-canvas text-cs-ink">
-      <PageHeader title="Clientes" eyebrow={`${customers.length} ${customers.length === 1 ? 'cliente' : 'clientes'}`} />
+      <PageHeader title="Clientes" eyebrow={isWaiting ? undefined : `${counts.all} ${counts.all === 1 ? 'cliente' : 'clientes'}`} />
       <div className="page-content space-y-4 pb-5 pt-3 md:pb-8">
-        {customers.length === 0 ? (
+        {(list.isLoading || list.error) && <LoadNotice error={list.error} onRetry={list.refetch} label="Cargando clientes…" />}
+        {isWaiting ? null : counts.all === 0 ? (
           <div className="max-w-3xl">
             <EmptyState
               icon={Users}
@@ -67,7 +58,7 @@ function CustomersPage() {
                 const isActive = item.id === filter
                 return (
                   <button key={item.id} type="button" aria-pressed={isActive} onClick={() => setFilter(item.id)} className={`summary-card inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-bold transition ${isActive ? 'bg-cs-ink text-white' : 'bg-cs-surface text-cs-ink ring-1 ring-cs-line hover:ring-cs-line-strong'}`}>
-                    {item.label}<span className={`rounded-full px-1.5 text-xs tabular-nums ${isActive ? 'bg-white/20' : 'bg-cs-sunken text-cs-muted'}`}>{customers.filter(item.match).length}</span>
+                    {item.label}<span className={`rounded-full px-1.5 text-xs tabular-nums ${isActive ? 'bg-white/20' : 'bg-cs-sunken text-cs-muted'}`}>{item.count}</span>
                   </button>
                 )
               })}
@@ -82,7 +73,7 @@ function CustomersPage() {
 
             {filteredCustomers.length === 0 ? (
               <div className="rounded-3xl bg-cs-surface p-6 text-center shadow-cs-card">
-                <p className="text-[15px] font-bold">{normalizedSearch ? 'Ningún cliente coincide con la búsqueda.' : filter === 'pending' ? 'Nadie te debe. Todos están al día.' : 'No tienes clientes marcados como prioritarios.'}</p>
+                <p className="text-[15px] font-bold">{search.trim() ? 'Ningún cliente coincide con la búsqueda.' : filter === 'pending' ? 'Nadie te debe. Todos están al día.' : 'No tienes clientes marcados como prioritarios.'}</p>
                 <button type="button" onClick={() => { setSearch(''); setFilter('all') }} className="summary-card mt-2 inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-bold text-cs-accent">Ver todos los clientes</button>
               </div>
             ) : (
@@ -112,6 +103,7 @@ function CustomersPage() {
                 })}
               </ul>
             )}
+            <LoadMore list={list} label="Cargar más clientes" />
           </>
         )}
       </div>

@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { Search, TriangleAlert } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import FitAmount from '../components/common/FitAmount'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import { usePacaData } from '../context/PacaDataContext'
+import { useInventoryData } from '../hooks/useInventoryData'
 import { formatCurrency } from '../utils/currency'
 import { getPricingLevel } from '../utils/pricing'
 import { getBusinessTerms, inventoryQuantityLabel } from '../utils/businessProfile'
@@ -14,19 +16,22 @@ function InventoryPage() {
   const [searchParams] = useSearchParams()
   const selectedId = searchParams.get('categoria')
   const [query, setQuery] = useState('')
+  const { categories, baleInventory, isReady, error, refetch } = useInventoryData()
   const purchaseDateOf = new Map(data.bales.map((bale) => [bale.id, bale.purchaseDate]))
-  const activeInventory = data.baleInventory.filter((inventory) => inventory.isActive !== false && inventory.availablePieces > 0)
+  const activeInventory = baleInventory.filter((inventory) => inventory.isActive !== false && inventory.availablePieces > 0)
   // Una categoría creada sin inventario no trae cantidad: cuenta como 0.
   const available = (category) => Number(category.availablePieces) || 0
-  const totalPieces = data.categories.reduce((total, category) => total + available(category), 0)
+  const totalPieces = categories.reduce((total, category) => total + available(category), 0)
   const suggestedValue = activeInventory.reduce((total, inventory) => total + inventory.availablePieces * (Number(inventory.recommendedUnitPrice) || 0), 0)
   const normalizedQuery = query.trim().toLocaleLowerCase('es')
-  const visibleCategories = data.categories
+  const visibleCategories = categories
     .filter((category) => !selectedId || category.id === selectedId)
     .filter((category) => !normalizedQuery || category.name.toLocaleLowerCase('es').includes(normalizedQuery))
     // Primero lo que hay para vender (más piezas arriba); lo agotado al final.
     .sort((a, b) => available(b) - available(a))
-  const inStockCount = data.categories.filter((category) => available(category) > 0).length
+  const inStockCount = categories.filter((category) => available(category) > 0).length
+
+  if (!isReady) return <div className="min-h-full bg-cs-canvas text-cs-ink"><PageHeader title="Inventario" backTo="/mas" /><div className="page-content py-5"><LoadNotice error={error} onRetry={refetch} label="Cargando inventario…" /></div></div>
 
   return (
     <div className="min-h-full bg-cs-canvas text-cs-ink">
@@ -50,7 +55,7 @@ function InventoryPage() {
             <span className="font-semibold">Mostrando la categoría de la alerta</span>
             <Link to="/inventario" className="summary-card inline-flex min-h-11 items-center rounded-xl px-2 font-bold underline">Ver todas</Link>
           </p>
-        ) : data.categories.length > 5 && (
+        ) : categories.length > 5 && (
           <label className="flex min-h-12 items-center gap-2 rounded-2xl bg-cs-surface px-4 shadow-cs-card focus-within:ring-2 focus-within:ring-cs-focus">
             <Search aria-hidden="true" className="shrink-0 text-cs-muted" size={19} />
             <span className="sr-only">Buscar categoría</span>

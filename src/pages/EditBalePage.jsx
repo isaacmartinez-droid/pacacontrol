@@ -2,9 +2,13 @@ import { useEffect, useState } from 'react'
 import { Archive, CircleAlert, LoaderCircle, Plus, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import EmptyState from '../components/common/EmptyState'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
+import ProductPurchaseForm from '../components/purchases/ProductPurchaseForm'
 import { Card, Field, MoneyField, StickySubmit, SummaryRow } from '../components/sales/SaleFormParts'
 import { usePacaData } from '../context/PacaDataContext'
+import { useFieldError } from '../hooks/useFieldError'
+import { usePurchase, useSavePurchase } from '../hooks/usePurchases'
 import { formatCurrency } from '../utils/currency'
 import { inventoryPricingLevels as pricingLevels } from '../utils/pricing'
 import { getBusinessTerms } from '../utils/businessProfile'
@@ -17,15 +21,15 @@ const blankOtherExpense = (amount = '') => ({ id: crypto.randomUUID(), concept: 
 export default function EditBalePage() {
   const { baleId } = useParams()
   const navigate = useNavigate()
-  const { data, isLoading, updateBale, archiveBale } = usePacaData()
+  const { data } = usePacaData()
+  const { bale, inventory, otherExpenseItems: storedOtherExpenses, isLoading, error, refetch } = usePurchase(baleId, { fresh: true })
+  const { updateBale, archiveBale } = useSavePurchase()
   const terms = getBusinessTerms(data.businessProfile)
-  const bale = data.bales.find((item) => item.id === baleId)
-  const inventory = data.baleInventory.filter((item) => item.baleId === baleId)
-  const storedOtherExpenses = data.baleOtherExpenses.filter((item) => item.baleId === baleId)
   const [form, setForm] = useState(null)
-  const [message, setMessage] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const { message, fail, clear, fieldProps, textFor } = useFieldError({ paused: isSaving })
+  const setMessage = (text, field) => text ? fail(text, field) : clear()
 
   useEffect(() => {
     if (bale && !form) {
@@ -101,11 +105,11 @@ export default function EditBalePage() {
     let otherExpenseItems = null
     if (form.otherExpenseMode === 'detailed') {
       otherExpenseItems = []
-      for (const item of form.otherExpenseItems) {
+      for (const [index, item] of form.otherExpenseItems.entries()) {
         const concept = clean(item.concept)
         const amount = Number(item.amount)
         if (!concept || concept.length > 160 || !Number.isFinite(amount) || amount <= 0) {
-          return setMessage('Cada otro gasto necesita un concepto y un monto mayor que cero.')
+          return setMessage('Cada otro gasto necesita un concepto y un monto mayor que cero.', `otherExpenseItems[${index}].${concept ? 'amount' : 'concept'}`)
         }
         otherExpenseItems.push({ concept, amount })
       }
@@ -119,17 +123,19 @@ export default function EditBalePage() {
       otherExpenseItems,
       inventoryLines: form.inventoryLines.map((line) => ({ ...line, receivedPieces: Number(line.receivedPieces) })),
     }
-    if (!values.purchaseDate || values.purchaseCost <= 0) return setMessage('Revisa la fecha y el costo de compra.')
-    if (values.targetProfitAmount < 0) return setMessage('La ganancia deseada no puede ser negativa.')
-    if (values.inventoryLines.some((line) => !Number.isInteger(line.receivedPieces) || line.receivedPieces < line.minimumPieces)) return setMessage(`Una cantidad no puede quedar por debajo de lo ya vendido o dañado.`)
-    if (values.inventoryLines.some((line) => line.priceLevel === 'custom' && !(Number(line.customRecommendedPrice) > 0))) return setMessage('Escribe el precio personalizado de cada categoría marcada como personalizada.')
+    if (!values.purchaseDate || values.purchaseCost <= 0) return setMessage('Revisa la fecha y el costo de compra.', values.purchaseDate ? 'purchaseCost' : 'purchaseDate')
+    if (values.targetProfitAmount < 0) return setMessage('La ganancia deseada no puede ser negativa.', 'targetProfitAmount')
+    const lowLine = values.inventoryLines.findIndex((line) => !Number.isInteger(line.receivedPieces) || line.receivedPieces < line.minimumPieces)
+    if (lowLine >= 0) return setMessage('Una cantidad no puede quedar por debajo de lo ya vendido o dañado.', `inventoryLines[${lowLine}].receivedPieces`)
+    const unpriced = values.inventoryLines.findIndex((line) => line.priceLevel === 'custom' && !(Number(line.customRecommendedPrice) > 0))
+    if (unpriced >= 0) return setMessage('Escribe el precio personalizado de cada categoría marcada como personalizada.', `inventoryLines[${unpriced}].customRecommendedPrice`)
 
     setIsSaving(true)
     try {
       await updateBale(baleId, values)
       navigate(`/pacas?paca=${encodeURIComponent(baleId)}`, { replace: true })
     } catch (error) {
-      setMessage(friendlyErrorMessage(error, `No fue posible editar la ${terms.purchaseSingularLower}.`))
+      setMessage(friendlyErrorMessage(error, `No fue posible editar la ${terms.purchaseSingularLower}.`), error.field)
     } finally {
       setIsSaving(false)
     }
@@ -152,8 +158,10 @@ export default function EditBalePage() {
     }
   }
 
+  if (error && !form) return <div className="min-h-full bg-cs-canvas"><PageHeader title={`Editar ${terms.purchaseSingularLower}`} backTo="/pacas" /><div className="page-content py-4"><LoadNotice error={error} onRetry={refetch} /></div></div>
+  if (bale?.purchaseMode === 'units') return <div className="min-h-full bg-cs-canvas text-cs-ink"><PageHeader eyebrow={bale.code} title={`Editar ${terms.purchaseSingularLower}`} backTo={`/pacas?paca=${bale.id}`} /><div className="page-content pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3 lg:pb-8">{bale.isArchived ? <EmptyState icon={CircleAlert} title={`${terms.purchaseSingular} en archivo`} description="Reactívala antes de corregirla." /> : <ProductPurchaseForm key={bale.id} terms={terms} bale={bale} inventory={inventory} storedOtherExpenses={storedOtherExpenses} />}</div></div>
   if (!bale && !isLoading) return <div className="min-h-full bg-cs-canvas"><PageHeader title={`${terms.purchaseSingular} no encontrada`} backTo="/pacas" /><div className="page-content py-4"><EmptyState icon={CircleAlert} title="Este registro no está disponible" description="Puede no pertenecer a esta cuenta." /></div></div>
-  if (!form) return <div className="min-h-full bg-cs-canvas"><PageHeader title={`Cargando ${terms.purchaseSingularLower}…`} backTo="/pacas" /></div>
+  if (!form || !bale) return <div className="min-h-full bg-cs-canvas"><PageHeader title={`Cargando ${terms.purchaseSingularLower}…`} backTo="/pacas" /></div>
 
   const detailedTotal = form.otherExpenseItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
   const otherExpensesNow = form.otherExpenseMode === 'detailed' ? detailedTotal : Number(bale.otherExpenses) || 0
@@ -173,9 +181,9 @@ export default function EditBalePage() {
           <div className="min-w-0 space-y-4">
             <Card title="¿Cuánto te costó?">
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Fecha de compra"><input type="date" required value={form.purchaseDate} onChange={(event) => update('purchaseDate', event.target.value)} className="auth-input" /></Field>
-                <MoneyField label="Costo de compra" required value={form.purchaseCost} onChange={(value) => update('purchaseCost', value)} />
-                <MoneyField label="Transporte" value={form.transportCost} onChange={(value) => update('transportCost', value)} />
+                <Field label="Fecha de compra" error={textFor('purchaseDate')}><input {...fieldProps('purchaseDate')} type="date" required value={form.purchaseDate} onChange={(event) => update('purchaseDate', event.target.value)} className="auth-input" /></Field>
+                <MoneyField inputProps={fieldProps('purchaseCost')} error={textFor('purchaseCost')} label="Costo de compra" required value={form.purchaseCost} onChange={(value) => update('purchaseCost', value)} />
+                <MoneyField inputProps={fieldProps('transportCost')} error={textFor('transportCost')} label="Transporte" value={form.transportCost} onChange={(value) => update('transportCost', value)} />
               </div>
               <div className="mt-4 rounded-2xl bg-cs-sunken p-3 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -194,8 +202,8 @@ export default function EditBalePage() {
                   <div className="mt-3 space-y-3">
                     {form.otherExpenseItems.map((item, index) => (
                       <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_11rem_auto]">
-                        <div className="col-span-2 sm:col-span-1"><Field label={`Concepto de otro gasto ${index + 1}`}><input maxLength="160" value={item.concept} onChange={(event) => updateOtherExpense(item.id, 'concept', event.target.value)} placeholder="Ej. Empaque o carga" className="auth-input" /></Field></div>
-                        <MoneyField label={`Monto de otro gasto ${index + 1}`} required value={item.amount} onChange={(value) => updateOtherExpense(item.id, 'amount', value)} />
+                        <div className="col-span-2 sm:col-span-1"><Field label={`Concepto de otro gasto ${index + 1}`} error={textFor(`otherExpenseItems[${index}].concept`)}><input {...fieldProps(`otherExpenseItems[${index}].concept`)} maxLength="160" value={item.concept} onChange={(event) => updateOtherExpense(item.id, 'concept', event.target.value)} placeholder="Ej. Empaque o carga" className="auth-input" /></Field></div>
+                        <MoneyField inputProps={fieldProps(`otherExpenseItems[${index}].amount`)} error={textFor(`otherExpenseItems[${index}].amount`)} label={`Monto de otro gasto ${index + 1}`} required value={item.amount} onChange={(value) => updateOtherExpense(item.id, 'amount', value)} />
                         <button type="button" onClick={() => removeOtherExpense(item.id)} aria-label={`Quitar otro gasto ${index + 1}`} className="summary-card mb-1 grid size-11 place-items-center rounded-full text-cs-danger hover:bg-cs-danger-soft"><Trash2 aria-hidden="true" size={18} /></button>
                       </div>
                     ))}
@@ -208,16 +216,16 @@ export default function EditBalePage() {
             <Card title="¿Qué compraste?">
               <p className="-mt-1 mb-3 text-[13px] leading-5 text-cs-muted">Puedes corregir cantidades y precios. Una cantidad no puede quedar por debajo de lo ya vendido o dañado.</p>
               <div className="space-y-3">
-                {form.inventoryLines.map((line) => (
+                {form.inventoryLines.map((line, index) => (
                   <article key={line.id} className="space-y-3 rounded-3xl bg-cs-sunken/60 p-3 sm:p-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                       <h3 className="text-[15px] font-extrabold">{line.categoryName}</h3>
                       <p className="text-[13px] text-cs-muted">{line.soldPieces} vendidas · {line.damagedPieces} dañadas</p>
                     </div>
                     <div className="grid items-end gap-3 sm:grid-cols-2">
-                      <Field label="Cantidad recibida"><input type="number" inputMode="numeric" min={line.minimumPieces} step="1" value={line.receivedPieces} onChange={(event) => updateInventory(line.id, 'receivedPieces', event.target.value)} className="auth-input text-[17px] font-extrabold" /></Field>
+                      <Field label="Cantidad recibida" error={textFor(`inventoryLines[${index}].receivedPieces`)}><input {...fieldProps(`inventoryLines[${index}].receivedPieces`)} type="number" inputMode="numeric" min={line.minimumPieces} step="1" value={line.receivedPieces} onChange={(event) => updateInventory(line.id, 'receivedPieces', event.target.value)} className="auth-input text-[17px] font-extrabold" /></Field>
                       <Field label="Nivel de precio"><select value={line.priceLevel} onChange={(event) => updateInventory(line.id, 'priceLevel', event.target.value)} className="auth-input">{pricingLevels.map((level) => <option key={level.id} value={level.id}>{level.label}</option>)}</select></Field>
-                      {line.priceLevel === 'custom' && <MoneyField label="Precio personalizado" required value={line.customRecommendedPrice} onChange={(value) => updateInventory(line.id, 'customRecommendedPrice', value)} />}
+                      {line.priceLevel === 'custom' && <MoneyField inputProps={fieldProps(`inventoryLines[${index}].customRecommendedPrice`)} error={textFor(`inventoryLines[${index}].customRecommendedPrice`)} label="Precio personalizado" required value={line.customRecommendedPrice} onChange={(value) => updateInventory(line.id, 'customRecommendedPrice', value)} />}
                     </div>
                     {line.minimumPieces > 0 && <p className="text-[13px] text-cs-muted">Mínimo permitido: <b className="text-cs-ink tabular-nums">{line.minimumPieces}</b></p>}
                   </article>
@@ -226,7 +234,7 @@ export default function EditBalePage() {
             </Card>
 
             <Card title="¿Cuánto quieres ganar?">
-              <MoneyField label={`Ganancia deseada para toda la ${terms.purchaseSingularLower}`} required value={form.targetProfitAmount} onChange={(value) => update('targetProfitAmount', value)} />
+              <MoneyField inputProps={fieldProps('targetProfitAmount')} error={textFor('targetProfitAmount')} label={`Ganancia deseada para toda la ${terms.purchaseSingularLower}`} required value={form.targetProfitAmount} onChange={(value) => update('targetProfitAmount', value)} />
               <div className="mt-4"><Field label="Notas"><textarea rows="3" maxLength="1000" value={form.notes} onChange={(event) => update('notes', event.target.value)} className="auth-input min-h-24 resize-y py-3" /></Field></div>
             </Card>
 

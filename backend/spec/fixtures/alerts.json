@@ -1,0 +1,1759 @@
+{
+  "source": "backend/spec/generate-fixtures.mjs",
+  "cases": [
+    {
+      "name": "tienda vacía",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": []
+    },
+    {
+      "name": "categoría nunca usada",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [
+            {
+              "id": "cat-1",
+              "name": "Camisas",
+              "receivedPieces": 0,
+              "availablePieces": 0
+            }
+          ],
+          "sales": [],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": []
+    },
+    {
+      "name": "stock 11 con límite 10",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [
+            {
+              "id": "cat-1",
+              "name": "Camisas",
+              "receivedPieces": 100,
+              "availablePieces": 11
+            }
+          ],
+          "sales": [],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": []
+    },
+    {
+      "name": "stock 10 con límite 10",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [
+            {
+              "id": "cat-1",
+              "name": "Camisas",
+              "receivedPieces": 100,
+              "availablePieces": 10
+            }
+          ],
+          "sales": [],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": [
+        {
+          "id": "stock:cat-1",
+          "revision": "low",
+          "type": "stock",
+          "priority": 2,
+          "title": "Poco inventario: Camisas",
+          "description": "10 productos disponibles. Revisa si necesitas reponer esta categoría.",
+          "detail": "Límite: 10 productos",
+          "to": "/inventario?categoria=cat-1",
+          "action": "Revisar inventario"
+        }
+      ]
+    },
+    {
+      "name": "stock 1 con límite 10",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [
+            {
+              "id": "cat-1",
+              "name": "Camisas",
+              "receivedPieces": 100,
+              "availablePieces": 1
+            }
+          ],
+          "sales": [],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": [
+        {
+          "id": "stock:cat-1",
+          "revision": "low",
+          "type": "stock",
+          "priority": 2,
+          "title": "Poco inventario: Camisas",
+          "description": "1 producto disponibles. Revisa si necesitas reponer esta categoría.",
+          "detail": "Límite: 10 productos",
+          "to": "/inventario?categoria=cat-1",
+          "action": "Revisar inventario"
+        }
+      ]
+    },
+    {
+      "name": "stock 0 con límite 10",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [
+            {
+              "id": "cat-1",
+              "name": "Camisas",
+              "receivedPieces": 100,
+              "availablePieces": 0
+            }
+          ],
+          "sales": [],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": [
+        {
+          "id": "stock:cat-1",
+          "revision": "empty",
+          "type": "stock",
+          "priority": 0,
+          "title": "Sin existencias: Camisas",
+          "description": "0 productos disponibles. Revisa si necesitas reponer esta categoría.",
+          "detail": "Límite: 10 productos",
+          "to": "/inventario?categoria=cat-1",
+          "action": "Revisar inventario"
+        }
+      ]
+    },
+    {
+      "name": "stock 1 con límite 0",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [
+            {
+              "id": "cat-1",
+              "name": "Camisas",
+              "receivedPieces": 100,
+              "availablePieces": 1
+            }
+          ],
+          "sales": [],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 0,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": []
+    },
+    {
+      "name": "stock 0 con límite 0",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [
+            {
+              "id": "cat-1",
+              "name": "Camisas",
+              "receivedPieces": 100,
+              "availablePieces": 0
+            }
+          ],
+          "sales": [],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 0,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": [
+        {
+          "id": "stock:cat-1",
+          "revision": "empty",
+          "type": "stock",
+          "priority": 0,
+          "title": "Sin existencias: Camisas",
+          "description": "0 productos disponibles. Revisa si necesitas reponer esta categoría.",
+          "detail": "Límite: 0 productos",
+          "to": "/inventario?categoria=cat-1",
+          "action": "Revisar inventario"
+        }
+      ]
+    },
+    {
+      "name": "entrega un milisegundo antes de 24 h",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "paid",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "0.00",
+              "isArchived": false
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T17:59:59.999Z"
+      },
+      "expected": []
+    },
+    {
+      "name": "entrega a las 24 h exactas",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "paid",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "0.00",
+              "isArchived": false
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": [
+        {
+          "id": "delivery:sale-1",
+          "revision": "pending",
+          "type": "delivery",
+          "priority": 1,
+          "title": "Revisar entrega: Cliente de prueba",
+          "description": "El pedido ya está pagado, pero sigue pendiente de preparación o despacho.",
+          "detail": "24 h desde el registro · 6 sept 2026",
+          "to": "/ventas?venta=sale-1",
+          "action": "Revisar pedido"
+        }
+      ]
+    },
+    {
+      "name": "sin aviso de entrega: {\"fulfillmentMethod\":\"pickup\"}",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "pickup",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "paid",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "0.00",
+              "isArchived": false
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": []
+    },
+    {
+      "name": "sin aviso de entrega: {\"deliveryStatus\":\"ready\"}",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "paid",
+              "deliveryStatus": "ready",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "0.00",
+              "isArchived": false
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": []
+    },
+    {
+      "name": "sin aviso de entrega: {\"deliveryStatus\":\"on_the_way\"}",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "paid",
+              "deliveryStatus": "on_the_way",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "0.00",
+              "isArchived": false
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": []
+    },
+    {
+      "name": "sin aviso de entrega: {\"deliveryStatus\":\"delivered\"}",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "paid",
+              "deliveryStatus": "delivered",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "0.00",
+              "isArchived": false
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": []
+    },
+    {
+      "name": "sin aviso de entrega: {\"paymentStatus\":\"pending\"}",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "pending",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "0.00",
+              "isArchived": false
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": []
+    },
+    {
+      "name": "sin aviso de entrega: {\"customerId\":null}",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": null,
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "paid",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "0.00",
+              "isArchived": false
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": []
+    },
+    {
+      "name": "sin aviso de entrega: {\"isArchived\":true}",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "paid",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "0.00",
+              "isArchived": true
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": []
+    },
+    {
+      "name": "sin aviso de entrega: {\"soldAt\":\"2026-09-08T18:00:00Z\"}",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "paid",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-08T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "0.00",
+              "isArchived": false
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": []
+    },
+    {
+      "name": "deuda a las 24 h menos 1 ms",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "partial",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "150.00",
+              "isArchived": false,
+              "lastPaymentAt": "2026-09-06T18:00:00Z"
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T17:59:59.999Z"
+      },
+      "expected": []
+    },
+    {
+      "name": "deuda a las 24 h",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "partial",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "150.00",
+              "isArchived": false,
+              "lastPaymentAt": "2026-09-06T18:00:00Z"
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00.000Z"
+      },
+      "expected": [
+        {
+          "id": "debt:customer-1",
+          "revision": "overdue-0",
+          "type": "debt",
+          "priority": 0,
+          "title": "Cobro pendiente: Cliente de prueba",
+          "description": "Tiene un saldo pendiente de C$150,00.",
+          "detail": "1 pedido pendiente · recordatorio cada 5 horas",
+          "to": "/clientes/customer-1",
+          "action": "Ver historial y cobrar"
+        }
+      ]
+    },
+    {
+      "name": "deuda a las 29 h menos 1 ms",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "partial",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "150.00",
+              "isArchived": false,
+              "lastPaymentAt": "2026-09-06T18:00:00Z"
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T22:59:59.999Z"
+      },
+      "expected": [
+        {
+          "id": "debt:customer-1",
+          "revision": "overdue-0",
+          "type": "debt",
+          "priority": 0,
+          "title": "Cobro pendiente: Cliente de prueba",
+          "description": "Tiene un saldo pendiente de C$150,00.",
+          "detail": "1 pedido pendiente · recordatorio cada 5 horas",
+          "to": "/clientes/customer-1",
+          "action": "Ver historial y cobrar"
+        }
+      ]
+    },
+    {
+      "name": "deuda a las 29 h",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "partial",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "150.00",
+              "isArchived": false,
+              "lastPaymentAt": "2026-09-06T18:00:00Z"
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T23:00:00.000Z"
+      },
+      "expected": [
+        {
+          "id": "debt:customer-1",
+          "revision": "overdue-1",
+          "type": "debt",
+          "priority": 0,
+          "title": "Cobro pendiente: Cliente de prueba",
+          "description": "Tiene un saldo pendiente de C$150,00.",
+          "detail": "1 pedido pendiente · recordatorio cada 5 horas",
+          "to": "/clientes/customer-1",
+          "action": "Ver historial y cobrar"
+        }
+      ]
+    },
+    {
+      "name": "deuda a las 34 h",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "partial",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "150.00",
+              "isArchived": false,
+              "lastPaymentAt": "2026-09-06T18:00:00Z"
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-08T04:00:00.000Z"
+      },
+      "expected": [
+        {
+          "id": "debt:customer-1",
+          "revision": "overdue-2",
+          "type": "debt",
+          "priority": 0,
+          "title": "Cobro pendiente: Cliente de prueba",
+          "description": "Tiene un saldo pendiente de C$150,00.",
+          "detail": "1 pedido pendiente · recordatorio cada 5 horas",
+          "to": "/clientes/customer-1",
+          "action": "Ver historial y cobrar"
+        }
+      ]
+    },
+    {
+      "name": "agrupa deudas por cliente y usa la referencia más antigua",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "partial",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "100.00",
+              "isArchived": false,
+              "lastPaymentAt": "2026-09-06T18:00:00Z"
+            },
+            {
+              "id": "sale-2",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "pending",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "75.00",
+              "isArchived": false,
+              "lastPaymentAt": "2026-09-07T17:00:00Z"
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": [
+        {
+          "id": "debt:customer-1",
+          "revision": "overdue-0",
+          "type": "debt",
+          "priority": 0,
+          "title": "Cobro pendiente: Cliente de prueba",
+          "description": "Tiene un saldo pendiente de C$175,00.",
+          "detail": "2 pedidos pendientes · recordatorio cada 5 horas",
+          "to": "/clientes/customer-1",
+          "action": "Ver historial y cobrar"
+        }
+      ]
+    },
+    {
+      "name": "formato de deuda de cuatro cifras, sin separador",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "partial",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "1234.50",
+              "isArchived": false,
+              "lastPaymentAt": "2026-09-06T18:00:00Z"
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": [
+        {
+          "id": "debt:customer-1",
+          "revision": "overdue-0",
+          "type": "debt",
+          "priority": 0,
+          "title": "Cobro pendiente: Cliente de prueba",
+          "description": "Tiene un saldo pendiente de C$1234,50.",
+          "detail": "1 pedido pendiente · recordatorio cada 5 horas",
+          "to": "/clientes/customer-1",
+          "action": "Ver historial y cobrar"
+        }
+      ]
+    },
+    {
+      "name": "formato de deuda de cinco cifras, con punto",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "partial",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "12345.67",
+              "isArchived": false,
+              "lastPaymentAt": "2026-09-06T18:00:00Z"
+            }
+          ],
+          "bales": []
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": [
+        {
+          "id": "debt:customer-1",
+          "revision": "overdue-0",
+          "type": "debt",
+          "priority": 0,
+          "title": "Cobro pendiente: Cliente de prueba",
+          "description": "Tiene un saldo pendiente de C$12.345,67.",
+          "detail": "1 pedido pendiente · recordatorio cada 5 horas",
+          "to": "/clientes/customer-1",
+          "action": "Ver historial y cobrar"
+        }
+      ]
+    },
+    {
+      "name": "archivar retira avisos operativos y conserva la deuda",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "paid",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "0.00",
+              "isArchived": true
+            },
+            {
+              "id": "debt",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "partial",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "200.00",
+              "isArchived": true,
+              "lastPaymentAt": "2026-09-06T18:00:00Z"
+            }
+          ],
+          "bales": [
+            {
+              "id": "bale-1",
+              "code": "PAC-0001",
+              "receivedPieces": 100,
+              "soldPieces": 90,
+              "availablePieces": 0,
+              "damagedPieces": 10,
+              "isArchived": true
+            }
+          ]
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": [
+        {
+          "id": "debt:customer-1",
+          "revision": "overdue-0",
+          "type": "debt",
+          "priority": 0,
+          "title": "Cobro pendiente: Cliente de prueba",
+          "description": "Tiene un saldo pendiente de C$200,00.",
+          "detail": "1 pedido pendiente · recordatorio cada 5 horas",
+          "to": "/clientes/customer-1",
+          "action": "Ver historial y cobrar"
+        }
+      ]
+    },
+    {
+      "name": "daños por compra, sin mezclar",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [],
+          "bales": [
+            {
+              "id": "bale-1",
+              "code": "PAC-0001",
+              "receivedPieces": 100,
+              "soldPieces": 0,
+              "availablePieces": 90,
+              "damagedPieces": 10,
+              "isArchived": false
+            },
+            {
+              "id": "bale-2",
+              "code": "PAC-0001",
+              "receivedPieces": 1000,
+              "soldPieces": 0,
+              "availablePieces": 90,
+              "damagedPieces": 9,
+              "isArchived": false
+            }
+          ]
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": [
+        {
+          "id": "damage:bale-1",
+          "revision": "high",
+          "type": "damage",
+          "priority": 2,
+          "title": "Daños elevados: PAC-0001",
+          "description": "10 de 100 productos tienen daños (10 %). Revisa esta compra.",
+          "detail": "Límite: 10 % por compra",
+          "to": "/pacas?paca=bale-1",
+          "action": "Revisar compra"
+        }
+      ]
+    },
+    {
+      "name": "porcentaje de daños con un decimal",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [],
+          "bales": [
+            {
+              "id": "bale-1",
+              "code": "PAC-0001",
+              "receivedPieces": 80,
+              "soldPieces": 0,
+              "availablePieces": 71,
+              "damagedPieces": 9,
+              "isArchived": false
+            }
+          ]
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": [
+        {
+          "id": "damage:bale-1",
+          "revision": "high",
+          "type": "damage",
+          "priority": 2,
+          "title": "Daños elevados: PAC-0001",
+          "description": "9 de 80 productos tienen daños (11,3 %). Revisa esta compra.",
+          "detail": "Límite: 10 % por compra",
+          "to": "/pacas?paca=bale-1",
+          "action": "Revisar compra"
+        }
+      ]
+    },
+    {
+      "name": "compra agotada",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [],
+          "bales": [
+            {
+              "id": "bale-1",
+              "code": "PAC-0001",
+              "receivedPieces": 100,
+              "soldPieces": 90,
+              "availablePieces": 0,
+              "damagedPieces": 10,
+              "isArchived": false
+            }
+          ]
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": [
+        {
+          "id": "bale:bale-1",
+          "revision": "exhausted",
+          "type": "bale",
+          "priority": 1,
+          "title": "Sin existencias en compra: PAC-0001",
+          "description": "Este registro ya no tiene productos disponibles. Revisa su resultado antes de abrir otra compra.",
+          "detail": "90 vendidos · 10 dañados",
+          "to": "/pacas?paca=bale-1",
+          "action": "Revisar compra"
+        },
+        {
+          "id": "damage:bale-1",
+          "revision": "high",
+          "type": "damage",
+          "priority": 2,
+          "title": "Daños elevados: PAC-0001",
+          "description": "10 de 100 productos tienen daños (10 %). Revisa esta compra.",
+          "detail": "Límite: 10 % por compra",
+          "to": "/pacas?paca=bale-1",
+          "action": "Revisar compra"
+        }
+      ]
+    },
+    {
+      "name": "agotada solo por daños no avisa como vendida",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [],
+          "sales": [],
+          "bales": [
+            {
+              "id": "bale-1",
+              "code": "PAC-0001",
+              "receivedPieces": 100,
+              "soldPieces": 0,
+              "availablePieces": 0,
+              "damagedPieces": 100,
+              "isArchived": false
+            }
+          ]
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": [
+        {
+          "id": "damage:bale-1",
+          "revision": "high",
+          "type": "damage",
+          "priority": 2,
+          "title": "Daños elevados: PAC-0001",
+          "description": "100 de 100 productos tienen daños (100 %). Revisa esta compra.",
+          "detail": "Límite: 10 % por compra",
+          "to": "/pacas?paca=bale-1",
+          "action": "Revisar compra"
+        }
+      ]
+    },
+    {
+      "name": "orden por prioridad",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [
+            {
+              "id": "cat-1",
+              "name": "Camisas",
+              "receivedPieces": 100,
+              "availablePieces": 0
+            }
+          ],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "paid",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "0.00",
+              "isArchived": false
+            }
+          ],
+          "bales": [
+            {
+              "id": "bale-1",
+              "code": "PAC-0001",
+              "receivedPieces": 100,
+              "soldPieces": 0,
+              "availablePieces": 90,
+              "damagedPieces": 10,
+              "isArchived": false
+            }
+          ]
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": [
+        {
+          "id": "stock:cat-1",
+          "revision": "empty",
+          "type": "stock",
+          "priority": 0,
+          "title": "Sin existencias: Camisas",
+          "description": "0 productos disponibles. Revisa si necesitas reponer esta categoría.",
+          "detail": "Límite: 10 productos",
+          "to": "/inventario?categoria=cat-1",
+          "action": "Revisar inventario"
+        },
+        {
+          "id": "delivery:sale-1",
+          "revision": "pending",
+          "type": "delivery",
+          "priority": 1,
+          "title": "Revisar entrega: Cliente de prueba",
+          "description": "El pedido ya está pagado, pero sigue pendiente de preparación o despacho.",
+          "detail": "24 h desde el registro · 6 sept 2026",
+          "to": "/ventas?venta=sale-1",
+          "action": "Revisar pedido"
+        },
+        {
+          "id": "damage:bale-1",
+          "revision": "high",
+          "type": "damage",
+          "priority": 2,
+          "title": "Daños elevados: PAC-0001",
+          "description": "10 de 100 productos tienen daños (10 %). Revisa esta compra.",
+          "detail": "Límite: 10 % por compra",
+          "to": "/pacas?paca=bale-1",
+          "action": "Revisar compra"
+        }
+      ]
+    },
+    {
+      "name": "vocabulario de pacas",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": {
+            "vocabulary": {
+              "purchaseSingular": "Paca",
+              "purchasePlural": "Pacas",
+              "inventoryUnitSingular": "Pieza",
+              "inventoryUnitPlural": "Piezas"
+            }
+          },
+          "categories": [
+            {
+              "id": "cat-1",
+              "name": "Camisas",
+              "receivedPieces": 100,
+              "availablePieces": 0
+            }
+          ],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "paid",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "0.00",
+              "isArchived": false
+            }
+          ],
+          "bales": [
+            {
+              "id": "bale-1",
+              "code": "PAC-0001",
+              "receivedPieces": 100,
+              "soldPieces": 0,
+              "availablePieces": 90,
+              "damagedPieces": 10,
+              "isArchived": false
+            }
+          ]
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 10,
+          "deliveryEnabled": true,
+          "deliveryHours": 24,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": [
+        {
+          "id": "stock:cat-1",
+          "revision": "empty",
+          "type": "stock",
+          "priority": 0,
+          "title": "Sin existencias: Camisas",
+          "description": "0 piezas disponibles. Revisa si necesitas reponer esta categoría.",
+          "detail": "Límite: 10 piezas",
+          "to": "/inventario?categoria=cat-1",
+          "action": "Revisar inventario"
+        },
+        {
+          "id": "delivery:sale-1",
+          "revision": "pending",
+          "type": "delivery",
+          "priority": 1,
+          "title": "Revisar entrega: Cliente de prueba",
+          "description": "El pedido ya está pagado, pero sigue pendiente de preparación o despacho.",
+          "detail": "24 h desde el registro · 6 sept 2026",
+          "to": "/ventas?venta=sale-1",
+          "action": "Revisar pedido"
+        },
+        {
+          "id": "damage:bale-1",
+          "revision": "high",
+          "type": "damage",
+          "priority": 2,
+          "title": "Daños elevados: PAC-0001",
+          "description": "10 de 100 piezas tienen daños (10 %). Revisa esta paca.",
+          "detail": "Límite: 10 % por paca",
+          "to": "/pacas?paca=bale-1",
+          "action": "Revisar paca"
+        }
+      ]
+    },
+    {
+      "name": "límites propios",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [
+            {
+              "id": "cat-1",
+              "name": "Camisas",
+              "receivedPieces": 100,
+              "availablePieces": 10
+            }
+          ],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "paid",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "0.00",
+              "isArchived": false
+            }
+          ],
+          "bales": [
+            {
+              "id": "bale-1",
+              "code": "PAC-0001",
+              "receivedPieces": 100,
+              "soldPieces": 0,
+              "availablePieces": 90,
+              "damagedPieces": 10,
+              "isArchived": false
+            }
+          ]
+        },
+        "settings": {
+          "stockEnabled": true,
+          "stockLimit": 5,
+          "deliveryEnabled": true,
+          "deliveryHours": 48,
+          "debtEnabled": true,
+          "damageEnabled": true,
+          "damagePercent": 20
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": []
+    },
+    {
+      "name": "reglas desactivadas",
+      "fn": "buildAlerts",
+      "input": {
+        "data": {
+          "businessProfile": null,
+          "categories": [
+            {
+              "id": "cat-1",
+              "name": "Camisas",
+              "receivedPieces": 100,
+              "availablePieces": 0
+            }
+          ],
+          "sales": [
+            {
+              "id": "sale-1",
+              "customerId": "customer-1",
+              "customerName": "Cliente de prueba",
+              "fulfillmentMethod": "delivery",
+              "hasDeliveryStatus": true,
+              "paymentStatus": "paid",
+              "deliveryStatus": "to_prepare",
+              "soldAt": "2026-09-06T18:00:00Z",
+              "dateLabel": "6 sept 2026",
+              "balance": "0.00",
+              "isArchived": false
+            }
+          ],
+          "bales": [
+            {
+              "id": "bale-1",
+              "code": "PAC-0001",
+              "receivedPieces": 100,
+              "soldPieces": 0,
+              "availablePieces": 90,
+              "damagedPieces": 10,
+              "isArchived": false
+            }
+          ]
+        },
+        "settings": {
+          "stockEnabled": false,
+          "stockLimit": 10,
+          "deliveryEnabled": false,
+          "deliveryHours": 24,
+          "debtEnabled": false,
+          "damageEnabled": false,
+          "damagePercent": 10
+        },
+        "now": "2026-09-07T18:00:00Z"
+      },
+      "expected": []
+    },
+    {
+      "name": "{}",
+      "fn": "normalizeAlertSettings",
+      "input": {},
+      "expected": {
+        "stockEnabled": true,
+        "stockLimit": 10,
+        "deliveryEnabled": true,
+        "deliveryHours": 24,
+        "debtEnabled": true,
+        "damageEnabled": true,
+        "damagePercent": 10
+      }
+    },
+    {
+      "name": "{\"stockLimit\":5}",
+      "fn": "normalizeAlertSettings",
+      "input": {
+        "stockLimit": 5
+      },
+      "expected": {
+        "stockEnabled": true,
+        "stockLimit": 5,
+        "deliveryEnabled": true,
+        "deliveryHours": 24,
+        "debtEnabled": true,
+        "damageEnabled": true,
+        "damagePercent": 10
+      }
+    },
+    {
+      "name": "{\"damagePercent\":101,\"deliveryHours\":-1,\"stockLimit\":1.2}",
+      "fn": "normalizeAlertSettings",
+      "input": {
+        "damagePercent": 101,
+        "deliveryHours": -1,
+        "stockLimit": 1.2
+      },
+      "expected": {
+        "stockEnabled": true,
+        "stockLimit": 10,
+        "deliveryEnabled": true,
+        "deliveryHours": 24,
+        "debtEnabled": true,
+        "damageEnabled": true,
+        "damagePercent": 10
+      }
+    },
+    {
+      "name": "{\"deliveryEnabled\":false}",
+      "fn": "normalizeAlertSettings",
+      "input": {
+        "deliveryEnabled": false
+      },
+      "expected": {
+        "stockEnabled": true,
+        "stockLimit": 10,
+        "deliveryEnabled": false,
+        "deliveryHours": 24,
+        "debtEnabled": true,
+        "damageEnabled": true,
+        "damagePercent": 10
+      }
+    },
+    {
+      "name": "{\"stockLimit\":\"5\"}",
+      "fn": "normalizeAlertSettings",
+      "input": {
+        "stockLimit": "5"
+      },
+      "expected": {
+        "stockEnabled": true,
+        "stockLimit": 10,
+        "deliveryEnabled": true,
+        "deliveryHours": 24,
+        "debtEnabled": true,
+        "damageEnabled": true,
+        "damagePercent": 10
+      }
+    },
+    {
+      "name": "sigue leída",
+      "fn": "reconcileAlertReads",
+      "input": {
+        "reads": {
+          "stock:cat-1": "low"
+        },
+        "alerts": [
+          {
+            "id": "stock:cat-1",
+            "revision": "low"
+          }
+        ]
+      },
+      "expected": {
+        "stock:cat-1": "low"
+      }
+    },
+    {
+      "name": "cambió de revisión",
+      "fn": "reconcileAlertReads",
+      "input": {
+        "reads": {
+          "stock:cat-1": "low"
+        },
+        "alerts": [
+          {
+            "id": "stock:cat-1",
+            "revision": "empty"
+          }
+        ]
+      },
+      "expected": {}
+    },
+    {
+      "name": "se resolvió",
+      "fn": "reconcileAlertReads",
+      "input": {
+        "reads": {
+          "stock:cat-1": "low"
+        },
+        "alerts": []
+      },
+      "expected": {}
+    }
+  ]
+}

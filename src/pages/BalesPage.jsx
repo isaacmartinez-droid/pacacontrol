@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Archive, ChevronDown, History, PackagePlus, Pencil, RotateCcw, TriangleAlert } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import { usePacaData } from '../context/PacaDataContext'
-import { calculateBaleFinancials, getActiveBale } from '../utils/baleFinancials'
+import { usePurchaseScreen, useSavePurchase } from '../hooks/usePurchases'
 import { SLOW_MOVING_DAYS, SLOW_MOVING_SOLD_RATIO, daysSince, soldRatio } from '../utils/dashboardAttention'
 import { formatCurrency } from '../utils/currency'
 import { formatShortDate } from '../utils/dates'
@@ -18,20 +19,15 @@ const percent = (ratio) => `${percentValue(ratio)} %`
 const barWidth = (ratio) => `${percentValue(ratio)}%`
 
 export default function BalesPage() {
-  const { data, archiveBale, isLoading } = usePacaData()
+  const { data } = usePacaData()
+  const { archiveBale } = useSavePurchase()
   const [params, setParams] = useSearchParams()
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const terms = getBusinessTerms(data.businessProfile)
-  const selected = data.bales.find((item) => item.id === params.get('paca'))
-  const archived = params.get('archivo') === '1' || Boolean(selected?.isArchived)
-  const bales = data.bales.filter((item) => item.isArchived === archived)
-  const bale = selected ?? (archived ? bales[0] : getActiveBale(data.bales))
-  const inventory = data.baleInventory.filter((item) => item.baleId === bale?.id)
-  const otherExpenseItems = data.baleOtherExpenses.filter((item) => item.baleId === bale?.id)
-  const finances = bale ? calculateBaleFinancials(bale, inventory, data.expenses) : null
-  const activeCount = data.bales.filter((item) => !item.isArchived).length
-  const archivedCount = data.bales.length - activeCount
+  const { bale, bales, archived, inventory, otherExpenseItems, finances, counts, isLoading, error, refetch } = usePurchaseScreen({ selectedId: params.get('paca'), showArchived: params.get('archivo') === '1' })
+  const activeCount = counts.active
+  const archivedCount = counts.archived
 
   async function changeArchive() {
     if (!window.confirm(bale.isArchived ? `¿Reactivar ${terms.purchaseSingularLower}? Su inventario volverá a estar disponible.` : `¿Archivar ${terms.purchaseSingularLower}? Su inventario dejará de estar disponible. Se conservarán ventas, pagos, gastos e historial.`)) return
@@ -47,6 +43,7 @@ export default function BalesPage() {
   const days = bale ? daysSince(bale.purchaseDate) : 0
   const sold = bale ? soldRatio(bale) : 0
   const recovered = finances && finances.investment > 0 ? finances.collected / finances.investment : 0
+  const isUnits = bale?.purchaseMode === 'units'
   const isSlow = bale && !bale.isArchived && bale.availablePieces > 0 && days >= SLOW_MOVING_DAYS && sold < SLOW_MOVING_SOLD_RATIO
 
   return (
@@ -65,7 +62,7 @@ export default function BalesPage() {
 
         {message && <p role="alert" className="rounded-2xl bg-cs-danger-soft p-4 text-sm font-semibold text-cs-danger">{message}</p>}
 
-        {!bale ? (
+        {error ? <LoadNotice error={error} onRetry={refetch} /> : !bale ? (
           <p className="rounded-3xl bg-cs-surface p-5 text-[15px] font-semibold text-cs-muted shadow-cs-card">{isLoading ? `Cargando ${terms.purchasePluralLower}…` : archived ? `No hay registros en el archivo de ${terms.purchasePluralLower}.` : `No hay ${terms.purchasePluralLower} vigentes. Registra una nueva o reactiva una desde En archivo.`}</p>
         ) : (
           <>
@@ -163,6 +160,19 @@ export default function BalesPage() {
                   </dl>
                 </section>
 
+                {isUnits ? (
+                <section aria-labelledby="bale-products-title" className="rounded-3xl bg-cs-surface shadow-cs-card">
+                  <h3 id="bale-products-title" className="px-4 pt-4 text-[17px] font-bold sm:px-5 sm:pt-5">Productos de la compra</h3>
+                  <ul className="mt-2 divide-y divide-cs-line">
+                    {inventory.map((item) => (
+                      <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
+                        <span className="min-w-0"><b className="block truncate text-[15px]">{item.productName || item.categoryName} · {[item.variantValue1, item.variantValue2].filter(Boolean).join(' · ') || 'Única'}</b><span className="text-[13px] text-cs-muted tabular-nums">{item.receivedPieces} × {formatCurrency(item.unitCost)} · con gastos {formatCurrency(item.landedUnitCost)} c/u</span><span className="block text-[13px] text-cs-muted tabular-nums">Quedan {item.availablePieces}{item.soldPieces ? ` · vendidas ${item.soldPieces}` : ''}{item.damagedPieces ? ` · dañadas ${item.damagedPieces}` : ''}</span></span>
+                        <b className="shrink-0 text-lg tabular-nums text-cs-accent">{formatCurrency(item.recommendedUnitPrice)}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+                ) : (
                 <section aria-labelledby="bale-prices-title" className="rounded-3xl bg-cs-surface shadow-cs-card">
                   <h3 id="bale-prices-title" className="px-4 pt-4 text-[17px] font-bold sm:px-5 sm:pt-5">Precios por categoría</h3>
                   <ul className="mt-2 divide-y divide-cs-line">
@@ -174,6 +184,7 @@ export default function BalesPage() {
                     ))}
                   </ul>
                 </section>
+                )}
 
                 <button type="button" onClick={changeArchive} disabled={saving} className="summary-card inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-cs-surface px-5 text-sm font-bold text-cs-ink ring-1 ring-cs-line-strong hover:bg-cs-sunken disabled:opacity-50">{bale.isArchived ? <RotateCcw aria-hidden="true" size={18} /> : <Archive aria-hidden="true" size={18} />}{saving ? 'Procesando…' : bale.isArchived ? `Reactivar ${terms.purchaseSingularLower}` : `Archivar ${terms.purchaseSingularLower} y conservar historial`}</button>
               </div>

@@ -27,21 +27,22 @@ export function Segmented({ label, options, value, onChange }) {
   )
 }
 
-export function Field({ label, children }) {
-  return <label className="block text-[13px] font-semibold text-cs-muted"><span className="mb-1.5 block">{label}</span>{children}</label>
+// `error` muestra el mensaje junto al campo que lo causó (ver useFieldError).
+export function Field({ label, error, children }) {
+  return <label className="block text-[13px] font-semibold text-cs-muted"><span className="mb-1.5 block">{label}</span>{children}{error && <span className="mt-1.5 block text-[13px] font-semibold text-cs-danger">{error}</span>}</label>
 }
 
 // Tope por campo: muy por encima de cualquier monto de un negocio pequeño y
 // lejos del límite de la base (numeric(12,2)), para que las sumas no desborden.
 export const MAX_MONEY_AMOUNT = 99999999.99
 
-export function MoneyField({ label, min = 0, max = MAX_MONEY_AMOUNT, value, onChange, required = false }) {
+export function MoneyField({ label, min = 0, max = MAX_MONEY_AMOUNT, value, onChange, required = false, error, inputProps, ariaLabel }) {
   const tooLarge = Number(value) > max
   return (
-    <Field label={label}>
+    <Field label={label} error={error}>
       <div className="relative">
         <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-[15px] font-bold text-cs-muted">C$</span>
-        <input type="number" min={min} max={max} step="0.01" inputMode="decimal" required={required} value={value} aria-invalid={tooLarge || undefined} onChange={(event) => onChange(event.target.value)} className="auth-input auth-input--money text-[17px] font-extrabold" />
+        <input aria-label={ariaLabel} {...inputProps} type="number" min={min} max={max} step="0.01" inputMode="decimal" enterKeyHint="done" required={required} value={value} aria-invalid={tooLarge || inputProps?.['aria-invalid'] || undefined} onChange={(event) => onChange(event.target.value)} className="auth-input auth-input--money text-[17px] font-extrabold" />
       </div>
       {tooLarge && <span role="alert" className="mt-1.5 block text-[13px] font-semibold text-cs-danger">El monto máximo es C$99,999,999.99.</span>}
     </Field>
@@ -49,14 +50,14 @@ export function MoneyField({ label, min = 0, max = MAX_MONEY_AMOUNT, value, onCh
 }
 
 // La etiqueta apunta al campo por id: los botones − y + quedan fuera de ella.
-export function QuantityStepper({ id, label, value, onChange }) {
+export function QuantityStepper({ id, name, label, value, onChange }) {
   const step = (delta) => onChange(Math.max(1, (Number(value) || 0) + delta))
   return (
     <div>
       <label htmlFor={id} className="block text-[13px] font-semibold text-cs-muted">{label}</label>
       <div className="mt-1.5 flex h-[3.25rem] items-center rounded-2xl bg-cs-surface ring-1 ring-cs-line-strong focus-within:ring-2 focus-within:ring-cs-focus">
         <button type="button" onClick={() => step(-1)} aria-label={`Restar uno a ${label.toLowerCase()}`} className="summary-card grid h-full w-10 shrink-0 place-items-center rounded-l-2xl text-cs-ink"><Minus aria-hidden="true" size={16} /></button>
-        <input id={id} type="number" min="1" step="1" inputMode="numeric" value={value} onChange={(event) => onChange(event.target.value)} className="w-full min-w-0 bg-transparent text-center text-[17px] font-extrabold text-cs-ink outline-none" />
+        <input id={id} name={name} type="number" min="1" step="1" inputMode="numeric" enterKeyHint="done" value={value} onChange={(event) => onChange(event.target.value)} className="w-full min-w-0 bg-transparent text-center text-[17px] font-extrabold text-cs-ink outline-none" />
         <button type="button" onClick={() => step(1)} aria-label={`Sumar uno a ${label.toLowerCase()}`} className="summary-card grid h-full w-10 shrink-0 place-items-center rounded-r-2xl text-cs-ink"><Plus aria-hidden="true" size={16} /></button>
       </div>
     </div>

@@ -1,0 +1,126 @@
+{
+  "source": "backend/spec/generate-fixtures.mjs",
+  "cases": [
+    {
+      "name": "resumen de 2026-09",
+      "fn": "expenseSummary",
+      "input": {
+        "expenses": [
+          {
+            "id": "e1",
+            "expenseDate": "2026-09-15",
+            "amount": "200.00"
+          },
+          {
+            "id": "e2",
+            "expenseDate": "2026-08-15",
+            "amount": "1000.00"
+          }
+        ],
+        "commitments": [
+          {
+            "monthlyAmount": "500.00",
+            "isActive": true
+          },
+          {
+            "monthlyAmount": "300.00",
+            "isActive": true
+          },
+          {
+            "monthlyAmount": "1000.00",
+            "isActive": false
+          }
+        ],
+        "month": "2026-09"
+      },
+      "expected": {
+        "spent": "200.00",
+        "reserve": "800.00",
+        "reserveRemaining": "600.00",
+        "movementIds": [
+          "e1"
+        ]
+      }
+    },
+    {
+      "name": "resumen de 2026-08",
+      "fn": "expenseSummary",
+      "input": {
+        "expenses": [
+          {
+            "id": "e1",
+            "expenseDate": "2026-09-15",
+            "amount": "200.00"
+          },
+          {
+            "id": "e2",
+            "expenseDate": "2026-08-15",
+            "amount": "1000.00"
+          }
+        ],
+        "commitments": [
+          {
+            "monthlyAmount": "500.00",
+            "isActive": true
+          },
+          {
+            "monthlyAmount": "300.00",
+            "isActive": true
+          },
+          {
+            "monthlyAmount": "1000.00",
+            "isActive": false
+          }
+        ],
+        "month": "2026-08"
+      },
+      "expected": {
+        "spent": "1000.00",
+        "reserve": "800.00",
+        "reserveRemaining": "0.00",
+        "movementIds": [
+          "e2"
+        ]
+      }
+    },
+    {
+      "name": "resumen de 2026-07",
+      "fn": "expenseSummary",
+      "input": {
+        "expenses": [
+          {
+            "id": "e1",
+            "expenseDate": "2026-09-15",
+            "amount": "200.00"
+          },
+          {
+            "id": "e2",
+            "expenseDate": "2026-08-15",
+            "amount": "1000.00"
+          }
+        ],
+        "commitments": [
+          {
+            "monthlyAmount": "500.00",
+            "isActive": true
+          },
+          {
+            "monthlyAmount": "300.00",
+            "isActive": true
+          },
+          {
+            "monthlyAmount": "1000.00",
+            "isActive": false
+          }
+        ],
+        "month": "2026-07"
+      },
+      "expected": {
+        "spent": "0.00",
+        "reserve": "800.00",
+        "reserveRemaining": "800.00",
+        "movementIds": []
+      }
+    }
+  ]
+}

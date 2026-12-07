@@ -2,6 +2,7 @@ import { ArrowRight, BarChart3, Bell, Check, ClipboardList, PackagePlus, Receipt
 import { Link } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
 import { usePacaData } from '../context/PacaDataContext'
+import { useBusinessProgress } from '../hooks/useRecords'
 import { getBusinessTerms } from '../utils/businessProfile'
 
 function GuideStep({ number, icon: Icon, title, description, to, action, complete, isNext }) {
@@ -34,11 +35,9 @@ const tools = (terms) => [
 export default function GettingStartedPage() {
   const { data } = usePacaData()
   const terms = getBusinessTerms(data.businessProfile)
-  const hasPurchase = data.bales.length > 0
-  const hasInventory = hasPurchase && data.baleInventory.length > 0
-  const hasCustomer = data.customers.length > 0
-  const hasSale = data.sales.length > 0
-  const hasFollowUp = data.sales.some((sale) => sale.balance > 0 || (sale.fulfillmentMethod === 'delivery' && sale.deliveryStatus !== 'delivered'))
+  const progress = useBusinessProgress()
+  const { hasPurchase, hasCustomer, hasSale, hasFollowUp } = progress
+  const hasInventory = hasPurchase && progress.hasInventory
   const steps = [
     { icon: PackagePlus, title: `Registra una ${terms.purchaseSingularLower}`, description: `Cuánto invertiste, transporte, otros gastos y qué recibiste. Al guardarla se calcula el costo y se suma al inventario.`, to: '/pacas/nueva', action: hasPurchase ? `Registrar otra ${terms.purchaseSingularLower}` : `Registrar mi primera ${terms.purchaseSingularLower}`, complete: hasPurchase },
     { icon: ScanLine, title: 'Revisa inventario y precios', description: 'Qué tienes disponible por categoría y su precio sugerido. Se actualiza con cada compra, venta o daño.', to: '/inventario', action: 'Ver mi inventario', complete: hasInventory },

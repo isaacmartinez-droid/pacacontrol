@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from './AuthContext'
 import { getSupabaseClient } from '../lib/supabaseClient'
+import { getApi, isApiConfigured } from '../lib/api'
+import { fetchBusiness } from '../lib/apiResources'
+import { createQueryStore } from '../lib/queryStore'
 import { formatShortDate } from '../utils/dates'
 import { allocateBaleCollections } from '../utils/baleFinancials'
 import { calculateBaseRecommendedPrice, DEFAULT_TARGET_PROFIT } from '../utils/pricing'
@@ -39,6 +42,7 @@ function mapBale(row, currentRevenue = 0, collectedAmount = 0) {
   return {
     id: row.id,
     code: row.code,
+    purchaseMode: row.purchase_mode === 'units' ? 'units' : 'batch',
     purchaseDate: row.purchase_date,
     createdAt: row.created_at,
     archivedAt: row.archived_at ?? null,
@@ -61,6 +65,43 @@ function mapBale(row, currentRevenue = 0, collectedAmount = 0) {
   }
 }
 
+// Un artículo por producto se envía con su variante; la base reparte por FIFO.
+function toSaleItemPayload(item) {
+  const priceLines = item.priceLines.map((line) => ({ quantity: line.quantity, unit_price: line.unitPrice }))
+  return item.productVariantId
+    ? { product_variant_id: item.productVariantId, price_lines: priceLines }
+    : { category_id: item.categoryId, bale_inventory_id: item.baleInventoryId, price_lines: priceLines }
+}
+
+function mapProducts(productRows = [], variantRows = [], categories = []) {
+  const variantsByProduct = new Map()
+  variantRows.forEach((row) => {
+    const list = variantsByProduct.get(row.product_id) ?? []
+    list.push({
+      id: row.id,
+      productId: row.product_id,
+      value1: row.value_1 ?? '',
+      value2: row.value_2 ?? '',
+      sku: row.sku ?? '',
+      salePrice: row.sale_price === null || row.sale_price === undefined ? null : asNumber(row.sale_price),
+      isActive: row.is_active !== false,
+      sortOrder: row.sort_order ?? 0,
+    })
+    variantsByProduct.set(row.product_id, list)
+  })
+  return productRows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    categoryId: row.category_id,
+    categoryName: categories.find((category) => category.category_id === row.category_id)?.name ?? 'Sin categoría',
+    salePrice: asNumber(row.sale_price),
+    attributes: Array.isArray(row.attributes) ? row.attributes : [],
+    archivedAt: row.archived_at ?? null,
+    isArchived: Boolean(row.archived_at),
+    variants: (variantsByProduct.get(row.id) ?? []).sort((a, b) => a.sortOrder - b.sortOrder),
+  })).sort((a, b) => a.name.localeCompare(b.name, 'es'))
+}
+
 function mapSale(row) {
   const items = row.sale_items ?? []
   const primaryItem = items[0]
@@ -69,6 +110,7 @@ function mapSale(row) {
     categoryId: item.category_id,
     categoryName: item.category?.name ?? 'Sin categoría',
     baleInventoryId: allocation?.inventory?.id,
+    productVariantId: allocation?.inventory?.product_variant_id ?? null,
     baleId: allocation?.inventory?.bale?.id,
     baleIsArchived: Boolean(allocation?.inventory?.bale?.archived_at),
     baleCode: allocation?.inventory?.bale?.code ?? 'Compra',
@@ -178,11 +220,13 @@ export function PacaDataProvider({ children }) {
 
 function AccountPacaDataProvider({ userId, children }) {
   const [state, setState] = useState({ isLoading: true, error: '', lastUpdatedAt: null, data: emptyData() })
+  const [queryStore] = useState(createQueryStore)
   const latestRequest = useRef(0)
   const pendingRequests = useRef(0)
   const lastRefreshAt = useRef(0)
 
-  const refresh = useCallback(async ({ silent = false } = {}) => {
+  // Sin la API: descarga completa desde Supabase.
+  const refreshAll = useCallback(async ({ silent = false } = {}) => {
     if (!userId) {
       setState({ isLoading: false, error: '', lastUpdatedAt: null, data: emptyData() })
       return
@@ -194,13 +238,13 @@ function AccountPacaDataProvider({ userId, children }) {
 
     try {
       const supabase = getSupabaseClient()
-      const [categories, bales, sales, customers, expenses, damagedProducts, allocations, dailySummaries, baleInventory, businessSettings, monthlyExpenses, baleOtherExpenses, businessProfile, businessTemplates] = await Promise.all([
+      const [categories, bales, sales, customers, expenses, damagedProducts, allocations, dailySummaries, baleInventory, businessSettings, monthlyExpenses, baleOtherExpenses, businessProfile, businessTemplates, products, productVariants] = await Promise.all([
         loadAllRows(() => supabase.from('inventory_summary').select('*').order('name').order('category_id')),
         loadAllRows(() => supabase.from('bale_summary').select('*').order('purchase_date', { ascending: false }).order('id')),
-        loadAllRows(() => supabase.from('sales').select('*, additional_payments:sale_additional_payments(id, amount, method, paid_at), customer:customers(name), sale_items(id, category_id, quantity, unit_price, reference_unit_cost, recommended_unit_price, category:categories(id, name), sale_item_allocations(quantity, inventory:bale_inventory(id, bale:bales(id, code, archived_at))))').order('sold_at', { ascending: false }).order('id')),
+        loadAllRows(() => supabase.from('sales').select('*, additional_payments:sale_additional_payments(id, amount, method, paid_at), customer:customers(name), sale_items(id, category_id, quantity, unit_price, reference_unit_cost, recommended_unit_price, category:categories(id, name), sale_item_allocations(quantity, inventory:bale_inventory(id, product_variant_id, bale:bales(id, code, archived_at))))').order('sold_at', { ascending: false }).order('id')),
         loadAllRows(() => supabase.from('customer_summary').select('id, name, phone, is_priority, purchases, total_spent').order('name').order('id')),
         loadAllRows(() => supabase.from('expenses').select('*').order('expense_date', { ascending: false }).order('id')),
-        loadAllRows(() => supabase.from('damaged_products').select('id, quantity, reason, reported_at, inventory:bale_inventory(category:categories(name), bale:bales(code, archived_at))').order('reported_at', { ascending: false }).order('id')),
+        loadAllRows(() => supabase.from('damaged_products').select('id, quantity, reason, reported_at, inventory:bale_inventory(category:categories(name), bale:bales(code, archived_at), variant:product_variants(value_1, value_2, product:products(name)))').order('reported_at', { ascending: false }).order('id')),
         loadAllRows(() => supabase.from('sale_item_allocations').select('quantity, sale_item:sale_items(unit_price), inventory:bale_inventory(bale_id)').order('id')),
         supabase.from('daily_summaries').select('*').order('summary_date', { ascending: false }).limit(14),
         loadAllRows(() => supabase.from('bale_inventory_pricing').select('*').order('bale_code').order('id')),
@@ -209,6 +253,9 @@ function AccountPacaDataProvider({ userId, children }) {
         loadAllRows(() => supabase.from('bale_other_expense_items').select('*').order('bale_id').order('sort_order').order('id')),
         supabase.from('business_profiles').select('*').maybeSingle(),
         loadAllRows(() => supabase.from('business_templates').select('*').eq('is_active', true).order('name').order('version', { ascending: false })),
+        // Productos y variantes: si la base aún no tiene el modo por producto, la app sigue sin ellos.
+        loadAllRows(() => supabase.from('products').select('*').order('name').order('id')).then((result) => result.error ? { data: [], error: null } : result),
+        loadAllRows(() => supabase.from('product_variants').select('*').order('product_id').order('sort_order').order('id')).then((result) => result.error ? { data: [], error: null } : result),
       ])
       const failed = [categories, bales, sales, customers, expenses, damagedProducts, allocations, dailySummaries, baleInventory, businessSettings, monthlyExpenses, baleOtherExpenses, businessProfile, businessTemplates].find((result) => result.error)
       if (failed) throw failed.error
@@ -244,6 +291,7 @@ function AccountPacaDataProvider({ userId, children }) {
             },
           })),
           bales: mappedBales,
+          products: mapProducts(products.data, productVariants.data, categories.data),
           sales: mappedSales,
           customers: customers.data.map(mapCustomer),
           expenses: expenses.data.map((row) => ({ id: row.id, concept: row.concept, category: row.category, paymentMethod: row.payment_method ?? 'unknown', notes: row.notes ?? '', baleId: row.bale_id, expenseDate: row.expense_date, dateLabel: formatShortDate(row.expense_date), amount: asNumber(row.amount) })),
@@ -274,8 +322,16 @@ function AccountPacaDataProvider({ userId, children }) {
             estimatedUnitCost: asNumber(row.estimated_unit_cost),
             baseRecommendedPrice: asNumber(row.base_recommended_price),
             recommendedUnitPrice: asNumber(row.recommended_unit_price),
+            purchaseMode: row.purchase_mode === 'units' ? 'units' : 'batch',
+            productVariantId: row.product_variant_id ?? null,
+            productId: row.product_id ?? null,
+            productName: row.product_name ?? '',
+            variantValue1: row.variant_value_1 ?? '',
+            variantValue2: row.variant_value_2 ?? '',
+            unitCost: asNumber(row.unit_cost),
+            landedUnitCost: asNumber(row.landed_unit_cost),
           })),
-          damagedProducts: damagedProducts.data.map((row) => ({ id: row.id, isArchived: Boolean(row.inventory?.bale?.archived_at), baleCode: row.inventory?.bale?.code ?? 'Compra', category: row.inventory?.category?.name ?? 'Sin categoría', quantity: row.quantity, reason: row.reason })),
+          damagedProducts: damagedProducts.data.map((row) => ({ id: row.id, isArchived: Boolean(row.inventory?.bale?.archived_at), baleCode: row.inventory?.bale?.code ?? 'Compra', category: row.inventory?.variant ? [row.inventory.variant.product?.name, row.inventory.variant.value_1, row.inventory.variant.value_2].filter(Boolean).join(' · ') : row.inventory?.category?.name ?? 'Sin categoría', quantity: row.quantity, reason: row.reason })),
         },
       })
     } catch (error) {
@@ -286,6 +342,25 @@ function AccountPacaDataProvider({ userId, children }) {
       pendingRequests.current -= 1
     }
   }, [userId])
+
+  // Con la API en Go: solo perfil y preferencias. Cada pantalla pide lo suyo.
+  const refreshBusiness = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setState((current) => ({ ...current, isLoading: true, error: '' }))
+    try {
+      const business = await fetchBusiness(await getApi())
+      lastRefreshAt.current = Date.now()
+      setState((current) => ({ ...current, isLoading: false, error: '', data: { ...current.data, ...business } }))
+    } catch (error) {
+      setState((current) => ({ ...current, isLoading: false, error: error.message || 'No fue posible actualizar los datos.' }))
+    }
+  }, [])
+
+  const refreshFromApi = useCallback(async (options) => {
+    if (!userId) return refreshAll()
+    await Promise.all([refreshBusiness(options), queryStore.invalidate()])
+  }, [userId, refreshAll, refreshBusiness, queryStore])
+
+  const refresh = isApiConfigured ? refreshFromApi : refreshAll
 
   useEffect(() => { refresh() }, [refresh])
 
@@ -353,13 +428,61 @@ function AccountPacaDataProvider({ userId, children }) {
     }
   }, [refresh])
 
+  const saveProduct = useCallback(async ({ id = null, name, categoryId, salePrice, attributes, variants }) => {
+    const { data: product, error } = await getSupabaseClient().rpc('save_product', {
+      p_product_id: id,
+      p_name: name,
+      p_category_id: categoryId,
+      p_sale_price: salePrice,
+      p_attributes: attributes,
+      p_variants: variants.map((variant) => ({
+        value_1: variant.value1 || null,
+        value_2: variant.value2 || null,
+        sku: variant.sku || null,
+        sale_price: variant.salePrice ?? null,
+      })),
+    })
+    if (error) throw error
+    await refresh()
+    return product
+  }, [refresh])
+
+  const archiveProduct = useCallback(async (productId, archived = true) => {
+    const { error } = await getSupabaseClient().rpc('set_product_archived', { p_product_id: productId, p_archived: archived })
+    if (error) throw error
+    await refresh()
+  }, [refresh])
+
+  const registerProductPurchase = useCallback(async ({ purchaseDate, transportCost, targetProfitAmount, lines, otherExpenseItems }) => {
+    const { data: bale, error } = await getSupabaseClient().rpc('register_product_purchase', {
+      p_purchase_date: purchaseDate,
+      p_transport_cost: transportCost,
+      p_target_profit_amount: targetProfitAmount,
+      p_lines: lines.map((line) => ({ product_variant_id: line.variantId, quantity: line.quantity, unit_cost: line.unitCost })),
+      p_other_expense_items: otherExpenseItems,
+    })
+    if (error) throw error
+    await refresh()
+    return Array.isArray(bale) ? bale[0] : bale
+  }, [refresh])
+
+  const updateProductPurchase = useCallback(async (baleId, { purchaseDate, transportCost, targetProfitAmount, lines, otherExpenseItems, notes }) => {
+    const { error } = await getSupabaseClient().rpc('update_product_purchase', {
+      p_bale_id: baleId,
+      p_purchase_date: purchaseDate,
+      p_transport_cost: transportCost,
+      p_target_profit_amount: targetProfitAmount,
+      p_lines: lines.map((line) => ({ product_variant_id: line.variantId, quantity: line.quantity, unit_cost: line.unitCost })),
+      p_other_expense_items: otherExpenseItems,
+      p_notes: notes || null,
+    })
+    if (error) throw error
+    await refresh()
+  }, [refresh])
+
   const registerSale = useCallback(async ({ items, paymentMethod, customerId, fulfillmentMethod = 'pickup', paymentStatus = 'paid', paidAmount = null, deliveryCost = 0, deliveryCharge = 0 }) => {
     const { data: createdSale, error } = await getSupabaseClient().rpc('register_sale_with_items', {
-      p_items: items.map((item) => ({
-        category_id: item.categoryId,
-        bale_inventory_id: item.baleInventoryId,
-        price_lines: item.priceLines.map((line) => ({ quantity: line.quantity, unit_price: line.unitPrice })),
-      })),
+      p_items: items.map(toSaleItemPayload),
       p_payment_method: paymentMethod,
       p_customer_id: customerId === 'walk-in' ? null : customerId,
       p_fulfillment_method: fulfillmentMethod,
@@ -469,11 +592,7 @@ function AccountPacaDataProvider({ userId, children }) {
   const updateSaleOrder = useCallback(async (saleId, { items, customerId, fulfillmentMethod, deliveryCost = 0, deliveryCharge = 0, notes = '' }) => {
     const { error } = await getSupabaseClient().rpc('update_sale_order', {
       p_sale_id: saleId,
-      p_items: items.map((item) => ({
-        category_id: item.categoryId,
-        bale_inventory_id: item.baleInventoryId,
-        price_lines: item.priceLines.map((line) => ({ quantity: line.quantity, unit_price: line.unitPrice })),
-      })),
+      p_items: items.map(toSaleItemPayload),
       p_customer_id: customerId === 'walk-in' ? null : customerId,
       p_fulfillment_method: fulfillmentMethod,
       p_delivery_cost: deliveryCost,
@@ -622,14 +741,14 @@ function AccountPacaDataProvider({ userId, children }) {
   }, [refresh])
 
   const value = useMemo(
-    () => ({ ...state, refresh, createBale, updateBale, archiveBale, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive, createCustomer, updateCustomer, registerSale, updateSaleOrder, registerDamage, updateSaleDeliveryStatus, updateSalePayment, completeSalePayment, saveBusinessSettings, saveBusinessProfile, saveBusinessOnboardingDraft, completeBusinessOnboarding, saveCategoryPrices, createCategory }),
-    [state, refresh, createBale, updateBale, archiveBale, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive, createCustomer, updateCustomer, registerSale, updateSaleOrder, registerDamage, updateSaleDeliveryStatus, updateSalePayment, completeSalePayment, saveBusinessSettings, saveBusinessProfile, saveBusinessOnboardingDraft, completeBusinessOnboarding, saveCategoryPrices, createCategory],
+    () => ({ ...state, queryStore, refresh, createBale, saveProduct, archiveProduct, registerProductPurchase, updateProductPurchase, updateBale, archiveBale, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive, createCustomer, updateCustomer, registerSale, updateSaleOrder, registerDamage, updateSaleDeliveryStatus, updateSalePayment, completeSalePayment, saveBusinessSettings, saveBusinessProfile, saveBusinessOnboardingDraft, completeBusinessOnboarding, saveCategoryPrices, createCategory }),
+    [state, queryStore, refresh, createBale, saveProduct, archiveProduct, registerProductPurchase, updateProductPurchase, updateBale, archiveBale, createExpense, updateExpense, saveMonthlyExpense, setMonthlyExpenseActive, createCustomer, updateCustomer, registerSale, updateSaleOrder, registerDamage, updateSaleDeliveryStatus, updateSalePayment, completeSalePayment, saveBusinessSettings, saveBusinessProfile, saveBusinessOnboardingDraft, completeBusinessOnboarding, saveCategoryPrices, createCategory],
   )
   return <PacaDataContext.Provider value={value}>{children}</PacaDataContext.Provider>
 }
 
 function emptyData() {
-  return { businessProfile: null, businessTemplates: [], categories: [], bales: [], sales: [], customers: [], expenses: [], monthlyExpenses: [], baleOtherExpenses: [], damagedProducts: [], dailySummaries: [], baleInventory: [], settings: { ...defaultBusinessSettings, dashboardKpis: [...defaultBusinessSettings.dashboardKpis] } }
+  return { businessProfile: null, businessTemplates: [], categories: [], bales: [], products: [], sales: [], customers: [], expenses: [], monthlyExpenses: [], baleOtherExpenses: [], damagedProducts: [], dailySummaries: [], baleInventory: [], settings: { ...defaultBusinessSettings, dashboardKpis: [...defaultBusinessSettings.dashboardKpis] } }
 }
 
 export function usePacaData() {

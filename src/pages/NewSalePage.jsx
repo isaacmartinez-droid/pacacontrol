@@ -1,22 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ChevronDown, CircleCheck, LoaderCircle, PackageX, Plus, Store, Trash2, Truck } from 'lucide-react'
+import { AlertTriangle, Boxes, ChevronDown, CircleCheck, LoaderCircle, PackageX, Plus, Shapes, Store, Trash2, Truck } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import DraftNotice from '../components/common/DraftNotice'
 import EmptyState from '../components/common/EmptyState'
+import FieldError from '../components/common/FieldError'
+import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
+import CustomerPicker from '../components/sales/CustomerPicker'
+import ProductSaleFields from '../components/sales/ProductSaleFields'
+import { isApiConfigured } from '../lib/api'
+import { fifoCost, productSaleStock, sellableProducts } from '../utils/productVariants'
 import { formatCurrency } from '../utils/currency'
 import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms, inventoryQuantityLabel } from '../utils/businessProfile'
+import { closeKeyboardOnEnter } from '../utils/touch'
+import { paymentMethods } from '../utils/paymentMethods'
 import { summarizePriceLines } from '../utils/pricing'
 import { pickOldestInventory } from '../utils/baleFinancials'
 import { Card, Field, MoneyField, QuantityStepper, Segmented, StickySubmit, SummaryRow } from '../components/sales/SaleFormParts'
 import { friendlyErrorMessage } from '../utils/errorMessages'
-
-export const paymentMethods = [
-  { id: 'cash', label: 'Efectivo' },
-  { id: 'transfer', label: 'Transferencia' },
-  { id: 'card', label: 'Tarjeta' },
-  { id: 'other', label: 'Otro' },
-]
+import { useFieldError } from '../hooks/useFieldError'
+import { useFormDraft, useSavedDraft } from '../hooks/useFormDraft'
+import { useSaleActions } from '../hooks/useSaleActions'
+import { useSaleForm } from '../hooks/useSaleForm'
+import { isSaleDraft, saleHasContent } from '../lib/formDrafts'
 
 const paymentStatuses = [
   { id: 'paid', label: 'Pagó todo' },
@@ -26,9 +33,12 @@ const paymentStatuses = [
 
 const blankPriceLine = (unitPrice = '') => ({ id: crypto.randomUUID(), quantity: 1, unitPrice })
 const blankItem = (categoryId = '', baleInventoryId = '', unitPrice = '') => ({ id: crypto.randomUUID(), categoryId, baleInventoryId, priceLines: [blankPriceLine(unitPrice)] })
+const blankProductItem = (id = crypto.randomUUID()) => ({ id, kind: 'product', productId: '', variantId: '', priceLines: [blankPriceLine()] })
+const isProductItem = (item) => item.kind === 'product'
 const initialSaleForm = (settings = {}) => ({
   items: [blankItem()],
   customerId: 'walk-in',
+  customerName: '',
   newCustomerName: '',
   newCustomerPhone: '',
   fulfillmentMethod: 'pickup',
@@ -41,26 +51,39 @@ const initialSaleForm = (settings = {}) => ({
 })
 
 function NewSalePage() {
-  const { data, registerSale, updateSaleDeliveryStatus, createCustomer, isLoading, error } = usePacaData()
+  const { data } = usePacaData()
+  const source = useSaleForm()
+  const { isReady, isLoading, error } = source
+  const { setDeliveryStatus } = useSaleActions()
   const terms = getBusinessTerms(data.businessProfile)
-  const categories = useMemo(() => data.categories.filter((category) => category.availablePieces > 0), [data.categories])
-  const [form, setForm] = useState(() => initialSaleForm(data.settings))
-  const [settingsApplied, setSettingsApplied] = useState(false)
-  const [formError, setFormError] = useState('')
+  const categories = useMemo(() => source.categories.filter((category) => category.availablePieces > 0), [source.categories])
+  // Venta por producto: solo con Supabase directo (la API en Go aún no la tiene).
+  const productStock = useMemo(() => isApiConfigured ? new Map() : productSaleStock(source.baleInventory, data.bales), [source.baleInventory, data.bales])
+  const products = useMemo(() => sellableProducts(data.products ?? [], productStock), [data.products, productStock])
+  const hasProducts = products.length > 0
+  const savedDraft = useSavedDraft('sale', isSaleDraft)
+  const [form, setForm] = useState(() => ({ ...initialSaleForm(data.settings), ...savedDraft?.form }))
+  const [settingsApplied, setSettingsApplied] = useState(Boolean(savedDraft))
   const [completedSale, setCompletedSale] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
+  const { message: formError, fail, clear: clearError, fieldProps, textFor } = useFieldError({ paused: isSaving })
+  const draft = useFormDraft('sale', savedDraft, { form, hasContent: saleHasContent(form), paused: isSaving || Boolean(completedSale) })
 
   // Al elegir categoría se propone la compra más antigua con existencias y su precio sugerido.
   const itemForCategory = useCallback((categoryId, base = {}) => {
-    const inventory = pickOldestInventory(data.baleInventory, data.bales, categoryId)
+    const inventory = pickOldestInventory(source.baleInventory, data.bales, categoryId)
     return { ...base, categoryId, baleInventoryId: inventory?.id ?? '', priceLines: [blankPriceLine(inventory?.recommendedUnitPrice || '')] }
-  }, [data.baleInventory, data.bales])
+  }, [source.baleInventory, data.bales])
 
   useEffect(() => {
-    if (!isLoading && !settingsApplied) {
+    if (isReady && !isLoading && !settingsApplied) {
       setForm((current) => ({
         ...current,
-        items: current.items.map((item, index) => index === 0 && !item.categoryId && categories[0] ? itemForCategory(categories[0].id, item) : item),
+        items: current.items.map((item, index) => {
+          if (index !== 0 || isProductItem(item) || item.categoryId) return item
+          if (categories[0]) return itemForCategory(categories[0].id, item)
+          return hasProducts ? blankProductItem(item.id) : item
+        }),
         paymentStatus: data.settings.defaultPaymentStatus,
         paymentMethod: data.settings.defaultPaymentMethod,
         deliveryCost: data.settings.defaultDeliveryCost,
@@ -68,22 +91,42 @@ function NewSalePage() {
       }))
       setSettingsApplied(true)
     }
-  }, [categories, data.settings, isLoading, itemForCategory, settingsApplied])
+  }, [categories, data.settings, hasProducts, isReady, isLoading, itemForCategory, settingsApplied])
 
   useEffect(() => {
     if (!categories.length) return
     setForm((current) => ({
       ...current,
-      items: current.items.map((item) => categories.some((category) => category.id === item.categoryId)
+      items: current.items.map((item) => isProductItem(item) || categories.some((category) => category.id === item.categoryId)
         ? item
         : itemForCategory(categories[0].id, item)),
     }))
   }, [categories, itemForCategory])
 
   const calculatedItems = useMemo(() => form.items.map((item) => {
-    const inventory = data.baleInventory.find((row) => row.id === item.baleInventoryId)
     const priceLines = item.priceLines.map((line) => ({ ...line, quantity: Number(line.quantity) || 0, unitPrice: Number(line.unitPrice) || 0 }))
     const totals = summarizePriceLines(priceLines)
+    if (isProductItem(item)) {
+      const entry = productStock.get(item.variantId)
+      const cost = fifoCost(entry, totals.quantity)
+      return {
+        ...item,
+        // Misma forma que un artículo por lote para avisos, resumen y confirmación.
+        category: entry && { name: entry.label },
+        inventory: entry && {
+          isActive: true,
+          availablePieces: entry.available,
+          recommendedUnitPrice: entry.recommendedUnitPrice,
+          estimatedUnitCost: totals.quantity > 0 ? cost / totals.quantity : entry.rows[0]?.unitCost ?? 0,
+          baleCode: entry.label,
+        },
+        normalizedPriceLines: priceLines,
+        quantity: totals.quantity,
+        merchandiseTotal: totals.merchandiseTotal,
+        merchandiseCost: cost,
+      }
+    }
+    const inventory = source.baleInventory.find((row) => row.id === item.baleInventoryId)
     return {
       ...item,
       category: categories.find((category) => category.id === item.categoryId),
@@ -93,7 +136,7 @@ function NewSalePage() {
       merchandiseTotal: totals.merchandiseTotal,
       merchandiseCost: totals.quantity * (inventory?.estimatedUnitCost ?? 0),
     }
-  }), [categories, data.baleInventory, form.items])
+  }), [categories, source.baleInventory, form.items, productStock])
 
   const quantity = calculatedItems.reduce((sum, item) => sum + item.quantity, 0)
   const merchandiseTotal = calculatedItems.reduce((sum, item) => sum + item.merchandiseTotal, 0)
@@ -106,12 +149,12 @@ function NewSalePage() {
   const balance = Math.max(0, total - firstPayment)
   const estimatedProfit = total - merchandiseCost - deliveryCost
   const hasPriceWarning = calculatedItems.some((item) => item.priceLines.some((line) => line.unitPrice > 0 && line.unitPrice < (item.inventory?.recommendedUnitPrice ?? 0)))
-  const selectedCustomer = data.customers.find((customer) => customer.id === form.customerId)
-  const customerName = form.customerId === 'new' ? form.newCustomerName.trim() || 'Cliente nuevo' : selectedCustomer?.name ?? 'Venta de mostrador'
+  const selectedCustomer = source.customers ? source.customers.find((customer) => customer.id === form.customerId) : form.customerName && { name: form.customerName }
+  const customerName = form.customerId === 'new' ? form.newCustomerName.trim() || 'Cliente nuevo' : selectedCustomer?.name || 'Venta de mostrador'
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }))
-    setFormError('')
+    clearError()
   }
 
   function updateItem(itemId, field, value) {
@@ -119,17 +162,24 @@ function NewSalePage() {
       ...current,
       items: current.items.map((item) => {
         if (item.id !== itemId) return item
+        if (field === 'kind') return value === 'product' ? blankProductItem(item.id) : itemForCategory(categories[0]?.id ?? '', { id: item.id })
         if (field === 'categoryId') return itemForCategory(value, item)
+        if (field === 'productId') {
+          const product = products.find((option) => option.id === value)
+          const variantId = product?.variants.length === 1 ? product.variants[0].id : ''
+          return { ...item, productId: value, variantId, priceLines: [blankPriceLine(productStock.get(variantId)?.recommendedUnitPrice || '')] }
+        }
+        if (field === 'variantId') return { ...item, variantId: value, priceLines: [blankPriceLine(productStock.get(value)?.recommendedUnitPrice || '')] }
         return {
           ...item,
           [field]: value,
           ...(field === 'baleInventoryId' ? {
-            priceLines: [blankPriceLine(data.baleInventory.find((inventory) => inventory.id === value)?.recommendedUnitPrice || '')],
+            priceLines: [blankPriceLine(source.baleInventory.find((inventory) => inventory.id === value)?.recommendedUnitPrice || '')],
           } : {}),
         }
       }),
     }))
-    setFormError('')
+    clearError()
   }
 
   function updatePriceLine(itemId, lineId, field, value) {
@@ -140,11 +190,11 @@ function NewSalePage() {
         priceLines: item.priceLines.map((line) => line.id === lineId ? { ...line, [field]: value } : line),
       } : item),
     }))
-    setFormError('')
+    clearError()
   }
 
   function addItem() {
-    setForm((current) => ({ ...current, items: [...current.items, itemForCategory(categories[0]?.id ?? '', { id: crypto.randomUUID() })] }))
+    setForm((current) => ({ ...current, items: [...current.items, categories.length ? itemForCategory(categories[0].id, { id: crypto.randomUUID() }) : blankProductItem()] }))
   }
 
   function removeItem(itemId) {
@@ -168,43 +218,71 @@ function NewSalePage() {
     }))
   }
 
+  function startNewSale() {
+    draft.clear()
+    setCompletedSale(null)
+    clearError()
+    setForm(initialSaleForm(data.settings))
+    setSettingsApplied(false)
+    window.scrollTo(0, 0)
+  }
+
+  // Con la API, un envío sin confirmar se repite igual antes de editar nada.
+  const isLocked = source.canResend && draft.notice === 'uncertain' && Boolean(draft.getPendingRequest())
+
   async function handleSubmit(event) {
     event.preventDefault()
-    if (!calculatedItems.length) return setFormError('Agrega al menos un artículo.')
-    if (calculatedItems.some((item) => !item.category || !item.inventory || item.inventory.isActive === false)) return setFormError(`Selecciona la categoría y ${terms.purchaseSingularLower} activa de cada artículo.`)
-    if (new Set(calculatedItems.map((item) => item.baleInventoryId)).size !== calculatedItems.length) return setFormError(`No repitas la misma categoría y ${terms.purchaseSingularLower}; agrega sus precios dentro del mismo artículo.`)
-    for (const item of calculatedItems) {
-      if (item.normalizedPriceLines.some((line) => !Number.isInteger(line.quantity) || line.quantity < 1 || line.unitPrice <= 0)) return setFormError('Cada precio necesita una cantidad entera y un monto mayores que cero.')
-      if (item.quantity > item.inventory.availablePieces) return setFormError(`${item.inventory.baleCode} solo tiene ${item.inventory.availablePieces} ${terms.inventoryUnitPluralLower} disponibles de ${item.category.name}.`)
+    if (isLocked) return send(null, draft.getPendingRequest())
+    if (!calculatedItems.length) return fail('Agrega al menos un artículo.')
+    const incompleteProduct = calculatedItems.findIndex((item) => isProductItem(item) && !item.inventory)
+    if (incompleteProduct >= 0) return fail('Elige el producto y su variante de cada artículo.', `items[${incompleteProduct}].${calculatedItems[incompleteProduct].productId ? 'variantId' : 'productId'}`)
+    const incomplete = calculatedItems.findIndex((item) => !item.category || !item.inventory || item.inventory.isActive === false)
+    if (incomplete >= 0) return fail(`Selecciona la categoría y ${terms.purchaseSingularLower} activa de cada artículo.`, `items[${incomplete}].baleInventoryId`)
+    const itemKey = (item) => isProductItem(item) ? `v:${item.variantId}` : `i:${item.baleInventoryId}`
+    const repeated = calculatedItems.findIndex((item, index) => calculatedItems.findIndex((other) => itemKey(other) === itemKey(item)) !== index)
+    if (repeated >= 0) return fail(isProductItem(calculatedItems[repeated]) ? 'No repitas la misma variante; agrega sus precios dentro del mismo artículo.' : `No repitas la misma categoría y ${terms.purchaseSingularLower}; agrega sus precios dentro del mismo artículo.`, `items[${repeated}].${isProductItem(calculatedItems[repeated]) ? 'variantId' : 'baleInventoryId'}`)
+    for (const [itemIndex, item] of calculatedItems.entries()) {
+      const badLine = item.normalizedPriceLines.findIndex((line) => !Number.isInteger(line.quantity) || line.quantity < 1 || line.unitPrice <= 0)
+      if (badLine >= 0) return fail('Cada precio necesita una cantidad entera y un monto mayores que cero.', `items[${itemIndex}].priceLines[${badLine}].${item.normalizedPriceLines[badLine].unitPrice <= 0 ? 'unitPrice' : 'quantity'}`)
+      if (isProductItem(item) && item.quantity > item.inventory.availablePieces) return fail(`Solo hay ${item.inventory.availablePieces} disponibles de ${item.category.name}.`, `items[${itemIndex}].priceLines[0].quantity`)
+      if (item.quantity > item.inventory.availablePieces) return fail(`${item.inventory.baleCode} solo tiene ${item.inventory.availablePieces} ${terms.inventoryUnitPluralLower} disponibles de ${item.category.name}.`, `items[${itemIndex}].priceLines[0].quantity`)
     }
-    if (form.customerId === 'new' && !form.newCustomerName.trim()) return setFormError('Escribe el nombre del cliente nuevo.')
-    if (hasDelivery && form.customerId === 'walk-in') return setFormError('Elige o crea un cliente para realizar el envío.')
-    if (hasDelivery && deliveryCost <= 0) return setFormError('El costo real del delivery es obligatorio solamente cuando hay envío.')
-    if (deliveryCharge < 0) return setFormError('El cobro de delivery no puede ser negativo.')
-    if (form.paymentStatus !== 'paid' && form.customerId === 'walk-in') return setFormError('Elige un cliente para dejar un saldo pendiente.')
-    if (form.paymentStatus === 'partial' && (!(firstPayment > 0) || firstPayment >= total)) return setFormError('El primer pago debe ser mayor que cero y menor que el total.')
+    if (form.customerId === 'new' && !form.newCustomerName.trim()) return fail('Escribe el nombre del cliente nuevo.', 'newCustomer.name')
+    if (hasDelivery && form.customerId === 'walk-in') return fail('Elige o crea un cliente para realizar el envío.', 'customerId')
+    if (hasDelivery && deliveryCost <= 0) return fail('El costo real del delivery es obligatorio solamente cuando hay envío.', 'deliveryCost')
+    if (deliveryCharge < 0) return fail('El cobro de delivery no puede ser negativo.', 'deliveryCharge')
+    if (form.paymentStatus !== 'paid' && form.customerId === 'walk-in') return fail('Elige un cliente para dejar un saldo pendiente.', 'customerId')
+    if (form.paymentStatus === 'partial' && (!(firstPayment > 0) || firstPayment >= total)) return fail('El primer pago debe ser mayor que cero y menor que el total.', 'paidAmount')
 
+    const order = {
+      items: calculatedItems.map((item) => isProductItem(item)
+        ? { productVariantId: item.variantId, priceLines: item.normalizedPriceLines }
+        : { categoryId: item.categoryId, baleInventoryId: item.baleInventoryId, priceLines: item.normalizedPriceLines }),
+      customerId: form.customerId,
+      newCustomer: { name: form.newCustomerName, phone: form.newCustomerPhone },
+      fulfillmentMethod: form.fulfillmentMethod,
+      deliveryCost,
+      deliveryCharge,
+      paymentStatus: form.paymentStatus,
+      paymentMethod: form.paymentMethod,
+      paidAmount: firstPayment,
+    }
+    await send(order, source.createRequest(order))
+  }
+
+  async function send(order, request) {
     setIsSaving(true)
+    clearError()
+    draft.markSubmitted(request)
     try {
-      let customerId = form.customerId
-      if (customerId === 'new') {
-        const customer = await createCustomer({ name: form.newCustomerName, phone: form.newCustomerPhone, isPriority: false })
-        customerId = customer.id
-      }
-      const createdSale = await registerSale({
-        items: calculatedItems.map((item) => ({ categoryId: item.categoryId, baleInventoryId: item.baleInventoryId, priceLines: item.normalizedPriceLines })),
-        customerId,
-        fulfillmentMethod: form.fulfillmentMethod,
-        deliveryCost,
-        deliveryCharge,
-        paymentStatus: form.paymentStatus,
-        paymentMethod: form.paymentMethod,
-        paidAmount: firstPayment,
-      })
+      // Si la venta falla, el reintento usa el cliente ya creado.
+      const createdSale = await source.submitSale(order, request, (customerId) => setForm((current) => ({ ...current, customerId })))
+      draft.clear()
+      window.scrollTo(0, 0)
       // Venta en tienda que el cliente ya se llevó: queda entregada, no "Por preparar".
       let deliveryNotice = ''
       if (!hasDelivery && form.handedOver && createdSale?.id) {
-        try { await updateSaleDeliveryStatus(createdSale.id, 'delivered') }
+        try { await setDeliveryStatus(createdSale, 'delivered') }
         catch { deliveryNotice = 'La venta se guardó, pero no pudimos marcarla como entregada. Hazlo desde Pedidos.' }
       }
       setCompletedSale({
@@ -216,7 +294,8 @@ function NewSalePage() {
         estimatedProfit,
       })
     } catch (saveError) {
-      setFormError(friendlyErrorMessage(saveError, 'No fue posible registrar la venta.'))
+      draft.markFailed(source.isRejected(saveError))
+      fail(friendlyErrorMessage(saveError, 'No fue posible registrar la venta.'), saveError.field)
     } finally {
       setIsSaving(false)
     }
@@ -226,30 +305,33 @@ function NewSalePage() {
     return (
       <div className="min-h-full bg-cs-canvas text-cs-ink">
         <PageHeader title="Nueva venta" backTo="/ventas" />
-        <div className="page-content py-4"><SaleConfirmation sale={completedSale} terms={terms} onAgain={() => { setCompletedSale(null); setForm(initialSaleForm(data.settings)); setSettingsApplied(false) }} /></div>
+        <div className="page-content py-4"><SaleConfirmation sale={completedSale} terms={terms} onAgain={startNewSale} /></div>
       </div>
     )
   }
-  const hasInventory = categories.length > 0
+  const hasInventory = categories.length > 0 || hasProducts
 
   return (
     <div className="min-h-full bg-cs-canvas text-cs-ink">
       <PageHeader title="Nueva venta" backTo="/ventas" />
       <div className="page-content pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3 lg:pb-8">
-        {!isLoading && !error && !hasInventory ? <EmptyState icon={PackageX} title="No hay inventario disponible para vender" description={`Registra primero ${terms.purchaseSingularLower} con inventario.`} action={{ to: '/pacas/nueva', label: `Registrar ${terms.purchaseSingularLower}` }} /> : (
-          <form className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,22rem)] lg:gap-6" onSubmit={handleSubmit}>
-            <div className="min-w-0 space-y-4">
+        <DraftNotice notice={draft.notice} listPath="/ventas" listLabel="Ver pedidos" onDiscard={startNewSale} onResend={isLocked ? () => send(null, draft.getPendingRequest()) : undefined} disabled={isSaving} />
+        {!isReady ? <LoadNotice error={error} onRetry={source.refetch} label="Cargando inventario…" /> : !isLoading && !error && !hasInventory && !isLocked ? <EmptyState icon={PackageX} title="No hay inventario disponible para vender" description={`Registra primero ${terms.purchaseSingularLower} con inventario.`} action={{ to: '/pacas/nueva', label: `Registrar ${terms.purchaseSingularLower}` }} /> : (
+          <form className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,22rem)] lg:gap-6" onSubmit={handleSubmit} onKeyDown={closeKeyboardOnEnter}>
+            <div inert={isLocked || isSaving} className={`min-w-0 space-y-4 ${isLocked ? 'opacity-60' : ''}`}>
               <Card title="¿Qué vendiste?" action={<button type="button" onClick={addItem} className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-cs-accent-soft px-3.5 text-[13px] font-bold text-cs-on-accent-soft hover:bg-[#c8ebe9]"><Plus aria-hidden="true" size={16} strokeWidth={2.6} />Otro artículo</button>}>
                 <div className="space-y-3">
                   {calculatedItems.map((item, itemIndex) => {
-                    const baleOptions = data.baleInventory.filter((inventory) => inventory.isActive !== false && inventory.categoryId === item.categoryId && inventory.availablePieces > 0)
+                    const isProduct = isProductItem(item)
+                    const baleOptions = source.baleInventory.filter((inventory) => inventory.isActive !== false && inventory.purchaseMode !== 'units' && inventory.categoryId === item.categoryId && inventory.availablePieces > 0)
                     return (
                       <article key={item.id} className={`space-y-3 ${calculatedItems.length > 1 ? 'rounded-3xl bg-cs-sunken/60 p-3 sm:p-4' : ''}`}>
                         {calculatedItems.length > 1 && <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-extrabold">Artículo {itemIndex + 1}</h3><button type="button" onClick={() => removeItem(item.id)} className="summary-card grid size-11 place-items-center rounded-full text-cs-danger hover:bg-cs-danger-soft" aria-label={`Quitar artículo ${itemIndex + 1}`}><Trash2 aria-hidden="true" size={18} /></button></div>}
-                        <div className="grid gap-3 sm:grid-cols-2">
+                        {categories.length > 0 && hasProducts && <Segmented label={`Tipo del artículo ${itemIndex + 1}`} options={[{ id: 'batch', label: 'Por lote', icon: Boxes }, { id: 'product', label: 'Por producto', icon: Shapes }]} value={isProduct ? 'product' : 'batch'} onChange={(value) => value !== (isProduct ? 'product' : 'batch') && updateItem(item.id, 'kind', value)} />}
+                        {isProduct ? <ProductSaleFields item={item} itemIndex={itemIndex} products={products} onChange={(field, value) => updateItem(item.id, field, value)} fieldProps={fieldProps} textFor={textFor} /> : <div className="grid gap-3 sm:grid-cols-2">
                           <Field label="Categoría"><select value={item.categoryId} onChange={(event) => updateItem(item.id, 'categoryId', event.target.value)} className="auth-input">{categories.map((category) => <option key={category.id} value={category.id}>{category.name} · {category.availablePieces} disponibles</option>)}</select></Field>
-                          <Field label={`${terms.purchaseSingular} de origen`}><select required value={item.baleInventoryId} onChange={(event) => updateItem(item.id, 'baleInventoryId', event.target.value)} className="auth-input"><option value="">Selecciona {terms.purchaseSingularLower}</option>{baleOptions.map((inventory) => <option key={inventory.id} value={inventory.id}>{inventory.baleCode} · {inventory.availablePieces} disponibles</option>)}</select></Field>
-                        </div>
+                          <Field label={`${terms.purchaseSingular} de origen`} error={textFor(`items[${itemIndex}].baleInventoryId`)}><select {...fieldProps(`items[${itemIndex}].baleInventoryId`)} required value={item.baleInventoryId} onChange={(event) => updateItem(item.id, 'baleInventoryId', event.target.value)} className="auth-input"><option value="">Selecciona {terms.purchaseSingularLower}</option>{baleOptions.map((inventory) => <option key={inventory.id} value={inventory.id}>{inventory.baleCode} · {inventory.availablePieces} disponibles</option>)}</select></Field>
+                        </div>}
                         {item.inventory && (
                           <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[13px] text-cs-muted">
                             <span>Sugerido <b className="text-cs-ink">{formatCurrency(item.inventory.recommendedUnitPrice)}</b> · costo {formatCurrency(item.inventory.estimatedUnitCost)}</span>
@@ -264,8 +346,8 @@ function NewSalePage() {
                             return (
                               <div key={line.id} className={`rounded-2xl p-3 ${warning ? belowCost ? 'bg-cs-danger-soft' : 'bg-amber-50' : 'bg-cs-sunken'}`}>
                                 <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
-                                  <QuantityStepper id={`quantity-${line.id}`} label={`Cantidad ${lineIndex + 1}`} value={line.quantity} onChange={(value) => updatePriceLine(item.id, line.id, 'quantity', value)} />
-                                  <MoneyField label={`Precio por ${terms.inventoryUnitSingularLower}`} value={line.unitPrice} min="1" onChange={(value) => updatePriceLine(item.id, line.id, 'unitPrice', value)} />
+                                  <QuantityStepper name={`items[${itemIndex}].priceLines[${lineIndex}].quantity`} id={`quantity-${line.id}`} label={`Cantidad ${lineIndex + 1}`} value={line.quantity} onChange={(value) => updatePriceLine(item.id, line.id, 'quantity', value)} />
+                                  <MoneyField inputProps={fieldProps(`items[${itemIndex}].priceLines[${lineIndex}].unitPrice`)} label={`Precio por ${terms.inventoryUnitSingularLower}`} value={line.unitPrice} min="1" onChange={(value) => updatePriceLine(item.id, line.id, 'unitPrice', value)} />
                                   {item.priceLines.length > 1 ? <button type="button" onClick={() => removePriceLine(item.id, line.id)} className="summary-card mb-1 grid size-11 place-items-center rounded-full text-cs-danger hover:bg-cs-danger-soft" aria-label="Quitar precio"><Trash2 aria-hidden="true" size={17} /></button> : <span />}
                                 </div>
                                 <div className="mt-2 flex items-center justify-between gap-3 text-[13px]">
@@ -284,8 +366,15 @@ function NewSalePage() {
               </Card>
 
               <Card title="Cliente">
-                <label htmlFor="sale-customer" className="sr-only">Cliente</label><select id="sale-customer" value={form.customerId} onChange={(event) => update('customerId', event.target.value)} className="auth-input"><option value="walk-in">Venta de mostrador</option><option value="new">+ Crear cliente nuevo</option>{data.customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select>
-                {form.customerId === 'new' && <div className="mt-3 grid gap-3 sm:grid-cols-2"><Field label="Nombre completo"><input value={form.newCustomerName} onChange={(event) => update('newCustomerName', event.target.value)} className="auth-input" /></Field><Field label="Teléfono"><input type="tel" value={form.newCustomerPhone} onChange={(event) => update('newCustomerPhone', event.target.value)} className="auth-input" /></Field></div>}
+                {source.customers ? (
+                  <>
+                    <label htmlFor="sale-customer" className="sr-only">Cliente</label><select {...fieldProps('customerId')} id="sale-customer" value={form.customerId} onChange={(event) => update('customerId', event.target.value)} className="auth-input"><option value="walk-in">Venta de mostrador</option><option value="new">+ Crear cliente nuevo</option>{source.customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select>
+                  </>
+                ) : (
+                  <CustomerPicker customerId={form.customerId} customerName={form.customerName} onSelect={(selection) => { setForm((current) => ({ ...current, ...selection })); clearError() }} fieldProps={fieldProps('customerId')} />
+                )}
+                <FieldError>{textFor('customerId')}</FieldError>
+                {form.customerId === 'new' && <div className="mt-3 grid gap-3 sm:grid-cols-2"><Field label="Nombre completo" error={textFor('newCustomer.name')}><input {...fieldProps('newCustomer.name')} value={form.newCustomerName} onChange={(event) => update('newCustomerName', event.target.value)} className="auth-input" /></Field><Field label="Teléfono" error={textFor('newCustomer.phone')}><input {...fieldProps('newCustomer.phone')} type="tel" value={form.newCustomerPhone} onChange={(event) => update('newCustomerPhone', event.target.value)} className="auth-input" /></Field></div>}
               </Card>
 
               <Card title="¿Cómo pagó?">
@@ -296,7 +385,7 @@ function NewSalePage() {
                     <div className="flex flex-wrap gap-2">{paymentMethods.map((method) => <button key={method.id} type="button" aria-pressed={form.paymentMethod === method.id} onClick={() => update('paymentMethod', method.id)} className={`summary-card min-h-11 rounded-full px-4 text-sm font-bold ${form.paymentMethod === method.id ? 'bg-cs-accent-soft text-cs-on-accent-soft ring-2 ring-cs-accent' : 'bg-cs-surface text-cs-ink ring-1 ring-cs-line-strong'}`}>{method.label}</button>)}</div>
                   </fieldset>
                 )}
-                {form.paymentStatus === 'partial' && <div className="mt-4"><MoneyField label="¿Cuánto abonó?" min="1" value={form.paidAmount} onChange={(value) => update('paidAmount', value)} required /></div>}
+                {form.paymentStatus === 'partial' && <div className="mt-4"><MoneyField inputProps={fieldProps('paidAmount')} error={textFor('paidAmount')} label="¿Cuánto abonó?" min="1" value={form.paidAmount} onChange={(value) => update('paidAmount', value)} required /></div>}
                 {form.paymentStatus !== 'paid' && form.customerId === 'walk-in' && <p className="mt-3 text-[13px] font-semibold text-amber-800">Elige un cliente para dejarle saldo pendiente.</p>}
               </Card>
 
@@ -308,7 +397,7 @@ function NewSalePage() {
                     <span>Ya se lo llevó <span className="block text-[13px] font-medium text-cs-muted">Desmárcalo si lo apartó y lo retira después.</span></span>
                   </label>
                 )}
-                {hasDelivery && <div className="mt-4 grid gap-3 sm:grid-cols-2"><MoneyField label="Costo real del delivery" min="1" value={form.deliveryCost} onChange={(value) => update('deliveryCost', value)} required /><MoneyField label="Cobro de delivery al cliente" value={form.deliveryCharge} onChange={(value) => update('deliveryCharge', value)} /></div>}
+                {hasDelivery && <div className="mt-4 grid gap-3 sm:grid-cols-2"><MoneyField inputProps={fieldProps('deliveryCost')} error={textFor('deliveryCost')} label="Costo real del delivery" min="1" value={form.deliveryCost} onChange={(value) => update('deliveryCost', value)} required /><MoneyField label="Cobro de delivery al cliente" value={form.deliveryCharge} onChange={(value) => update('deliveryCharge', value)} /></div>}
               </Card>
             </div>
 
@@ -358,7 +447,7 @@ function SaleConfirmation({ sale, onAgain, terms }) {
       {sale.deliveryNotice && <p role="alert" className="mt-3 rounded-2xl bg-cs-danger-soft p-3 text-sm font-semibold text-cs-danger">{sale.deliveryNotice}</p>}
       <p className="mt-4 text-[2rem] font-extrabold tabular-nums">{formatCurrency(sale.total)}</p>
       <div className="mt-4 space-y-3 rounded-2xl bg-cs-sunken p-4 text-left">
-        {sale.items.map((item, index) => <div key={item.id}><p className="text-sm font-bold">{index + 1}. {item.category?.name} · {item.inventory?.baleCode}</p>{item.priceLines.map((line) => <p key={line.id} className="mt-1 flex justify-between text-sm text-cs-muted"><span>{line.quantity} × {formatCurrency(line.unitPrice)}</span><b className="text-cs-ink tabular-nums">{formatCurrency(line.quantity * line.unitPrice)}</b></p>)}</div>)}
+        {sale.items.map((item, index) => <div key={item.id}><p className="text-sm font-bold">{index + 1}. {item.kind === 'product' ? item.category?.name : `${item.category?.name} · ${item.inventory?.baleCode}`}</p>{item.priceLines.map((line) => <p key={line.id} className="mt-1 flex justify-between text-sm text-cs-muted"><span>{line.quantity} × {formatCurrency(line.unitPrice)}</span><b className="text-cs-ink tabular-nums">{formatCurrency(line.quantity * line.unitPrice)}</b></p>)}</div>)}
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-2 text-left">
         <ConfirmationRow label="Pagó" value={`${formatCurrency(sale.firstPayment)}${sale.firstPayment ? ` · ${sale.paymentMethod}` : ''}`} />

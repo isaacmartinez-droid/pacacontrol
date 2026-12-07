@@ -1,0 +1,221 @@
+{
+  "source": "backend/spec/generate-fixtures.mjs",
+  "cases": [
+    {
+      "name": "pagos en efectivo por fecha local",
+      "fn": "cashReconciliation",
+      "input": {
+        "data": {
+          "sales": [
+            {
+              "firstPaymentAmount": "800.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-18T04:00:00Z",
+              "secondPaymentAmount": "500.00",
+              "secondPaymentMethod": "transfer",
+              "secondPaymentAt": "2026-09-17T18:00:00Z",
+              "additionalPayments": [
+                {
+                  "amount": "200.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-17T19:00:00Z"
+                },
+                {
+                  "amount": "100.00",
+                  "method": "cash",
+                  "paidAt": "2026-09-18T06:00:00Z"
+                }
+              ]
+            }
+          ],
+          "expenses": [
+            {
+              "amount": "100.00",
+              "paymentMethod": "cash",
+              "expenseDate": "2026-09-17"
+            },
+            {
+              "amount": "500.00",
+              "paymentMethod": "transfer",
+              "expenseDate": "2026-09-17"
+            }
+          ]
+        },
+        "form": {
+          "opening": "300.00",
+          "otherIncome": "50.00",
+          "otherOutflows": "200.00",
+          "counted": "1000.00",
+          "startDate": "2026-09-17",
+          "endDate": "2026-09-17"
+        },
+        "now": "2026-09-19T00:00:00Z"
+      },
+      "expected": {
+        "collected": "1000.00",
+        "cashExpenses": "100.00",
+        "expected": "1050.00",
+        "difference": "-50.00",
+        "unknownExpenseCount": 0
+      }
+    },
+    {
+      "name": "un pago futuro no cuenta",
+      "fn": "cashReconciliation",
+      "input": {
+        "data": {
+          "sales": [
+            {
+              "firstPaymentAmount": "100.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-17T22:00:00Z"
+            }
+          ],
+          "expenses": []
+        },
+        "form": {
+          "opening": "0.00",
+          "otherIncome": "0.00",
+          "otherOutflows": "0.00",
+          "counted": "0.00",
+          "startDate": "2026-09-17",
+          "endDate": "2026-09-17"
+        },
+        "now": "2026-09-17T21:00:00Z"
+      },
+      "expected": {
+        "collected": "0.00",
+        "cashExpenses": "0.00",
+        "expected": "0.00",
+        "difference": "0.00",
+        "unknownExpenseCount": 0
+      }
+    },
+    {
+      "name": "un pago en el instante exacto cuenta",
+      "fn": "cashReconciliation",
+      "input": {
+        "data": {
+          "sales": [
+            {
+              "firstPaymentAmount": "100.00",
+              "firstPaymentMethod": "cash",
+              "firstPaymentAt": "2026-09-17T22:00:00Z"
+            }
+          ],
+          "expenses": []
+        },
+        "form": {
+          "opening": "0.00",
+          "otherIncome": "0.00",
+          "otherOutflows": "0.00",
+          "counted": "0.00",
+          "startDate": "2026-09-17",
+          "endDate": "2026-09-17"
+        },
+        "now": "2026-09-17T22:00:00Z"
+      },
+      "expected": {
+        "collected": "100.00",
+        "cashExpenses": "0.00",
+        "expected": "100.00",
+        "difference": "-100.00",
+        "unknownExpenseCount": 0
+      }
+    },
+    {
+      "name": "los gastos desconocidos se advierten y no se restan",
+      "fn": "cashReconciliation",
+      "input": {
+        "data": {
+          "sales": [],
+          "expenses": [
+            {
+              "amount": "50.00",
+              "paymentMethod": "unknown",
+              "expenseDate": "2026-09-17"
+            },
+            {
+              "amount": "100.00",
+              "paymentMethod": "unknown",
+              "expenseDate": "2026-09-17"
+            },
+            {
+              "amount": "900.00",
+              "paymentMethod": "unknown",
+              "expenseDate": "2026-08-17"
+            }
+          ]
+        },
+        "form": {
+          "opening": "0.00",
+          "otherIncome": "0.00",
+          "otherOutflows": "0.00",
+          "counted": "0.00",
+          "startDate": "2026-09-17",
+          "endDate": "2026-09-17"
+        },
+        "now": "2026-09-19T00:00:00Z"
+      },
+      "expected": {
+        "collected": "0.00",
+        "cashExpenses": "0.00",
+        "expected": "0.00",
+        "difference": "0.00",
+        "unknownExpenseCount": 2
+      }
+    },
+    {
+      "name": "caja cuadrada sin ruido flotante",
+      "fn": "cashReconciliation",
+      "input": {
+        "data": {
+          "sales": [],
+          "expenses": []
+        },
+        "form": {
+          "opening": "0.10",
+          "otherIncome": "0.20",
+          "otherOutflows": "0.00",
+          "counted": "0.30",
+          "startDate": "2026-09-01",
+          "endDate": "2026-09-30"
+        },
+        "now": "2026-10-02T00:00:00Z"
+      },
+      "expected": {
+        "collected": "0.00",
+        "cashExpenses": "0.00",
+        "expected": "0.30",
+        "difference": "0.00",
+        "unknownExpenseCount": 0
+      }
+    },
+    {
+      "name": "sobrante de diez centavos",
+      "fn": "cashReconciliation",
+      "input": {
+        "data": {
+          "sales": [],
+          "expenses": []
+        },
+        "form": {
+          "opening": "0.10",
+          "otherIncome": "0.20",
+          "otherOutflows": "0.00",
+          "counted": "0.40",
+          "startDate": "2026-09-01",
+          "endDate": "2026-09-30"
+        },
+        "now": "2026-10-02T00:00:00Z"
+      },
+      "expected": {
+        "collected": "0.00",
+        "cashExpenses": "0.00",
+        "expected": "0.30",
+        "difference": "0.10",
+        "unknownExpenseCount": 0
+      }
+    }
+  ]
+}
