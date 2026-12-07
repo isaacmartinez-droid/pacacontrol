@@ -10025,14 +10025,14 @@ begin
     '[{"value_1":"50 ml","barcode":"7503000000505"},{"value_1":"100 ml","sale_price":1900,"barcode":"7503000001007"}]'::jsonb,
     'Brisa');
 
-  perform public.register_product_purchase_with_expiry(v_today - 9, 200, 0, (
+  perform public.register_product_purchase_with_expiry(v_today - 30, 200, 0, (
     select jsonb_agg(jsonb_build_object('product_variant_id', pv.id, 'quantity', 6, 'unit_cost', 520))
     from public.product_variants pv where pv.product_id = v_tenis.id), '[]'::jsonb);
-  perform public.register_product_purchase_with_expiry(v_today - 6, 120, 0, (
+  perform public.register_product_purchase_with_expiry(v_today - 28, 120, 0, (
     select jsonb_agg(jsonb_build_object('product_variant_id', pv.id, 'quantity', 8, 'unit_cost', 230,
       'expires_on', case when pv.value_1 = 'Canela' then v_today + 20 else v_today + 240 end))
     from public.product_variants pv where pv.product_id = v_base.id), '[]'::jsonb);
-  perform public.register_product_purchase_with_expiry(v_today - 6, 0, 0, (
+  perform public.register_product_purchase_with_expiry(v_today - 28, 0, 0, (
     select jsonb_agg(jsonb_build_object('product_variant_id', pv.id, 'quantity', 4,
       'unit_cost', case when pv.value_1 = '50 ml' then 600 else 950 end, 'expires_on', v_today + 400))
     from public.product_variants pv where pv.product_id = v_perfume.id), '[]'::jsonb);
@@ -10067,21 +10067,25 @@ begin
     end loop;
   end loop;
 
-  -- 7. Algunas ventas por producto en la última semana
-  for v_variant in
-    select pv.id, coalesce(pv.sale_price, p.sale_price) price, row_number() over (order by p.name, pv.sort_order) rn
+  -- 7. Ventas por producto repartidas en las últimas 4 semanas (una cada 3 días),
+  -- para que ningún día quede como pico frente a la semana anterior.
+  for v_day in reverse 27..0 loop
+    continue when v_day % 3 <> 0;
+    select pv.id, coalesce(pv.sale_price, p.sale_price) price into v_variant
     from public.product_variants pv join public.products p on p.id = pv.product_id
     where p.owner_id = v_owner
-  loop
-    continue when v_variant.rn % 2 = 0;
+    order by p.name, pv.sort_order
+    offset (v_day / 3) % (select count(*) from public.product_variants pv2 join public.products p2 on p2.id = pv2.product_id where p2.owner_id = v_owner)
+    limit 1;
+    continue when v_variant.id is null;
     perform public.register_sale_with_items(
       p_items := jsonb_build_array(jsonb_build_object('product_variant_id', v_variant.id,
-        'price_lines', jsonb_build_array(jsonb_build_object('quantity', 1 + (v_variant.rn % 2)::int, 'unit_price', v_variant.price)))),
+        'price_lines', jsonb_build_array(jsonb_build_object('quantity', 1, 'unit_price', v_variant.price)))),
       p_payment_method := 'cash',
-      p_customer_id := v_customers[1 + (v_variant.rn % 8)::int],
+      p_customer_id := v_customers[1 + (v_day % 8)],
       p_fulfillment_method := 'pickup',
       p_payment_status := 'paid',
-      p_sold_at := ((v_today - (v_variant.rn % 5)::int) + time '15:00') at time zone 'America/Managua');
+      p_sold_at := ((v_today - v_day) + time '15:00') at time zone 'America/Managua');
   end loop;
 
   update public.sales set delivery_status = 'delivered'

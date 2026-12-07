@@ -144,7 +144,18 @@ test('ventas de la semana por día comparan con la semana anterior hasta hoy', a
   assert.equal(week.days[4].isFuture, true)
   assert.equal(week.weekTotal, 1349)
   assert.equal(week.previousToDate, 80)
-  assert.equal(Math.round(week.change * 100), 1586)
+  // Base menor de C$500: no se da porcentaje.
+  assert.equal(week.change, null)
   assert.equal(calculateWeekSales([], now).change, null)
 })
 
+
+test('el porcentaje semanal se omite con base pequeña o cambios extremos', async () => {
+  const { weekChange } = await import('./dashboardFinancials.js')
+  assert.equal(weekChange(1000, 0), null)
+  assert.equal(weekChange(1000, 499), null)
+  assert.equal(weekChange(1500, 1000), 0.5)
+  assert.equal(weekChange(500, 1000), -0.5)
+  assert.equal(weekChange(4000, 1000), 3)
+  assert.equal(weekChange(5000, 1000), null)
+})

@@ -97,6 +97,16 @@ function shiftDateKey(key, days) {
   return date.toISOString().slice(0, 10)
 }
 
+// Porcentaje frente a los mismos días de la semana anterior. Con una base
+// pequeña (menos de C$500) o un cambio de más de ±300 % el porcentaje engaña:
+// en ese caso no se da y el inicio muestra el monto anterior.
+export const MIN_WEEK_BASE = 500
+export function weekChange(current, previous) {
+  if (!(previous >= MIN_WEEK_BASE)) return null
+  const change = (current - previous) / previous
+  return Math.abs(change) > 3 ? null : change
+}
+
 // Ventas registradas por día de la semana actual (lunes a domingo, hora de
 // Nicaragua) y el mismo día de la semana anterior, para la gráfica del inicio.
 export function calculateWeekSales(sales, now = new Date()) {
@@ -124,6 +134,6 @@ export function calculateWeekSales(sales, now = new Date()) {
     days,
     weekTotal,
     previousToDate,
-    change: previousToDate > 0 ? (weekTotal - previousToDate) / previousToDate : null,
+    change: weekChange(weekTotal, previousToDate),
   }
 }

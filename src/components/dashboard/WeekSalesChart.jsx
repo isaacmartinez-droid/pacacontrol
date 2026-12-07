@@ -23,7 +23,7 @@ function niceStep(max) {
 // Barras de ventas registradas por día de esta semana; detrás, la semana
 // anterior más tenue. Todo sale de las ventas reales del negocio.
 function WeekSalesChart({ week }) {
-  const { days, weekTotal, change } = week
+  const { days, weekTotal, change, previousToDate } = week
   const dataMax = Math.max(...days.map((day) => Math.max(day.total, day.previousTotal)), 0)
   const step = dataMax > 0 ? niceStep(dataMax) : 0
   const axisMax = step > 0 ? Math.ceil(dataMax / step) * step : 0
@@ -35,10 +35,12 @@ function WeekSalesChart({ week }) {
     <section aria-labelledby="week-sales-title" className="rounded-3xl bg-cs-surface p-4 shadow-cs-card sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 id="week-sales-title" className="text-[17px] font-bold leading-6">Ventas de la semana</h2>
-        {change !== null && (
+        {change !== null ? (
           <span className={`text-[13px] font-bold ${change >= 0 ? 'text-cs-success' : 'text-cs-danger'}`}>
-            {change >= 0 ? '▲' : '▼'} {Math.abs(Math.round(change * 100))}% vs. anterior
+            {change >= 0 ? '▲' : '▼'} {Math.abs(Math.round(change * 100))}% vs. semana anterior
           </span>
+        ) : previousToDate > 0 && (
+          <span className="text-[13px] font-semibold text-cs-muted">vs. semana anterior: {formatCurrency(previousToDate)}</span>
         )}
       </div>
       <p className="mt-0.5 text-[13px] font-semibold text-cs-muted">{formatCurrency(weekTotal)} desde el lunes</p>
