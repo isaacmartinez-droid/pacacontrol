@@ -97,6 +97,12 @@ begin
   update public.sales set delivery_status = 'delivered'
   where owner_id = v_owner and fulfillment_method = 'delivery' and sold_at < now() - interval '2 days';
 
+  -- Las ventas atrasadas se pagaron el día de la venta, no hoy.
+  set local session_replication_role = replica;
+  update public.sales set first_payment_at = sold_at
+  where owner_id = v_owner and first_payment_at is not null and first_payment_at <> sold_at;
+  set local session_replication_role = origin;
+
   -- Gastos del negocio
   insert into public.expenses (owner_id, concept, amount, expense_date, category, payment_method) values
     (v_owner, 'Bolsas y etiquetas', 220, v_today - 30, 'supplies', 'cash'),
@@ -105,6 +111,11 @@ begin
     (v_owner, 'Pasaje al mercado', 120, v_today - 12, 'transport', 'cash'),
     (v_owner, 'Luz del local', 680, v_today - 8, 'utilities', 'transfer'),
     (v_owner, 'Ganchos y perchero', 350, v_today - 3, 'supplies', 'cash');
+
+  -- Cierres diarios por fecha de cada venta y gasto.
+  for v_day in 0..40 loop
+    perform public.refresh_daily_summaries(v_today - v_day);
+  end loop;
 end
 $seed$;
 

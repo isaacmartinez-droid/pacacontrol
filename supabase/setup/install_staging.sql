@@ -9969,7 +9969,16 @@ begin
     perform public.complete_business_onboarding('Variedades Sofía', 'clothing_footwear', 'both', true, 'both',
       array['pickup', 'delivery'], array['Blusas', 'Vestidos', 'Jeans'], null);
   end if;
-  update public.business_profiles set business_name = 'Variedades Sofía' where owner_id = v_owner;
+  -- Perfil y ajustes del negocio vuelven a valores fijos aunque los visitantes los cambien.
+  update public.business_profiles set business_name = 'Variedades Sofía', activity_description = null,
+    inventory_mode = 'both', tracks_variants = true, sales_mode = 'both', fulfillment_methods = array['pickup', 'delivery'],
+    vocabulary = coalesce(vocabulary, '{}'::jsonb) || '{"purchaseSingular":"Compra","purchasePlural":"Compras"}'::jsonb
+  where owner_id = v_owner;
+  delete from public.business_settings where owner_id = v_owner;
+  insert into public.business_settings (owner_id) values (v_owner);
+  -- El saludo de Inicio sale del usuario: en la demo dice "Sofía".
+  update auth.users set raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) || '{"username":"sofía"}'::jsonb
+  where id = v_owner;
 
   -- 3. Clientes
   insert into public.customers (owner_id, name, phone, is_priority, notes) values
@@ -10078,6 +10087,12 @@ begin
   update public.sales set delivery_status = 'delivered'
   where owner_id = v_owner and fulfillment_method = 'delivery' and sold_at < now() - interval '2 days';
 
+  -- Las ventas atrasadas se pagaron el día de la venta, no hoy.
+  set local session_replication_role = replica;
+  update public.sales set first_payment_at = sold_at
+  where owner_id = v_owner and first_payment_at is not null and first_payment_at <> sold_at;
+  set local session_replication_role = origin;
+
   -- 8. Gastos
   insert into public.expenses (owner_id, concept, amount, expense_date, category, payment_method) values
     (v_owner, 'Bolsas y etiquetas', 220, v_today - 30, 'supplies', 'cash'),
@@ -10086,6 +10101,11 @@ begin
     (v_owner, 'Pasaje al mercado', 120, v_today - 12, 'transport', 'cash'),
     (v_owner, 'Luz del local', 680, v_today - 8, 'utilities', 'transfer'),
     (v_owner, 'Ganchos y perchero', 350, v_today - 3, 'supplies', 'cash');
+
+  -- Cierres diarios por fecha de cada venta y gasto.
+  for v_day in 0..40 loop
+    perform public.refresh_daily_summaries(v_today - v_day);
+  end loop;
 
   return 'demo reiniciada';
 end;
