@@ -129,12 +129,11 @@ test('productos con variantes y compras por producto', async (t) => {
     const batchPricing = await scalar('select * from public.bale_inventory_pricing where id=$1', [batchLine.id])
     assert.equal(Number(batchPricing.estimated_unit_cost), 100)
 
-    // Venta, daño y edición sobre renglones por producto se rechazan.
+    // Un renglón por producto no se vende por su id ni se corrige con las funciones de lote.
     const sale = JSON.stringify([{ category_id: category.id, bale_inventory_id: lines[0].id, price_lines: [{ quantity: 1, unit_price: 950 }] }])
-    await rejects("select * from public.register_sale_with_items($1::jsonb, 'cash', null)", [sale], /venta por producto/)
-    await rejects('select public.register_damaged_product($1, 1, $2)', [lines[0].id, 'Roto'], /pronto/)
-    await rejects("select * from public.update_bale_with_expense_details($1,'2026-12-02',1200,0,0,'[]'::jsonb,null,null)", [bale.id], /Disponible pronto|todavía no/)
-    await rejects('update public.bale_inventory set received_quantity = 99 where id=$1', [lines[0].id], /permission denied|Disponible pronto/)
+    await rejects("select * from public.register_sale_with_items($1::jsonb, 'cash', null)", [sale], /eligiendo el producto/)
+    await rejects("select * from public.update_bale_with_expense_details($1,'2026-12-02',1200,0,0,'[]'::jsonb,null,null)", [bale.id], /pantalla de edición/)
+    await rejects('update public.bale_inventory set received_quantity = 99 where id=$1', [lines[0].id], /permission denied|pantalla de edición/)
 
     // Desactivar variante con existencias sí; borrarla no.
     await saveProduct(tenis.id, 'Tenis', category.id, 900, [{ key: 'size' }, { key: 'custom', label: 'Suela' }], [{ value_1: '41', value_2: 'Goma' }])
@@ -162,6 +161,116 @@ test('productos con variantes y compras por producto', async (t) => {
     await rejects('select public.register_product_purchase($1::date,0,0,$2::jsonb)', ['2026-12-01', JSON.stringify([{ product_variant_id: foreign.id, quantity: 1, unit_cost: 5 }])], /Revisa los productos/)
     await rejects("insert into public.bales (purchase_cost, received_pieces, purchase_mode) values (10, 1, 'units')", [], /pantalla de compras/)
     assert.equal((await scalar('select count(*)::int as n from public.bales')).n, before)
+  })
+
+  await t.test('venta FIFO, venta mixta, corregir pedido, corregir compra y daños', async () => {
+    const boot = await saveProduct(null, 'Botín', category.id, 500, [{ key: 'size' }], [{ value_1: '36' }, { value_1: '37' }])
+    const [v36, v37] = (await db.query('select id from public.product_variants where product_id=$1 order by sort_order', [boot.id])).rows
+    const purchaseOn = (date, lines, transport = 0) => scalar(
+      'select * from public.register_product_purchase($1::date,$2,0,$3::jsonb,$4::jsonb)',
+      [date, transport, JSON.stringify(lines), '[]'],
+    )
+    const older = await purchaseOn('2026-11-01', [{ product_variant_id: v36.id, quantity: 2, unit_cost: 100 }])
+    const newer = await purchaseOn('2026-11-15', [
+      { product_variant_id: v36.id, quantity: 5, unit_cost: 200 },
+      { product_variant_id: v37.id, quantity: 3, unit_cost: 150 },
+    ])
+    const row = async (baleId, variantId) => scalar('select * from public.bale_inventory where bale_id=$1 and product_variant_id=$2', [baleId, variantId])
+    const sell = (items) => scalar("select * from public.register_sale_with_items($1::jsonb, 'cash', null)", [JSON.stringify(items)])
+    const customer = await scalar("insert into public.customers (name) values ('Ana') returning id")
+    const sellOnCredit = (items) => scalar("select * from public.register_sale_with_items($1::jsonb, 'cash', $2, p_payment_status := 'pending')", [JSON.stringify(items), customer.id])
+
+    // FIFO entre dos compras y mezclado con un artículo por lote.
+    const mixed = await sellOnCredit([
+      { product_variant_id: v36.id, price_lines: [{ quantity: 3, unit_price: 500 }] },
+      { category_id: category.id, bale_inventory_id: batchLine.id, price_lines: [{ quantity: 1, unit_price: 150 }] },
+    ])
+    assert.equal((await row(older.id, v36.id)).sold_quantity, 2)
+    assert.equal((await row(newer.id, v36.id)).sold_quantity, 1)
+    assert.equal(Number(mixed.merchandise_total), 1650)
+    assert.equal(Number(mixed.estimated_merchandise_cost), 2 * 100 + 200 + 100)
+    const items = (await db.query('select si.quantity, si.reference_unit_cost, si.recommended_unit_price from public.sale_items si where si.sale_id=$1 order by si.reference_unit_cost, si.quantity', [mixed.id])).rows
+    assert.deepEqual(items.map((i) => [i.quantity, Number(i.reference_unit_cost)]), [[1, 100], [2, 100], [1, 200]])
+    assert.equal(Number(items.find((i) => Number(i.reference_unit_cost) === 200).recommended_unit_price), 500)
+    const summary = await scalar('select * from public.inventory_summary where category_id=$1', [category.id])
+    assert.equal(summary.sold_pieces, 1, 'el lote sigue contando aparte')
+
+    // Sin existencias suficientes, repetida o por id directo: no se registra nada.
+    const before = (await scalar('select count(*)::int as n from public.sales')).n
+    await rejects("select * from public.register_sale_with_items($1::jsonb, 'cash', null)", [JSON.stringify([{ product_variant_id: v37.id, price_lines: [{ quantity: 4, unit_price: 500 }] }])], /Solo hay 3 disponibles de Botín 37/)
+    await rejects("select * from public.register_sale_with_items($1::jsonb, 'cash', null)", [JSON.stringify([
+      { product_variant_id: v37.id, price_lines: [{ quantity: 1, unit_price: 500 }] },
+      { product_variant_id: v37.id, price_lines: [{ quantity: 1, unit_price: 400 }] },
+    ])], /misma variante/)
+    await rejects("select * from public.register_sale_with_items($1::jsonb, 'cash', null)", [JSON.stringify([{ product_variant_id: v37.id, price_lines: [{ quantity: 1.5, unit_price: 500 }] }])], /cantidad y precio/)
+    assert.equal((await scalar('select count(*)::int as n from public.sales')).n, before)
+
+    // Corregir el pedido devuelve existencias y vuelve a tomar la compra más antigua.
+    const edited = await scalar("select * from public.update_sale_order($1, $2::jsonb, $3, 'pickup', null, 0, 0)", [mixed.id, JSON.stringify([
+      { product_variant_id: v36.id, price_lines: [{ quantity: 1, unit_price: 500 }] },
+      { category_id: category.id, bale_inventory_id: batchLine.id, price_lines: [{ quantity: 1, unit_price: 150 }] },
+    ]), customer.id])
+    assert.equal((await row(older.id, v36.id)).sold_quantity, 1)
+    assert.equal((await row(newer.id, v36.id)).sold_quantity, 0)
+    assert.equal(Number(edited.merchandise_total), 650)
+    assert.equal(Number(edited.estimated_merchandise_cost), 200)
+    // Puede volver a crecer hasta lo disponible más lo que ya tenía.
+    await scalar("select * from public.update_sale_order($1, $2::jsonb, $3, 'pickup', null, 0, 0)", [mixed.id, JSON.stringify([
+      { product_variant_id: v36.id, price_lines: [{ quantity: 2, unit_price: 500 }, { quantity: 5, unit_price: 450 }] },
+    ]), customer.id])
+    assert.equal((await row(older.id, v36.id)).sold_quantity, 2)
+    assert.equal((await row(newer.id, v36.id)).sold_quantity, 5)
+    assert.equal((await scalar('select sold_quantity from public.bale_inventory where id=$1', [batchLine.id])).sold_quantity, 0)
+    await rejects("select * from public.update_sale_order($1, $2::jsonb, $3, 'pickup', null, 0, 0)", [mixed.id, JSON.stringify([
+      { product_variant_id: v36.id, price_lines: [{ quantity: 8, unit_price: 500 }] },
+    ]), customer.id], /Solo hay 7 disponibles/)
+
+    // Daños por variante en una compra por producto.
+    await scalar("select * from public.update_sale_order($1, $2::jsonb, $3, 'pickup', null, 0, 0)", [mixed.id, JSON.stringify([
+      { product_variant_id: v36.id, price_lines: [{ quantity: 2, unit_price: 500 }] },
+    ]), customer.id])
+    await scalar('select * from public.register_damaged_product($1, 1, $2)', [(await row(newer.id, v36.id)).id, 'Roto'])
+    assert.equal((await row(newer.id, v36.id)).available_quantity, 4)
+    await rejects('select public.register_damaged_product($1, 5, $2)', [(await row(newer.id, v36.id)).id, 'Roto'], /4 piezas disponibles/)
+
+    // Corregir la compra: nunca por debajo de lo vendido y dañado.
+    const sold37 = await sell([{ product_variant_id: v37.id, price_lines: [{ quantity: 2, unit_price: 500 }] }])
+    assert.equal(Number(sold37.estimated_merchandise_cost), 300)
+    const update = (lines, transport = 0, other = []) => scalar(
+      'select * from public.update_product_purchase($1,$2::date,$3,0,$4::jsonb,$5::jsonb,$6)',
+      [newer.id, '2026-11-16', transport, JSON.stringify(lines), JSON.stringify(other), 'Nota'],
+    )
+    await rejects('select public.update_product_purchase($1,$2::date,0,0,$3::jsonb)', [newer.id, '2026-11-16', JSON.stringify([
+      { product_variant_id: v36.id, quantity: 5, unit_cost: 200 }, { product_variant_id: v37.id, quantity: 1, unit_cost: 150 },
+    ])], /Botín 37 ya se vendieron o dañaron 2/)
+    await rejects('select public.update_product_purchase($1,$2::date,0,0,$3::jsonb)', [newer.id, '2026-11-16', JSON.stringify([
+      { product_variant_id: v36.id, quantity: 5, unit_cost: 200 },
+    ])], /No puedes quitar Botín 37/)
+    await rejects('select public.update_product_purchase($1,$2::date,0,0,$3::jsonb)', [batch.id, '2026-11-16', JSON.stringify([
+      { product_variant_id: v36.id, quantity: 5, unit_cost: 200 },
+    ])], /compra por producto/)
+    const fixed = await update([
+      { product_variant_id: v36.id, quantity: 6, unit_cost: 220 },
+      { product_variant_id: v37.id, quantity: 3, unit_cost: 150 },
+    ], 100, [{ concept: 'Bolsas', amount: 20 }])
+    assert.equal(Number(fixed.purchase_cost), 6 * 220 + 3 * 150)
+    assert.equal(fixed.received_pieces, 9)
+    assert.equal(Number(fixed.other_expenses), 20)
+    assert.equal(fixed.notes, 'Nota')
+    const fixedRows = (await db.query('select * from public.bale_inventory where bale_id=$1', [newer.id])).rows
+    const landedTotal = fixedRows.reduce((sum, r) => sum + r.received_quantity * Number(r.landed_unit_cost), 0)
+    assert.ok(Math.abs(landedTotal - (1770 + 120)) < 0.01, 'el costo real suma la inversión: ' + landedTotal)
+    assert.equal((await row(newer.id, v36.id)).received_quantity, 6)
+    // Las ventas ya hechas conservan su costo.
+    assert.equal(Number((await scalar('select estimated_merchandise_cost from public.sales where id=$1', [sold37.id])).estimated_merchandise_cost), 300)
+    const history = await scalar("select count(*)::int as n from public.business_history where entity_id=$1 and action='purchase_corrected'", [newer.id])
+    assert.equal(history.n, 1)
+    // Agregar una variante nueva a la compra también se puede.
+    await update([
+      { product_variant_id: v36.id, quantity: 6, unit_cost: 220 },
+      { product_variant_id: v37.id, quantity: 3, unit_cost: 150 },
+    ])
+    assert.equal((await scalar('select count(*)::int as n from public.bale_inventory where bale_id=$1', [newer.id])).n, 2)
   })
 
   await db.exec('reset role')

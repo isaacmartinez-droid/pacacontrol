@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { CircleCheck, LoaderCircle, Plus, Search, Trash2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Card, Field, MoneyField, StickySubmit, SummaryRow } from '../sales/SaleFormParts'
 import { usePacaData } from '../../context/PacaDataContext'
 import { formatCurrency } from '../../utils/currency'
@@ -12,13 +12,23 @@ const clean = (value) => value.trim().replace(/\s+/g, ' ')
 const MAX_LINES = 200
 
 // Compra por producto: renglones por variante con cantidad y costo unitario.
-export default function ProductPurchaseForm({ terms }) {
-  const { data, registerProductPurchase, isLoading } = usePacaData()
-  const [purchaseDate, setPurchaseDate] = useState(() => getBusinessDateKey(new Date()))
-  const [transportCost, setTransportCost] = useState('0')
-  const [otherExpenseItems, setOtherExpenseItems] = useState([])
-  const [targetProfitAmount, setTargetProfitAmount] = useState(() => String(data.settings.defaultTargetProfitAmount ?? 0))
-  const [lines, setLines] = useState([])
+// Con `bale` corrige una compra ya registrada: cada variante conserva como
+// mínimo lo vendido y dañado, y una variante con movimientos no se puede quitar.
+export default function ProductPurchaseForm({ terms, bale = null, inventory = [], storedOtherExpenses = [] }) {
+  const { data, registerProductPurchase, updateProductPurchase, isLoading } = usePacaData()
+  const navigate = useNavigate()
+  const isEdit = Boolean(bale)
+  const [purchaseDate, setPurchaseDate] = useState(() => bale?.purchaseDate ?? getBusinessDateKey(new Date()))
+  const [transportCost, setTransportCost] = useState(() => String(bale?.acquisitionTransport ?? 0))
+  const [otherExpenseItems, setOtherExpenseItems] = useState(() => storedOtherExpenses.map((item) => ({ id: item.id, concept: item.concept, amount: String(item.amount) })))
+  const [targetProfitAmount, setTargetProfitAmount] = useState(() => String(bale ? bale.targetProfitAmount : data.settings.defaultTargetProfitAmount ?? 0))
+  const [lines, setLines] = useState(() => inventory.filter((row) => row.productVariantId).map((row) => ({
+    id: row.id,
+    variantId: row.productVariantId,
+    quantity: String(row.receivedPieces),
+    unitCost: String(row.unitCost),
+    used: (row.soldPieces ?? 0) + (row.damagedPieces ?? 0),
+  })))
   const [query, setQuery] = useState('')
   const [bulk, setBulk] = useState({})
   const [message, setMessage] = useState('')
@@ -54,15 +64,15 @@ export default function ProductPurchaseForm({ terms }) {
     setLines((current) => {
       const existing = new Set(current.map((line) => line.variantId))
       const added = product.variants.filter((variant) => variant.isActive && !existing.has(variant.id))
-        .map((variant) => ({ id: crypto.randomUUID(), variantId: variant.id, quantity: '', unitCost: '' }))
+        .map((variant) => ({ id: crypto.randomUUID(), variantId: variant.id, quantity: '', unitCost: '', used: 0 }))
       return [...current, ...added].slice(0, MAX_LINES)
     })
     setQuery('')
     setMessage('')
   }
   const updateLine = (id, field, value) => { setLines((current) => current.map((line) => line.id === id ? { ...line, [field]: value } : line)); setMessage('') }
-  const removeLine = (id) => setLines((current) => current.filter((line) => line.id !== id))
-  const removeProduct = (productId) => setLines((current) => current.filter((line) => variantById.get(line.variantId)?.product.id !== productId))
+  const removeLine = (id) => setLines((current) => current.filter((line) => line.id !== id || line.used > 0))
+  const removeProduct = (productId) => setLines((current) => current.filter((line) => line.used > 0 || variantById.get(line.variantId)?.product.id !== productId))
   const applyBulk = (productId) => {
     const values = bulk[productId] ?? {}
     setLines((current) => current.map((line) => variantById.get(line.variantId)?.product.id === productId ? {
@@ -84,6 +94,11 @@ export default function ProductPurchaseForm({ terms }) {
       if (!Number.isInteger(quantity) || quantity < 1) return setMessage(`La cantidad de ${label?.product.name ?? 'un producto'} debe ser un número entero.`)
       if (line.unitCost === '' || !Number.isFinite(unitCost) || unitCost < 0) return setMessage(`Escribe el costo unitario de ${label?.product.name ?? 'cada producto'} · ${variantLabel(label?.variant)}.`)
     }
+    const short = lines.find((line) => line.used > 0 && !(Number(line.quantity) >= line.used))
+    if (short) {
+      const label = variantById.get(short.variantId)
+      return setMessage(`De ${label?.product.name ?? 'un producto'} · ${variantLabel(label?.variant)} ya se vendieron o dañaron ${short.used}; la cantidad no puede ser menor.`)
+    }
     if (purchaseCost <= 0) return setMessage('El costo total de la compra debe ser mayor que cero.')
     const items = []
     for (const item of otherExpenseItems) {
@@ -94,17 +109,23 @@ export default function ProductPurchaseForm({ terms }) {
     }
     if ((Number(targetProfitAmount) || 0) < 0) return setMessage('La ganancia deseada no puede ser negativa.')
     setIsSaving(true)
+    const values = {
+      purchaseDate,
+      transportCost: Number(transportCost) || 0,
+      targetProfitAmount: Number(targetProfitAmount) || 0,
+      lines: filled.map((line) => ({ variantId: line.variantId, quantity: Number(line.quantity), unitCost: Number(line.unitCost) })),
+      otherExpenseItems: items,
+    }
     try {
-      const bale = await registerProductPurchase({
-        purchaseDate,
-        transportCost: Number(transportCost) || 0,
-        targetProfitAmount: Number(targetProfitAmount) || 0,
-        lines: filled.map((line) => ({ variantId: line.variantId, quantity: Number(line.quantity), unitCost: Number(line.unitCost) })),
-        otherExpenseItems: items,
-      })
-      setRegistered({ code: bale?.code ?? '', units, totalInvestment, products: groups.length })
+      if (isEdit) {
+        await updateProductPurchase(bale.id, { ...values, notes: bale.notes })
+        navigate(`/pacas?paca=${bale.id}`, { replace: true })
+        return
+      }
+      const created = await registerProductPurchase(values)
+      setRegistered({ code: created?.code ?? '', units, totalInvestment, products: groups.length })
     } catch (error) {
-      setMessage(friendlyErrorMessage(error, `No fue posible registrar ${terms.purchaseSingularLower}.`))
+      setMessage(friendlyErrorMessage(error, isEdit ? `No fue posible corregir ${terms.purchaseSingularLower}.` : `No fue posible registrar ${terms.purchaseSingularLower}.`))
     } finally {
       setIsSaving(false)
     }
@@ -129,7 +150,7 @@ export default function ProductPurchaseForm({ terms }) {
   return (
     <form className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,22rem)] lg:gap-6" onSubmit={submit}>
       <div className="min-w-0 space-y-4">
-        <Card title="¿Qué compraste?" action={<Link to="/productos/nuevo?volver=compra" className="summary-card inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-2xl bg-cs-accent-soft px-3 text-[13px] font-bold text-cs-on-accent-soft"><Plus aria-hidden="true" size={16} strokeWidth={2.6} />Crear producto</Link>}>
+        <Card title={isEdit ? 'Productos de la compra' : '¿Qué compraste?'} action={<Link to="/productos/nuevo?volver=compra" className="summary-card inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-2xl bg-cs-accent-soft px-3 text-[13px] font-bold text-cs-on-accent-soft"><Plus aria-hidden="true" size={16} strokeWidth={2.6} />Crear producto</Link>}>
           <label className="flex min-h-[3.25rem] items-center gap-2 rounded-2xl bg-cs-surface px-4 ring-1 ring-cs-line-strong focus-within:ring-2 focus-within:ring-cs-focus">
             <Search aria-hidden="true" className="shrink-0 text-cs-muted" size={19} />
             <span className="sr-only">Buscar producto</span>
@@ -155,7 +176,7 @@ export default function ProductPurchaseForm({ terms }) {
               <article key={product.id} className="space-y-3 rounded-3xl bg-cs-sunken/60 p-3 sm:p-4">
                 <div className="flex items-center justify-between gap-3">
                   <h3 className="min-w-0 truncate text-[15px] font-extrabold">{product.name}</h3>
-                  <button type="button" onClick={() => removeProduct(product.id)} aria-label={`Quitar ${product.name}`} className="summary-card grid size-11 shrink-0 place-items-center rounded-full text-cs-danger hover:bg-cs-danger-soft"><Trash2 aria-hidden="true" size={18} /></button>
+                  {productLines.every((line) => !(line.used > 0)) && <button type="button" onClick={() => removeProduct(product.id)} aria-label={`Quitar ${product.name}`} className="summary-card grid size-11 shrink-0 place-items-center rounded-full text-cs-danger hover:bg-cs-danger-soft"><Trash2 aria-hidden="true" size={18} /></button>}
                 </div>
                 {productLines.length > 1 && (
                   <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-end gap-2 rounded-2xl bg-cs-surface p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
@@ -172,10 +193,12 @@ export default function ProductPurchaseForm({ terms }) {
                       <li key={line.id} className="rounded-2xl bg-cs-surface p-3">
                         <div className="flex items-center justify-between gap-2">
                           <b className="min-w-0 truncate text-sm">{label}</b>
-                          <button type="button" onClick={() => removeLine(line.id)} aria-label={`Quitar ${product.name} ${label}`} className="summary-card grid size-11 shrink-0 place-items-center rounded-full text-cs-muted hover:bg-cs-danger-soft hover:text-cs-danger"><Trash2 aria-hidden="true" size={16} /></button>
+                          {line.used > 0
+                            ? <span className="flex min-h-11 shrink-0 items-center text-[13px] font-semibold text-cs-muted">Vendidas o dañadas: {line.used}</span>
+                            : <button type="button" onClick={() => removeLine(line.id)} aria-label={`Quitar ${product.name} ${label}`} className="summary-card grid size-11 shrink-0 place-items-center rounded-full text-cs-muted hover:bg-cs-danger-soft hover:text-cs-danger"><Trash2 aria-hidden="true" size={16} /></button>}
                         </div>
                         <div className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-2">
-                          <Field label="Cantidad"><input aria-label={`Cantidad de ${label}`} type="number" min="1" step="1" inputMode="numeric" value={line.quantity} onChange={(event) => updateLine(line.id, 'quantity', event.target.value)} className="auth-input text-[17px] font-extrabold" /></Field>
+                          <Field label="Cantidad"><input aria-label={`Cantidad de ${label}`} type="number" min={Math.max(1, line.used ?? 0)} step="1" inputMode="numeric" value={line.quantity} onChange={(event) => updateLine(line.id, 'quantity', event.target.value)} className="auth-input text-[17px] font-extrabold" /></Field>
                           <MoneyField label="Costo unitario" ariaLabel={`Costo unitario de ${label}`} value={line.unitCost} onChange={(value) => updateLine(line.id, 'unitCost', value)} />
                         </div>
                         {Number(line.quantity) > 0 && Number(line.unitCost) >= 0 && line.unitCost !== '' && <p className="mt-2 text-right text-[13px] text-cs-muted">Con gastos: <b className="text-cs-ink tabular-nums">{formatCurrency(landed[line.index])}</b> c/u</p>}
@@ -237,7 +260,7 @@ export default function ProductPurchaseForm({ terms }) {
         {message && <p role="alert" className="mt-3 rounded-2xl bg-cs-danger-soft p-3 text-sm font-semibold text-cs-danger">{message}</p>}
         <StickySubmit totalLabel="Inversión" total={formatCurrency(totalInvestment)}>
           <button type="submit" disabled={isSaving || isLoading} className="auth-primary ml-auto inline-flex min-h-[3.25rem] flex-1 items-center justify-center gap-2 rounded-2xl bg-cs-accent px-5 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover disabled:opacity-60 lg:w-full">
-            {isSaving && <LoaderCircle aria-hidden="true" className="animate-spin" size={18} />}{isSaving ? 'Guardando…' : `Registrar ${terms.purchaseSingularLower}`}
+            {isSaving && <LoaderCircle aria-hidden="true" className="animate-spin" size={18} />}{isSaving ? 'Guardando…' : isEdit ? 'Guardar cambios' : `Registrar ${terms.purchaseSingularLower}`}
           </button>
         </StickySubmit>
       </aside>

@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CircleAlert, LoaderCircle, Plus, Save, Store, Trash2, Truck } from 'lucide-react'
+import { Boxes, CircleAlert, LoaderCircle, Plus, Save, Shapes, Store, Trash2, Truck } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import EmptyState from '../components/common/EmptyState'
 import FieldError from '../components/common/FieldError'
 import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import CustomerPicker from '../components/sales/CustomerPicker'
+import ProductSaleFields from '../components/sales/ProductSaleFields'
+import { isApiConfigured } from '../lib/api'
+import { fifoCost, productSaleStock, sellableProducts } from '../utils/productVariants'
 import { usePacaData } from '../context/PacaDataContext'
 import { useFieldError } from '../hooks/useFieldError'
 import { useSaleEditor } from '../hooks/useSaleActions'
@@ -18,12 +21,23 @@ import { friendlyErrorMessage } from '../utils/errorMessages'
 
 const blankLine = (unitPrice = '') => ({ id: crypto.randomUUID(), quantity: 1, unitPrice })
 const blankItem = (categoryId = '') => ({ id: crypto.randomUUID(), categoryId, baleInventoryId: '', priceLines: [blankLine()] })
+const blankProductItem = (id = crypto.randomUUID()) => ({ id, kind: 'product', productId: '', variantId: '', priceLines: [blankLine()] })
+const isProductItem = (item) => item.kind === 'product'
 
-function itemsFromSale(sale) {
+// Los renglones por producto se reúnen por variante: al guardar, la base vuelve
+// a repartirlos por FIFO.
+function itemsFromSale(sale, productIdByVariant = new Map()) {
   const grouped = new Map()
   sale.items.forEach((item) => {
-    const key = item.baleInventoryId
-    if (!grouped.has(key)) grouped.set(key, {
+    const byVariant = !isApiConfigured && item.productVariantId
+    const key = byVariant ? `v:${item.productVariantId}` : item.baleInventoryId
+    if (!grouped.has(key)) grouped.set(key, byVariant ? {
+      id: crypto.randomUUID(),
+      kind: 'product',
+      productId: productIdByVariant.get(item.productVariantId) ?? '',
+      variantId: item.productVariantId,
+      priceLines: [],
+    } : {
       id: crypto.randomUUID(),
       categoryId: item.categoryId,
       baleInventoryId: item.baleInventoryId,
@@ -46,9 +60,11 @@ export default function EditSalePage() {
   const { message, fail, clear, fieldProps, textFor } = useFieldError({ paused: isSaving })
   const setMessage = (text, field) => text ? fail(text, field) : clear()
 
+  const productIdByVariant = useMemo(() => new Map((data.products ?? []).flatMap((product) => product.variants.map((variant) => [variant.id, product.id]))), [data.products])
+
   useEffect(() => {
     if (sale && !form) setForm({
-      items: itemsFromSale(sale),
+      items: itemsFromSale(sale, productIdByVariant),
       customerId: sale.customerId ?? 'walk-in',
       customerName: sale.customerId ? sale.customerName : '',
       newCustomerName: '',
@@ -58,7 +74,7 @@ export default function EditSalePage() {
       deliveryCharge: sale.deliveryCharge,
       notes: sale.notes,
     })
-  }, [form, sale])
+  }, [form, productIdByVariant, sale])
 
   const originalQuantityByInventory = useMemo(() => {
     const quantities = new Map()
@@ -66,10 +82,28 @@ export default function EditSalePage() {
     return quantities
   }, [sale])
 
+  // Lo que este pedido ya tenía apartado cuenta como disponible al corregirlo.
+  const productStock = useMemo(() => isApiConfigured ? new Map() : productSaleStock(baleInventory, data.bales, originalQuantityByInventory), [baleInventory, data.bales, originalQuantityByInventory])
+  const products = useMemo(() => sellableProducts(data.products ?? [], productStock), [data.products, productStock])
+
   const calculatedItems = useMemo(() => (form?.items ?? []).map((item) => {
-    const inventory = baleInventory.find((row) => row.id === item.baleInventoryId)
     const priceLines = item.priceLines.map((line) => ({ ...line, quantity: Number(line.quantity) || 0, unitPrice: Number(line.unitPrice) || 0 }))
     const totals = summarizePriceLines(priceLines)
+    if (isProductItem(item)) {
+      const entry = productStock.get(item.variantId)
+      const cost = fifoCost(entry, totals.quantity)
+      return {
+        ...item,
+        category: entry && { name: entry.label },
+        inventory: entry && { isActive: true, availablePieces: entry.available, recommendedUnitPrice: entry.recommendedUnitPrice, estimatedUnitCost: totals.quantity > 0 ? cost / totals.quantity : entry.rows[0]?.unitCost ?? 0, baleCode: entry.label },
+        normalizedPriceLines: priceLines,
+        quantity: totals.quantity,
+        merchandiseTotal: totals.merchandiseTotal,
+        availablePieces: entry?.available ?? 0,
+        merchandiseCost: cost,
+      }
+    }
+    const inventory = baleInventory.find((row) => row.id === item.baleInventoryId)
     return {
       ...item,
       inventory,
@@ -80,7 +114,7 @@ export default function EditSalePage() {
       availablePieces: (inventory?.availablePieces ?? 0) + (originalQuantityByInventory.get(item.baleInventoryId) ?? 0),
       merchandiseCost: totals.quantity * (inventory?.estimatedUnitCost ?? 0),
     }
-  }), [baleInventory, categories, form, originalQuantityByInventory])
+  }), [baleInventory, categories, form, originalQuantityByInventory, productStock])
 
   if (error && !form) return <div className="min-h-full bg-cs-canvas"><PageHeader title="Editar pedido" backTo="/ventas" /><div className="page-content py-4"><LoadNotice error={error} onRetry={refetch} /></div></div>
   if (!sale && !isLoading) return <div className="min-h-full bg-cs-canvas"><PageHeader title="Pedido no encontrado" backTo="/ventas" /><div className="page-content py-4"><EmptyState icon={CircleAlert} title="Este pedido no está disponible" description="Puede no pertenecer a esta cuenta o haber sido eliminado." /></div></div>
@@ -100,12 +134,22 @@ export default function EditSalePage() {
   function updateItem(id, field, value) {
     setForm((current) => ({
       ...current,
-      items: current.items.map((item) => item.id === id ? {
+      items: current.items.map((item) => {
+        if (item.id !== id) return item
+        if (field === 'kind') return value === 'product' ? blankProductItem(item.id) : { ...blankItem(categories[0]?.id ?? ''), id: item.id }
+        if (field === 'productId') {
+          const product = products.find((option) => option.id === value)
+          const variantId = product?.variants.length === 1 ? product.variants[0].id : ''
+          return { ...item, productId: value, variantId, priceLines: [blankLine(productStock.get(variantId)?.recommendedUnitPrice || '')] }
+        }
+        if (field === 'variantId') return { ...item, variantId: value, priceLines: [blankLine(productStock.get(value)?.recommendedUnitPrice || '')] }
+        return {
         ...item,
         [field]: value,
         ...(field === 'categoryId' ? { baleInventoryId: '', priceLines: [blankLine()] } : {}),
         ...(field === 'baleInventoryId' ? { priceLines: [blankLine(baleInventory.find((inventory) => inventory.id === value)?.recommendedUnitPrice || '')] } : {}),
-      } : item),
+        }
+      }),
     }))
     setMessage('')
   }
@@ -113,7 +157,7 @@ export default function EditSalePage() {
     setForm((current) => ({ ...current, items: current.items.map((item) => item.id === itemId ? { ...item, priceLines: item.priceLines.map((line) => line.id === lineId ? { ...line, [field]: value } : line) } : item) }))
     setMessage('')
   }
-  function addItem() { setForm((current) => ({ ...current, items: [...current.items, blankItem(categories[0]?.id ?? '')] })) }
+  function addItem() { setForm((current) => ({ ...current, items: [...current.items, categories.length || !products.length ? blankItem(categories[0]?.id ?? '') : blankProductItem()] })) }
   function removeItem(id) { setForm((current) => current.items.length === 1 ? current : { ...current, items: current.items.filter((item) => item.id !== id) }) }
   function addLine(itemId) {
     const recommended = calculatedItems.find((item) => item.id === itemId)?.inventory?.recommendedUnitPrice || ''
@@ -125,13 +169,17 @@ export default function EditSalePage() {
 
   async function submit(event) {
     event.preventDefault()
+    const incompleteProduct = calculatedItems.findIndex((item) => isProductItem(item) && !item.inventory)
+    if (incompleteProduct >= 0) return setMessage('Elige el producto y su variante de cada artículo.', `items[${incompleteProduct}].${calculatedItems[incompleteProduct].productId ? 'variantId' : 'productId'}`)
     const incomplete = calculatedItems.findIndex((item) => !item.category || !item.inventory || item.inventory.isActive === false)
     if (incomplete >= 0) return setMessage(`Selecciona la categoría y ${terms.purchaseSingularLower} de cada artículo.`, `items[${incomplete}].baleInventoryId`)
-    const repeated = calculatedItems.findIndex((item, index) => calculatedItems.findIndex((other) => other.baleInventoryId === item.baleInventoryId) !== index)
-    if (repeated >= 0) return setMessage(`No repitas la misma categoría y ${terms.purchaseSingularLower}; reúne sus precios en un solo artículo.`, `items[${repeated}].baleInventoryId`)
+    const itemKey = (item) => isProductItem(item) ? `v:${item.variantId}` : `i:${item.baleInventoryId}`
+    const repeated = calculatedItems.findIndex((item, index) => calculatedItems.findIndex((other) => itemKey(other) === itemKey(item)) !== index)
+    if (repeated >= 0) return setMessage(isProductItem(calculatedItems[repeated]) ? 'No repitas la misma variante; reúne sus precios en un solo artículo.' : `No repitas la misma categoría y ${terms.purchaseSingularLower}; reúne sus precios en un solo artículo.`, `items[${repeated}].${isProductItem(calculatedItems[repeated]) ? 'variantId' : 'baleInventoryId'}`)
     for (const [itemIndex, item] of calculatedItems.entries()) {
       const badLine = item.normalizedPriceLines.findIndex((line) => !Number.isInteger(line.quantity) || line.quantity < 1 || line.unitPrice <= 0)
       if (badLine >= 0) return setMessage('Cada precio necesita una cantidad entera y un monto mayores que cero.', `items[${itemIndex}].priceLines[${badLine}].${item.normalizedPriceLines[badLine].unitPrice <= 0 ? 'unitPrice' : 'quantity'}`)
+      if (isProductItem(item) && item.quantity > item.availablePieces) return setMessage(`Solo hay ${item.availablePieces} disponibles de ${item.category.name} para este pedido.`, `items[${itemIndex}].priceLines[0].quantity`)
       if (item.quantity > item.availablePieces) return setMessage(`${item.inventory.baleCode} solo permite ${item.availablePieces} ${terms.inventoryUnitPluralLower} en este pedido.`, `items[${itemIndex}].priceLines[0].quantity`)
     }
     if (form.customerId === 'new' && !form.newCustomerName.trim()) return setMessage('Escribe el nombre del cliente nuevo.', 'newCustomer.name')
@@ -144,7 +192,9 @@ export default function EditSalePage() {
     setMessage('')
     try {
       await updateSale({
-        items: calculatedItems.map((item) => ({ categoryId: item.categoryId, baleInventoryId: item.baleInventoryId, priceLines: item.normalizedPriceLines })),
+        items: calculatedItems.map((item) => isProductItem(item)
+          ? { productVariantId: item.variantId, priceLines: item.normalizedPriceLines }
+          : { categoryId: item.categoryId, baleInventoryId: item.baleInventoryId, priceLines: item.normalizedPriceLines }),
         customerId: form.customerId,
         newCustomer: { name: form.newCustomerName, phone: form.newCustomerPhone },
         fulfillmentMethod: form.fulfillmentMethod,
@@ -168,14 +218,16 @@ export default function EditSalePage() {
             <Card title="Artículos" action={<button type="button" onClick={addItem} className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-cs-accent-soft px-3.5 text-[13px] font-bold text-cs-on-accent-soft hover:bg-[#c8ebe9]"><Plus aria-hidden="true" size={16} strokeWidth={2.6} />Otro artículo</button>}>
               <div className="space-y-3">
                 {calculatedItems.map((item, index) => {
+                  const isProduct = isProductItem(item)
                   const options = baleInventory.filter((inventory) => inventory.isActive !== false && inventory.purchaseMode !== 'units' && inventory.categoryId === item.categoryId && ((inventory.availablePieces + (originalQuantityByInventory.get(inventory.id) ?? 0)) > 0 || inventory.id === item.baleInventoryId))
                   return (
                     <article key={item.id} className={`space-y-3 ${calculatedItems.length > 1 ? 'rounded-3xl bg-cs-sunken/60 p-3 sm:p-4' : ''}`}>
                       {calculatedItems.length > 1 && <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-extrabold">Artículo {index + 1}</h3><button type="button" onClick={() => removeItem(item.id)} className="summary-card grid size-11 place-items-center rounded-full text-cs-danger hover:bg-cs-danger-soft" aria-label={`Quitar artículo ${index + 1}`}><Trash2 aria-hidden="true" size={18} /></button></div>}
-                      <div className="grid gap-3 sm:grid-cols-2">
+                      {categories.length > 0 && products.length > 0 && <Segmented label={`Tipo del artículo ${index + 1}`} options={[{ id: 'batch', label: 'Por lote', icon: Boxes }, { id: 'product', label: 'Por producto', icon: Shapes }]} value={isProduct ? 'product' : 'batch'} onChange={(value) => value !== (isProduct ? 'product' : 'batch') && updateItem(item.id, 'kind', value)} />}
+                      {isProduct ? <ProductSaleFields item={item} itemIndex={index} products={products} onChange={(field, value) => updateItem(item.id, field, value)} fieldProps={fieldProps} textFor={textFor} /> : <div className="grid gap-3 sm:grid-cols-2">
                         <Field label="Categoría"><select className="auth-input" value={item.categoryId} onChange={(event) => updateItem(item.id, 'categoryId', event.target.value)}>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
                         <Field label={`${terms.purchaseSingular} de origen`} error={textFor(`items[${index}].baleInventoryId`)}><select {...fieldProps(`items[${index}].baleInventoryId`)} className="auth-input" required value={item.baleInventoryId} onChange={(event) => updateItem(item.id, 'baleInventoryId', event.target.value)}><option value="">Selecciona {terms.purchaseSingularLower}</option>{options.map((inventory) => <option key={inventory.id} value={inventory.id}>{inventory.baleCode} · {inventory.availablePieces + (originalQuantityByInventory.get(inventory.id) ?? 0)} disponibles</option>)}</select></Field>
-                      </div>
+                      </div>}
                       <div className="space-y-2">
                         {item.priceLines.map((line, lineIndex) => (
                           <div key={line.id} className="rounded-2xl bg-cs-sunken p-3">

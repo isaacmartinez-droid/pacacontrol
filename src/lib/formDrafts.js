@@ -41,7 +41,7 @@ export function isSaleDraft(form) {
 }
 
 export function saleHasContent(form) {
-  return form.items.length > 1 || form.items.some((item) => item.baleInventoryId) || form.customerId !== 'walk-in' || form.fulfillmentMethod === 'delivery'
+  return form.items.length > 1 || form.items.some((item) => item.baleInventoryId || item.variantId) || form.customerId !== 'walk-in' || form.fulfillmentMethod === 'delivery'
 }
 
 export function isPurchaseDraft(form) {

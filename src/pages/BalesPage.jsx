@@ -91,8 +91,7 @@ export default function BalesPage() {
                       <h2 className="text-2xl font-extrabold">{bale.code}</h2>
                       <p className="mt-1 text-[13px] text-cs-on-panel-muted">{formatShortDate(bale.purchaseDate)} · lleva {days} {days === 1 ? 'día' : 'días'} · {bale.status}</p>
                     </div>
-                    {!bale.isArchived && isUnits && <span className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-white/10 px-4 text-[13px] font-bold text-cs-on-panel-muted">Editar: disponible pronto</span>}
-                    {!bale.isArchived && !isUnits && <Link to={'/pacas/' + bale.id + '/editar'} className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-white px-4 text-sm font-bold text-cs-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#9cc3ff]"><Pencil aria-hidden="true" size={15} />Editar {terms.purchaseSingularLower}</Link>}
+                    {!bale.isArchived && <Link to={'/pacas/' + bale.id + '/editar'} className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-white px-4 text-sm font-bold text-cs-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#9cc3ff]"><Pencil aria-hidden="true" size={15} />Editar {terms.purchaseSingularLower}</Link>}
                   </div>
                   <dl className="mt-5 grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-white/10 text-center">
                     {[['Invertí', finances.investment], ['Recuperé', finances.collected], ['Me falta', finances.investmentRemaining]].map(([label, value]) => (
@@ -167,12 +166,11 @@ export default function BalesPage() {
                   <ul className="mt-2 divide-y divide-cs-line">
                     {inventory.map((item) => (
                       <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
-                        <span className="min-w-0"><b className="block truncate text-[15px]">{item.productName || item.categoryName} · {[item.variantValue1, item.variantValue2].filter(Boolean).join(' · ') || 'Única'}</b><span className="text-[13px] text-cs-muted tabular-nums">{item.receivedPieces} × {formatCurrency(item.unitCost)} · con gastos {formatCurrency(item.landedUnitCost)} c/u</span></span>
+                        <span className="min-w-0"><b className="block truncate text-[15px]">{item.productName || item.categoryName} · {[item.variantValue1, item.variantValue2].filter(Boolean).join(' · ') || 'Única'}</b><span className="text-[13px] text-cs-muted tabular-nums">{item.receivedPieces} × {formatCurrency(item.unitCost)} · con gastos {formatCurrency(item.landedUnitCost)} c/u</span><span className="block text-[13px] text-cs-muted tabular-nums">Quedan {item.availablePieces}{item.soldPieces ? ` · vendidas ${item.soldPieces}` : ''}{item.damagedPieces ? ` · dañadas ${item.damagedPieces}` : ''}</span></span>
                         <b className="shrink-0 text-lg tabular-nums text-cs-accent">{formatCurrency(item.recommendedUnitPrice)}</b>
                       </li>
                     ))}
                   </ul>
-                  <p className="px-4 pb-4 pt-1 text-[13px] text-cs-muted sm:px-5">Vender, corregir y registrar daños de compras por producto: disponible pronto.</p>
                 </section>
                 ) : (
                 <section aria-labelledby="bale-prices-title" className="rounded-3xl bg-cs-surface shadow-cs-card">

@@ -16,7 +16,7 @@ function DamagedProductsPage() {
   const terms = getBusinessTerms(data.businessProfile)
   const [view, setView] = useState('current')
   const { damagedProducts, total: damagedTotal, registerDamage, list } = useDamages(view === 'archived')
-  const availableInventory = baleInventory.filter((inventory) => inventory.isActive !== false && inventory.purchaseMode !== 'units' && inventory.availablePieces > 0)
+  const availableInventory = baleInventory.filter((inventory) => inventory.isActive !== false && inventory.availablePieces > 0)
   const [inventoryId, setInventoryId] = useState(availableInventory[0]?.id ?? '')
   const [quantity, setQuantity] = useState(1)
   const [reason, setReason] = useState('')
@@ -62,7 +62,7 @@ function DamagedProductsPage() {
               <div className="space-y-3">
                 <Field label="¿De dónde sale?">
                   <select value={inventoryId} onChange={(event) => { setInventoryId(event.target.value); setError('') }} className="auth-input">
-                    {availableInventory.map((inventory) => <option key={inventory.id} value={inventory.id}>{inventory.categoryName} · {inventory.baleCode} · {inventory.availablePieces} disp.</option>)}
+                    {availableInventory.map((inventory) => <option key={inventory.id} value={inventory.id}>{inventory.productVariantId ? [inventory.productName, inventory.variantValue1, inventory.variantValue2].filter(Boolean).join(' · ') : inventory.categoryName} · {inventory.baleCode} · {inventory.availablePieces} disp.</option>)}
                   </select>
                 </Field>
                 <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">

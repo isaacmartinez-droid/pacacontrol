@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import EmptyState from '../components/common/EmptyState'
 import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
+import ProductPurchaseForm from '../components/purchases/ProductPurchaseForm'
 import { Card, Field, MoneyField, StickySubmit, SummaryRow } from '../components/sales/SaleFormParts'
 import { usePacaData } from '../context/PacaDataContext'
 import { useFieldError } from '../hooks/useFieldError'
@@ -158,7 +159,7 @@ export default function EditBalePage() {
   }
 
   if (error && !form) return <div className="min-h-full bg-cs-canvas"><PageHeader title={`Editar ${terms.purchaseSingularLower}`} backTo="/pacas" /><div className="page-content py-4"><LoadNotice error={error} onRetry={refetch} /></div></div>
-  if (bale?.purchaseMode === 'units') return <div className="min-h-full bg-cs-canvas"><PageHeader title={`Editar ${terms.purchaseSingularLower}`} backTo={`/pacas?paca=${bale.id}`} /><div className="page-content py-4"><EmptyState icon={CircleAlert} title="Disponible pronto" description="Corregir compras por producto estará disponible pronto." /></div></div>
+  if (bale?.purchaseMode === 'units') return <div className="min-h-full bg-cs-canvas text-cs-ink"><PageHeader eyebrow={bale.code} title={`Editar ${terms.purchaseSingularLower}`} backTo={`/pacas?paca=${bale.id}`} /><div className="page-content pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3 lg:pb-8">{bale.isArchived ? <EmptyState icon={CircleAlert} title={`${terms.purchaseSingular} en archivo`} description="Reactívala antes de corregirla." /> : <ProductPurchaseForm key={bale.id} terms={terms} bale={bale} inventory={inventory} storedOtherExpenses={storedOtherExpenses} />}</div></div>
   if (!bale && !isLoading) return <div className="min-h-full bg-cs-canvas"><PageHeader title={`${terms.purchaseSingular} no encontrada`} backTo="/pacas" /><div className="page-content py-4"><EmptyState icon={CircleAlert} title="Este registro no está disponible" description="Puede no pertenecer a esta cuenta." /></div></div>
   if (!form || !bale) return <div className="min-h-full bg-cs-canvas"><PageHeader title={`Cargando ${terms.purchaseSingularLower}…`} backTo="/pacas" /></div>
 
