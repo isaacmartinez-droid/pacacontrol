@@ -3,6 +3,7 @@ import { BarChart3, Bell, ChevronRight, CircleAlert, Compass, FileText, History,
 import { Link } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
 import { useAuth } from '../context/AuthContext'
+import { isDemoMode } from '../lib/demoMode'
 import { useAlerts } from '../context/AlertsContext'
 import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms } from '../utils/businessProfile'
@@ -96,7 +97,7 @@ function MorePage() {
             </section>
           ))}
 
-          <section aria-labelledby="more-account">
+          {!isDemoMode && <section aria-labelledby="more-account">
             <h2 id="more-account" className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.06em] text-cs-muted">Cuenta</h2>
             <div className="rounded-3xl bg-cs-surface p-4 shadow-cs-card">
               <p className="text-[13px] text-cs-muted">Sesión actual</p>
@@ -107,7 +108,7 @@ function MorePage() {
               </button>
               {signOutError && <p role="alert" className="mt-3 flex gap-2 text-sm font-semibold text-cs-danger"><CircleAlert aria-hidden="true" className="shrink-0" size={18} />{signOutError}</p>}
             </div>
-          </section>
+          </section>}
         </nav>
       </div>
     </div>

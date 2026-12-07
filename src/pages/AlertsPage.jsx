@@ -4,6 +4,7 @@ import PageHeader from '../components/common/PageHeader'
 import EmptyState from '../components/common/EmptyState'
 import AlertItem from '../components/common/AlertItem'
 import DevicePushSettings from '../components/common/DevicePushSettings'
+import { isDemoMode } from '../lib/demoMode'
 import { SwitchTrack } from '../components/sales/SaleFormParts'
 import { useAlerts } from '../context/AlertsContext'
 import { usePacaData } from '../context/PacaDataContext'
@@ -66,7 +67,7 @@ export default function AlertsPage() {
             </ul>
           ) : !error && <EmptyState icon={Bell} title={onlyUnread ? 'No hay alertas sin leer' : 'No hay alertas activas'} description={onlyUnread ? 'Las que siguen pendientes están en “Todas”.' : 'Nada necesita atención según tus límites.'} />}
           <p className="text-xs leading-5 text-cs-muted">Se revisan cada minuto mientras la app está abierta y al volver a ella. Un aviso desaparece cuando deja de cumplirse la regla.{lastUpdatedAt ? ` Última revisión: ${new Date(lastUpdatedAt).toLocaleString('es-NI', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Managua' }).replace(/\.$/, '')}.` : ''}</p>
-          <DevicePushSettings />
+          {!isDemoMode && <DevicePushSettings />}
         </section>
 
         <form onSubmit={handleSave} className="rounded-3xl bg-cs-surface p-4 shadow-cs-card sm:p-5 lg:sticky lg:top-6">

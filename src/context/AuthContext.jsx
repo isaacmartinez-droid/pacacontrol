@@ -7,6 +7,7 @@ import { clearDrafts } from '../lib/formDrafts'
 import { isAdminSessionStale } from '../utils/adminSession'
 import { LEGAL_TERMS_VERSION, PRIVACY_VERSION } from '../legal/legalContent'
 import { friendlyErrorMessage } from '../utils/errorMessages'
+import { demoCredentials, isDemoMode } from '../lib/demoMode'
 
 const AuthContext = createContext(null)
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000
@@ -112,8 +113,14 @@ export function AuthProvider({ children }) {
 
     const client = getSupabaseClient()
 
+    // En la demo pública no hay pantalla de entrada: si no hay sesión, se entra sola.
+    const enterDemo = () => client.auth.signInWithPassword({
+      email: usernameToEmail(demoCredentials.username), password: demoCredentials.password,
+    }).catch(() => {}).finally(() => setIsLoading(false))
+
     client.auth.getSession().then(({ data, error }) => {
       if (!error) setSession(data.session)
+      if (isDemoMode && !data?.session) return enterDemo()
       setIsLoading(false)
     })
 
@@ -121,6 +128,11 @@ export function AuthProvider({ children }) {
       data: { subscription },
     } = client.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession)
+      if (isDemoMode && _event === 'SIGNED_OUT') {
+        setIsLoading(true)
+        enterDemo()
+        return
+      }
       setIsLoading(false)
       if (_event === 'SIGNED_OUT' && isAdminPortal) clearAdminLastActivity()
       const binding = readPushBinding()
@@ -133,7 +145,7 @@ export function AuthProvider({ children }) {
   }, [])
 
   useEffect(() => {
-    if (!session || !isSupabaseConfigured) return undefined
+    if (!session || !isSupabaseConfigured || isDemoMode) return undefined
 
     const client = getSupabaseClient()
     const expireSession = async () => {
@@ -170,7 +182,7 @@ export function AuthProvider({ children }) {
   }, [session])
 
   useEffect(() => {
-    if (!session?.user || !isSupabaseConfigured) {
+    if (!session?.user || !isSupabaseConfigured || isDemoMode) {
       setCommercialNotices([])
       return undefined
     }
@@ -275,7 +287,9 @@ export function AuthProvider({ children }) {
         return data
       },
       refreshProfile: () => loadProfile(session?.user?.id),
+      isDemo: isDemoMode,
       async signOut() {
+        if (isDemoMode) return
         await disableDevicePush(getSupabaseClient()).catch(() => {})
         const { error } = await getSupabaseClient().auth.signOut()
         if (error) throw error

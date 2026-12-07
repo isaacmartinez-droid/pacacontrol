@@ -1,4 +1,5 @@
 import { LogOut, Plus, Store, UserRound } from 'lucide-react'
+import { isDemoMode } from '../../lib/demoMode'
 import { Link, useLocation } from 'react-router-dom'
 import { isNavigationItemActive, getNavigationItems } from './navigation'
 import { useAuth } from '../../context/AuthContext'
@@ -66,10 +67,10 @@ function SidebarNavigation() {
           <UserRound aria-hidden="true" size={15} />
           <span className="truncate">{username}</span>
         </p>
-        <button type="button" onClick={signOut} aria-label="Cerrar sesión" title="Cerrar sesión" className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl px-2 text-[13px] font-bold text-cs-on-panel-muted transition hover:bg-white/6 hover:text-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#9cc3ff] xl:justify-start xl:px-3">
+        {!isDemoMode && <button type="button" onClick={signOut} aria-label="Cerrar sesión" title="Cerrar sesión" className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl px-2 text-[13px] font-bold text-cs-on-panel-muted transition hover:bg-white/6 hover:text-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#9cc3ff] xl:justify-start xl:px-3">
           <LogOut aria-hidden="true" size={18} />
           <span className="hidden xl:inline">Cerrar sesión</span>
-        </button>
+        </button>}
       </div>
     </aside>
   )

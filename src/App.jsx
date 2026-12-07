@@ -5,6 +5,8 @@ import BusinessAccountRoute from './components/auth/BusinessAccountRoute'
 import BusinessOnboardingGate from './components/auth/BusinessOnboardingGate'
 import CommercialStatusBanner from './components/auth/CommercialStatusBanner'
 import SupportAccessNotice from './components/auth/SupportAccessNotice'
+import DemoBanner from './components/common/DemoBanner'
+import { isDemoMode } from './lib/demoMode'
 import AppShell from './components/layout/AppShell'
 import ScrollManager from './components/layout/ScrollManager'
 import lazyPage from './components/layout/lazyPage'
@@ -62,6 +64,7 @@ function StoreShell() {
     }, 2000)
     return () => window.clearTimeout(timer)
   }, [])
+  if (isDemoMode) return <AlertsProvider><DemoBanner /><AppShell /></AlertsProvider>
   return <AlertsProvider><CommercialStatusBanner /><SupportAccessNotice /><AppShell /></AlertsProvider>
 }
 
