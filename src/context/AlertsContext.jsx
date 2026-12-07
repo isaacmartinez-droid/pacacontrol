@@ -7,6 +7,7 @@ import { getSupabaseClient } from '../lib/supabaseClient'
 import { isApiConfigured } from '../lib/api'
 import { fetchAlerts } from '../lib/apiResources'
 import { useApiQuery } from '../hooks/useApiQuery'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 
 const AlertsContext = createContext(null)
 const NO_ALERTS = []
@@ -108,7 +109,7 @@ function AccountAlertsProvider({ userId, children }) {
     try {
       await syncDevicePushSettings(getSupabaseClient(), userId, normalized)
       return {}
-    } catch (error) { return { error: error.message } }
+    } catch (error) { return { error: friendlyErrorMessage(error) } }
   }, [userId])
 
   const value = {

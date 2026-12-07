@@ -167,7 +167,7 @@ Los casos de oro y las 300+ pruebas actuales son la red de seguridad: deben segu
 
 ### Estado de C1
 
-Hecho en la rama, **sin aplicar en ninguna base real**: `supabase/migrations/20260923000000_tenants_memberships_locations.sql`.
+Hecho en la rama, **sin aplicar en ninguna base real**: `supabase/migrations/20261210010000_tenants_memberships_locations.sql`.
 
 - Cada cuenta tiene su negocio con el mismo id, una membresía de dueña y la sucursal "Principal". Las cuentas nuevas los reciben con un trigger en `profiles`.
 - 14 tablas ganan `tenant_id not null` (igual a `owner_id`), con clave foránea a `tenants` y un trigger que lo completa, porque las funciones SQL actuales solo escriben `owner_id`. El relleno se hace con los triggers de cada tabla apagados: si no, cambiaría `updated_at`, rechazaría las pacas archivadas y recalcularía resúmenes.

@@ -1,5 +1,5 @@
--- SOLO PARA Sistema-Pacas-Pruebas (zijfywqastacydmuqswv).
--- Instalación inicial generada desde 36 migraciones. NO ejecutar en clientes.
+-- SOLO PARA un proyecto de PRUEBAS nuevo y vacío (staging). Nunca en producción.
+-- Instalación inicial generada desde 45 migraciones. Rechaza bases que ya tengan tablas de la app.
 -- Una sola transacción: cualquier fallo revierte toda la instalación.
 begin;
 do $staging_guard$
@@ -13,7 +13,8 @@ begin
         'business_history', 'sale_additional_payments', 'push_subscriptions',
         'push_dispatch_state', 'monthly_expense_commitments', 'admin_account_events',
         'cash_reconciliations', 'bale_other_expense_items',
-        'business_templates', 'business_profiles', 'account_invitations')
+        'business_templates', 'business_profiles', 'account_invitations',
+        'password_reset_links')
   ) then
     raise exception 'Instalación cancelada: la base ya tiene objetos de la app. Usa solo el proyecto de pruebas vacío.';
   end if;
@@ -6152,7 +6153,1663 @@ for each row execute procedure public.sync_business_name_to_profile();
 
 notify pgrst, 'reload schema';
 
--- Migración: 20260922000000_api_idempotency_keys.sql
+-- Migración: 20260924000000_commercial_account_terms.sql
+-- Fuente de verdad comercial por cuenta. No cobra ni suspende automáticamente.
+-- Los importes se almacenan en centavos NIO para evitar errores de decimales.
+create table if not exists public.account_commercial_terms (
+  owner_id uuid primary key references public.profiles(id) on delete cascade,
+  plan_code text not null check (plan_code in ('standard_monthly', 'founder_monthly', 'demo')),
+  billing_status text not null check (billing_status in ('trial', 'active', 'grace', 'suspended', 'closed')),
+  currency_code text not null default 'NIO' check (currency_code = 'NIO'),
+  monthly_amount_cents integer not null check (monthly_amount_cents between 0 and 100000000),
+  trial_started_at timestamptz,
+  trial_ends_at timestamptz,
+  current_period_started_at timestamptz,
+  current_period_ends_at timestamptz,
+  founder_ends_at timestamptz,
+  source_invitation_id uuid references public.account_invitations(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint account_commercial_terms_amount_matches_plan check (
+    (plan_code = 'standard_monthly' and monthly_amount_cents = 75000)
+    or (plan_code = 'founder_monthly' and monthly_amount_cents = 40000)
+    or (plan_code = 'demo' and monthly_amount_cents = 0)
+  ),
+  constraint account_commercial_terms_trial_dates check (
+    (trial_ends_at is null and trial_started_at is null)
+    or (trial_started_at is not null and trial_ends_at > trial_started_at)
+  ),
+  constraint account_commercial_terms_period_dates check (
+    (current_period_ends_at is null and current_period_started_at is null)
+    or (current_period_started_at is not null and current_period_ends_at > current_period_started_at)
+  ),
+  constraint account_commercial_terms_founder_dates check (
+    (plan_code = 'founder_monthly' and founder_ends_at is not null)
+    or (plan_code <> 'founder_monthly' and founder_ends_at is null)
+  )
+);
+
+create index if not exists account_commercial_terms_status_due_idx
+  on public.account_commercial_terms(billing_status, trial_ends_at, current_period_ends_at);
+
+drop trigger if exists account_commercial_terms_set_updated_at on public.account_commercial_terms;
+create trigger account_commercial_terms_set_updated_at
+before update on public.account_commercial_terms
+for each row execute procedure public.set_updated_at();
+
+alter table public.account_commercial_terms enable row level security;
+revoke all on public.account_commercial_terms from public, anon, authenticated;
+grant all on public.account_commercial_terms to service_role;
+
+-- Los perfiles históricos permanecen disponibles. Se les asigna una condición
+-- comercial coherente sin cambiar acceso, fechas ni intentar cobrarles.
+insert into public.account_commercial_terms (
+  owner_id, plan_code, billing_status, currency_code, monthly_amount_cents,
+  trial_started_at, trial_ends_at,
+  current_period_started_at, current_period_ends_at,
+  founder_ends_at
+)
+select
+  p.id,
+  case when p.service_plan = 'demo' then 'demo' else 'standard_monthly' end,
+  case
+    when p.access_status = 'closed' then 'closed'
+    when p.access_status = 'suspended' then 'suspended'
+    when p.service_plan = 'pilot_free' and p.trial_ends_at is not null and p.trial_ends_at > now() then 'trial'
+    else 'active'
+  end,
+  'NIO',
+  case when p.service_plan = 'demo' then 0 else 75000 end,
+  case when p.service_plan = 'pilot_free' and p.trial_ends_at is not null then p.created_at else null end,
+  case when p.service_plan = 'pilot_free' then p.trial_ends_at else null end,
+  case when p.service_plan = 'paid_monthly' and p.next_payment_due_at is not null then p.updated_at else null end,
+  case when p.service_plan = 'paid_monthly' then p.next_payment_due_at else null end,
+  null
+from public.profiles p
+where p.service_plan <> 'internal'
+on conflict (owner_id) do nothing;
+
+alter table public.account_invitations
+  alter column trial_days set default 15;
+
+alter table public.account_invitations
+  drop constraint if exists account_invitations_trial_days_check;
+alter table public.account_invitations
+  add constraint account_invitations_trial_days_check
+  check (trial_days between 0 and 365);
+
+-- Hay invitaciones históricas creadas antes de la regla de 15 días. Se conservan
+-- sin cambiar la promesa hecha a su destinatario. La función de alta de abajo
+-- limita toda invitación nueva a 15 días o menos.
+
+create or replace function public.admin_create_account_invitation(
+  p_business_name text,
+  p_owner_name text,
+  p_username text,
+  p_contact_email text,
+  p_contact_phone text,
+  p_service_plan text,
+  p_trial_days integer,
+  p_expires_in_days integer,
+  p_legal_terms_version text,
+  p_privacy_version text
+)
+returns table (
+  invitation_id uuid,
+  invitation_token text,
+  username text,
+  expires_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_token text;
+  v_username text := lower(trim(p_username));
+  v_id uuid;
+  v_expires_at timestamptz;
+begin
+  if not public.current_account_is_admin() then
+    raise exception 'No tienes permisos de administrador.' using errcode = '42501';
+  end if;
+  if p_owner_name is null or char_length(trim(p_owner_name)) not between 1 and 120 then
+    raise exception 'Escribe el nombre de la persona responsable.';
+  end if;
+  if v_username !~ '^[a-z0-9]+(\.[a-z0-9]+)+$' or char_length(v_username) not between 3 and 80 then
+    raise exception 'El usuario debe usar el formato nombre.apellido, sin espacios ni tildes.';
+  end if;
+  if p_contact_email is not null and char_length(trim(p_contact_email)) not between 3 and 254 then
+    raise exception 'El correo de contacto no es válido.';
+  end if;
+  if p_contact_phone is not null and char_length(trim(p_contact_phone)) not between 7 and 30 then
+    raise exception 'El teléfono de contacto no es válido.';
+  end if;
+  if p_service_plan not in ('pilot_free', 'paid_monthly', 'demo') then
+    raise exception 'El plan seleccionado no es válido.';
+  end if;
+  if (p_service_plan = 'pilot_free' and p_trial_days not between 1 and 15)
+    or (p_service_plan in ('paid_monthly', 'demo') and p_trial_days <> 0)
+    or p_expires_in_days is null or p_expires_in_days not between 1 and 30 then
+    raise exception 'La prueba debe durar entre 1 y 15 días; las cuentas mensuales o demo no usan días de prueba.';
+  end if;
+  if p_legal_terms_version is null or char_length(trim(p_legal_terms_version)) not between 1 and 40
+    or p_privacy_version is null or char_length(trim(p_privacy_version)) not between 1 and 40 then
+    raise exception 'Las versiones legales no son válidas.';
+  end if;
+  if exists (
+    select 1 from auth.users u
+    where lower(split_part(u.email, '@', 1)) = v_username
+  ) then
+    raise exception 'Ese usuario ya existe.' using errcode = '23505';
+  end if;
+  if exists (
+    select 1 from public.account_invitations i
+    where lower(i.username) = v_username and i.status in ('pending', 'processing')
+  ) then
+    raise exception 'Ya existe una invitación pendiente para ese usuario.' using errcode = '23505';
+  end if;
+
+  v_token := translate(rtrim(encode(uuid_send(gen_random_uuid()), 'base64'), '='), '+/', '-_');
+  v_expires_at := now() + make_interval(days => p_expires_in_days);
+
+  insert into public.account_invitations (
+    code_digest, code_hint, business_name, owner_name, username,
+    contact_email, contact_phone, service_plan, trial_days,
+    legal_terms_version, privacy_version, expires_at, created_by
+  ) values (
+    encode(pg_catalog.sha256(convert_to(v_token, 'UTF8')), 'hex'), right(v_token, 8),
+    null, trim(p_owner_name), v_username,
+    nullif(trim(p_contact_email), ''), nullif(trim(p_contact_phone), ''), p_service_plan, p_trial_days,
+    trim(p_legal_terms_version), trim(p_privacy_version), v_expires_at, auth.uid()
+  ) returning id into v_id;
+
+  return query select v_id, v_token, v_username, v_expires_at;
+end;
+$$;
+
+create or replace function public.complete_account_invitation_activation(p_attempt_id uuid, p_user_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_invitation public.account_invitations;
+  v_now timestamptz := now();
+  v_trial_ends_at timestamptz;
+  v_plan_code text;
+  v_billing_status text;
+  v_period_starts_at timestamptz;
+  v_period_ends_at timestamptz;
+  v_amount_cents integer;
+begin
+  select * into v_invitation
+  from public.account_invitations
+  where processing_attempt_id = p_attempt_id and status = 'processing'
+  for update;
+  if not found then
+    raise exception 'La invitación ya no está disponible.' using errcode = 'P0002';
+  end if;
+  if not exists (select 1 from auth.users where id = p_user_id) then
+    raise exception 'La cuenta de acceso no existe.' using errcode = '23503';
+  end if;
+
+  v_trial_ends_at := case when v_invitation.service_plan = 'pilot_free'
+    then v_now + make_interval(days => v_invitation.trial_days) else null end;
+  v_plan_code := case when v_invitation.service_plan = 'demo' then 'demo' else 'standard_monthly' end;
+  v_billing_status := case when v_invitation.service_plan = 'pilot_free' then 'trial' else 'active' end;
+  v_period_starts_at := case when v_invitation.service_plan = 'paid_monthly' then v_now else null end;
+  v_period_ends_at := case when v_invitation.service_plan = 'paid_monthly' then v_now + interval '1 month' else null end;
+  v_amount_cents := case when v_invitation.service_plan = 'demo' then 0 else 75000 end;
+
+  update public.profiles
+  set display_name = v_invitation.owner_name,
+    access_status = 'active', service_plan = v_invitation.service_plan,
+    account_role = 'owner', suspension_reason = null,
+    trial_ends_at = v_trial_ends_at,
+    next_payment_due_at = v_period_ends_at,
+    legal_terms_version = v_invitation.legal_terms_version, terms_accepted_at = v_now,
+    privacy_version = v_invitation.privacy_version, privacy_accepted_at = v_now,
+    last_admin_action_at = v_now, last_admin_action_by = v_invitation.created_by
+  where id = p_user_id;
+  if not found then
+    raise exception 'No se creó el perfil de la cuenta.';
+  end if;
+
+  insert into public.account_commercial_terms (
+    owner_id, plan_code, billing_status, currency_code, monthly_amount_cents,
+    trial_started_at, trial_ends_at,
+    current_period_started_at, current_period_ends_at,
+    founder_ends_at, source_invitation_id
+  ) values (
+    p_user_id, v_plan_code, v_billing_status, 'NIO', v_amount_cents,
+    case when v_trial_ends_at is not null then v_now else null end, v_trial_ends_at,
+    v_period_starts_at, v_period_ends_at,
+    null, v_invitation.id
+  ) on conflict (owner_id) do update set
+    plan_code = excluded.plan_code,
+    billing_status = excluded.billing_status,
+    currency_code = excluded.currency_code,
+    monthly_amount_cents = excluded.monthly_amount_cents,
+    trial_started_at = excluded.trial_started_at,
+    trial_ends_at = excluded.trial_ends_at,
+    current_period_started_at = excluded.current_period_started_at,
+    current_period_ends_at = excluded.current_period_ends_at,
+    founder_ends_at = excluded.founder_ends_at,
+    source_invitation_id = excluded.source_invitation_id;
+
+  update public.business_profiles
+  set business_name = null,
+    onboarding_status = 'pending', onboarding_step = 0,
+    onboarding_draft = jsonb_build_object('ownerName', v_invitation.owner_name)
+  where owner_id = p_user_id;
+
+  update public.account_invitations
+  set status = 'redeemed', redeemed_by = p_user_id, redeemed_at = v_now,
+    processing_attempt_id = null, processing_started_at = null
+  where id = v_invitation.id;
+
+  insert into public.admin_account_events (
+    target_user_id, actor_user_id, action, new_access_status,
+    new_service_plan, new_account_role, admin_notes
+  ) values (
+    p_user_id, v_invitation.created_by, 'account_activated', 'active',
+    v_invitation.service_plan, 'owner', 'Cuenta activada mediante invitación de un solo uso.'
+  );
+  return true;
+end;
+$$;
+
+revoke execute on function public.admin_create_account_invitation(text,text,text,text,text,text,integer,integer,text,text) from public, anon;
+grant execute on function public.admin_create_account_invitation(text,text,text,text,text,text,integer,integer,text,text) to authenticated;
+
+notify pgrst, 'reload schema';
+
+-- Migración: 20260925000000_account_billing_ledger.sql
+-- Libro comercial inmutable. Registra cobros manuales sin integrar una pasarela
+-- ni almacenar tarjetas, cuentas bancarias o comprobantes sensibles.
+create table if not exists public.account_billing_entries (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references public.profiles(id) on delete cascade,
+  entry_type text not null check (entry_type in (
+    'charge_scheduled', 'payment_confirmed', 'credit_applied',
+    'period_extended', 'adjustment', 'account_suspended', 'account_reactivated'
+  )),
+  -- La llave es creada por el portal antes de enviar la petición. Evita que un
+  -- reintento de red o doble clic contabilice el mismo movimiento dos veces.
+  request_id uuid not null unique,
+  pricing_plan_code text check (pricing_plan_code is null or pricing_plan_code in (
+    'standard_monthly', 'founder_monthly', 'demo'
+  )),
+  amount_cents integer not null default 0,
+  currency_code text not null default 'NIO' check (currency_code = 'NIO'),
+  payment_method text check (payment_method is null or payment_method in ('cash', 'transfer', 'other')),
+  payment_reference text check (payment_reference is null or char_length(trim(payment_reference)) between 3 and 120),
+  received_at timestamptz,
+  effective_at timestamptz not null default now(),
+  covered_period_started_at timestamptz,
+  covered_period_ends_at timestamptz,
+  related_entry_id uuid references public.account_billing_entries(id) on delete restrict,
+  internal_note text check (internal_note is null or char_length(trim(internal_note)) between 1 and 500),
+  created_by uuid not null references public.profiles(id) on delete restrict,
+  created_at timestamptz not null default now(),
+  constraint account_billing_entries_amount_by_type check (
+    (entry_type in ('charge_scheduled', 'payment_confirmed', 'credit_applied') and amount_cents > 0)
+    or (entry_type = 'adjustment' and amount_cents <> 0)
+    or (entry_type in ('period_extended', 'account_suspended', 'account_reactivated') and amount_cents = 0)
+  ),
+  constraint account_billing_entries_payment_evidence check (
+    (entry_type = 'payment_confirmed'
+      and payment_method is not null
+      and payment_reference is not null
+      and received_at is not null)
+    or (entry_type <> 'payment_confirmed'
+      and payment_method is null
+      and payment_reference is null
+      and received_at is null)
+  ),
+  constraint account_billing_entries_period_dates check (
+    (covered_period_started_at is null and covered_period_ends_at is null)
+    or (covered_period_started_at is not null
+      and covered_period_ends_at is not null
+      and covered_period_ends_at > covered_period_started_at)
+  )
+);
+
+-- Una misma referencia de pago no puede volver a aplicarse a la misma cuenta.
+-- La referencia debe ser mínima: por ejemplo, el folio del recibo o comprobante;
+-- nunca se deben guardar números de tarjeta o cuenta.
+create unique index if not exists account_billing_entries_payment_reference_idx
+  on public.account_billing_entries(owner_id, lower(payment_reference))
+  where entry_type = 'payment_confirmed';
+create index if not exists account_billing_entries_owner_created_idx
+  on public.account_billing_entries(owner_id, created_at desc);
+create index if not exists account_billing_entries_effective_idx
+  on public.account_billing_entries(effective_at desc, entry_type);
+
+alter table public.account_billing_entries enable row level security;
+revoke all on public.account_billing_entries from public, anon, authenticated;
+grant all on public.account_billing_entries to service_role;
+
+-- Incluso service_role debe añadir un movimiento correctivo en vez de alterar
+-- un registro existente. El único escape consciente sería una migración futura
+-- que cambie explícitamente esta regla, no una operación normal de la app.
+create or replace function public.prevent_account_billing_entry_mutation()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  raise exception 'El libro de cobros es inmutable; registra un movimiento correctivo en lugar de editar o borrar.'
+    using errcode = '55000';
+end;
+$$;
+
+revoke execute on function public.prevent_account_billing_entry_mutation() from public, anon, authenticated;
+drop trigger if exists account_billing_entries_immutable on public.account_billing_entries;
+create trigger account_billing_entries_immutable
+before update or delete on public.account_billing_entries
+for each row execute procedure public.prevent_account_billing_entry_mutation();
+
+create or replace function public.admin_list_account_billing_entries(p_owner_id uuid)
+returns table (
+  entry_id uuid,
+  owner_id uuid,
+  entry_type text,
+  request_id uuid,
+  pricing_plan_code text,
+  amount_cents integer,
+  currency_code text,
+  payment_method text,
+  payment_reference text,
+  received_at timestamptz,
+  effective_at timestamptz,
+  covered_period_started_at timestamptz,
+  covered_period_ends_at timestamptz,
+  related_entry_id uuid,
+  internal_note text,
+  created_by uuid,
+  created_by_name text,
+  created_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.current_account_is_admin() then
+    raise exception 'No tienes permisos de administrador.' using errcode = '42501';
+  end if;
+  if p_owner_id is null then
+    raise exception 'Selecciona una cuenta.';
+  end if;
+
+  return query
+  select
+    e.id, e.owner_id, e.entry_type, e.request_id, e.pricing_plan_code,
+    e.amount_cents, e.currency_code, e.payment_method, e.payment_reference,
+    e.received_at, e.effective_at, e.covered_period_started_at,
+    e.covered_period_ends_at, e.related_entry_id, e.internal_note,
+    e.created_by, actor.display_name, e.created_at
+  from public.account_billing_entries e
+  left join public.profiles actor on actor.id = e.created_by
+  where e.owner_id = p_owner_id
+  order by e.created_at desc, e.id desc;
+end;
+$$;
+
+create or replace function public.admin_confirm_account_payment(
+  p_owner_id uuid,
+  p_payment_method text,
+  p_payment_reference text,
+  p_internal_note text,
+  p_request_id uuid,
+  p_received_at timestamptz default null
+)
+returns table (
+  entry_id uuid,
+  owner_id uuid,
+  pricing_plan_code text,
+  amount_cents integer,
+  currency_code text,
+  covered_period_started_at timestamptz,
+  covered_period_ends_at timestamptz,
+  recorded_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_term public.account_commercial_terms;
+  v_profile public.profiles;
+  v_existing public.account_billing_entries;
+  v_now timestamptz := now();
+  v_received_at timestamptz := coalesce(p_received_at, now());
+  v_method text := lower(trim(coalesce(p_payment_method, '')));
+  v_reference text := nullif(trim(coalesce(p_payment_reference, '')), '');
+  v_note text := nullif(trim(coalesce(p_internal_note, '')), '');
+  v_period_starts_at timestamptz;
+  v_period_ends_at timestamptz;
+  v_plan_code text;
+  v_amount_cents integer;
+  v_entry_id uuid;
+begin
+  if not public.current_account_is_admin() then
+    raise exception 'No tienes permisos de administrador.' using errcode = '42501';
+  end if;
+  if p_owner_id is null or p_request_id is null then
+    raise exception 'Selecciona una cuenta y conserva la llave de confirmación.';
+  end if;
+  if v_method not in ('cash', 'transfer', 'other') then
+    raise exception 'El método de pago no es válido.';
+  end if;
+  if v_reference is null or char_length(v_reference) not between 3 and 120 then
+    raise exception 'Escribe una referencia mínima del comprobante (entre 3 y 120 caracteres).';
+  end if;
+  if v_note is not null and char_length(v_note) > 500 then
+    raise exception 'La nota interna no puede superar 500 caracteres.';
+  end if;
+  if v_received_at > v_now + interval '5 minutes' or v_received_at < v_now - interval '1 year' then
+    raise exception 'La fecha de recepción del pago no es válida.';
+  end if;
+
+  select * into v_existing
+  from public.account_billing_entries
+  where request_id = p_request_id;
+  if found then
+    if v_existing.entry_type <> 'payment_confirmed' then
+      raise exception 'Esta llave de confirmación ya pertenece a otro movimiento.' using errcode = '23505';
+    end if;
+    return query select
+      v_existing.id, v_existing.owner_id, v_existing.pricing_plan_code,
+      v_existing.amount_cents, v_existing.currency_code,
+      v_existing.covered_period_started_at, v_existing.covered_period_ends_at,
+      v_existing.created_at;
+    return;
+  end if;
+
+  select * into v_term
+  from public.account_commercial_terms term
+  where term.owner_id = p_owner_id
+  for update;
+  if not found then
+    raise exception 'La cuenta no tiene condiciones comerciales configuradas.' using errcode = 'P0002';
+  end if;
+  select * into v_profile
+  from public.profiles
+  where id = p_owner_id
+  for update;
+  if not found or v_profile.account_role = 'admin' or v_profile.service_plan = 'internal' then
+    raise exception 'Solo se puede registrar un cobro para una cuenta cliente.';
+  end if;
+  if v_profile.access_status = 'closed' or v_term.billing_status = 'closed' then
+    raise exception 'No se puede cobrar una cuenta cerrada; primero debe reactivarse formalmente.';
+  end if;
+  if v_term.plan_code = 'demo' then
+    raise exception 'Las cuentas demo no tienen mensualidad.';
+  end if;
+
+  v_period_starts_at := greatest(
+    v_now,
+    coalesce(v_term.current_period_ends_at, v_now),
+    coalesce(v_term.trial_ends_at, v_now)
+  );
+  v_plan_code := v_term.plan_code;
+  if v_plan_code = 'founder_monthly'
+    and v_term.founder_ends_at <= v_period_starts_at then
+    v_plan_code := 'standard_monthly';
+  end if;
+  v_amount_cents := case v_plan_code
+    when 'founder_monthly' then 40000
+    when 'standard_monthly' then 75000
+    else 0
+  end;
+  if v_amount_cents = 0 then
+    raise exception 'La cuenta no tiene una mensualidad cobrable.';
+  end if;
+  v_period_ends_at := v_period_starts_at + interval '1 month';
+
+  insert into public.account_billing_entries (
+    owner_id, entry_type, request_id, pricing_plan_code, amount_cents,
+    currency_code, payment_method, payment_reference, received_at,
+    effective_at, covered_period_started_at, covered_period_ends_at,
+    internal_note, created_by
+  ) values (
+    p_owner_id, 'payment_confirmed', p_request_id, v_plan_code, v_amount_cents,
+    'NIO', v_method, v_reference, v_received_at, v_received_at,
+    v_period_starts_at, v_period_ends_at, v_note, auth.uid()
+  ) returning id into v_entry_id;
+
+  update public.account_commercial_terms term
+  set plan_code = v_plan_code,
+    billing_status = 'active',
+    monthly_amount_cents = v_amount_cents,
+    trial_started_at = null,
+    trial_ends_at = null,
+    current_period_started_at = v_period_starts_at,
+    current_period_ends_at = v_period_ends_at,
+    founder_ends_at = case when v_plan_code = 'founder_monthly' then term.founder_ends_at else null end
+  where term.owner_id = p_owner_id;
+
+  update public.profiles
+  set access_status = 'active',
+    service_plan = 'paid_monthly',
+    suspension_reason = null,
+    trial_ends_at = null,
+    next_payment_due_at = v_period_ends_at,
+    last_admin_action_at = v_now,
+    last_admin_action_by = auth.uid()
+  where id = p_owner_id;
+
+  insert into public.admin_account_events (
+    target_user_id, actor_user_id, action,
+    previous_access_status, new_access_status,
+    previous_service_plan, new_service_plan,
+    previous_account_role, new_account_role, admin_notes
+  ) values (
+    p_owner_id, auth.uid(),
+    case when v_profile.access_status = 'suspended' then 'payment_reactivated' else 'payment_confirmed' end,
+    v_profile.access_status, 'active',
+    v_profile.service_plan, 'paid_monthly',
+    v_profile.account_role, v_profile.account_role,
+    v_note
+  );
+
+  return query select
+    v_entry_id, p_owner_id, v_plan_code, v_amount_cents, 'NIO'::text,
+    v_period_starts_at, v_period_ends_at, v_now;
+end;
+$$;
+
+create or replace function public.admin_apply_account_month_credit(
+  p_owner_id uuid,
+  p_credit_reason text,
+  p_internal_note text,
+  p_request_id uuid
+)
+returns table (
+  entry_id uuid,
+  owner_id uuid,
+  pricing_plan_code text,
+  amount_cents integer,
+  currency_code text,
+  covered_period_started_at timestamptz,
+  covered_period_ends_at timestamptz,
+  recorded_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_term public.account_commercial_terms;
+  v_profile public.profiles;
+  v_existing public.account_billing_entries;
+  v_now timestamptz := now();
+  v_reason text := nullif(trim(coalesce(p_credit_reason, '')), '');
+  v_note text := nullif(trim(coalesce(p_internal_note, '')), '');
+  v_period_starts_at timestamptz;
+  v_period_ends_at timestamptz;
+  v_plan_code text;
+  v_amount_cents integer;
+  v_entry_id uuid;
+begin
+  if not public.current_account_is_admin() then
+    raise exception 'No tienes permisos de administrador.' using errcode = '42501';
+  end if;
+  if p_owner_id is null or p_request_id is null then
+    raise exception 'Selecciona una cuenta y conserva la llave del crédito.';
+  end if;
+  if v_reason is null or char_length(v_reason) not between 3 and 120 then
+    raise exception 'Explica el motivo del crédito en entre 3 y 120 caracteres.';
+  end if;
+  if v_note is not null and char_length(v_note) > 500 then
+    raise exception 'La nota interna no puede superar 500 caracteres.';
+  end if;
+
+  select * into v_existing
+  from public.account_billing_entries
+  where request_id = p_request_id;
+  if found then
+    if v_existing.entry_type <> 'credit_applied' then
+      raise exception 'Esta llave ya pertenece a otro movimiento.' using errcode = '23505';
+    end if;
+    return query select v_existing.id, v_existing.owner_id,
+      v_existing.pricing_plan_code, v_existing.amount_cents, v_existing.currency_code,
+      v_existing.covered_period_started_at, v_existing.covered_period_ends_at,
+      v_existing.created_at;
+    return;
+  end if;
+
+  select * into v_term from public.account_commercial_terms term where term.owner_id = p_owner_id for update;
+  if not found then
+    raise exception 'La cuenta no tiene condiciones comerciales configuradas.' using errcode = 'P0002';
+  end if;
+  select * into v_profile from public.profiles where id = p_owner_id for update;
+  if not found or v_profile.account_role = 'admin' or v_profile.service_plan = 'internal' then
+    raise exception 'Solo se puede aplicar un crédito a una cuenta cliente.';
+  end if;
+  if v_profile.access_status = 'closed' or v_term.billing_status = 'closed' then
+    raise exception 'No se puede acreditar una cuenta cerrada.';
+  end if;
+  if v_term.plan_code = 'demo' then
+    raise exception 'Las cuentas demo no requieren créditos mensuales.';
+  end if;
+
+  v_period_starts_at := greatest(v_now, coalesce(v_term.current_period_ends_at, v_now), coalesce(v_term.trial_ends_at, v_now));
+  v_plan_code := case
+    when v_term.plan_code = 'founder_monthly' and v_term.founder_ends_at > v_period_starts_at then 'founder_monthly'
+    else 'standard_monthly'
+  end;
+  v_amount_cents := case when v_plan_code = 'founder_monthly' then 40000 else 75000 end;
+  v_period_ends_at := v_period_starts_at + interval '1 month';
+
+  insert into public.account_billing_entries (
+    owner_id, entry_type, request_id, pricing_plan_code, amount_cents,
+    currency_code, effective_at, covered_period_started_at, covered_period_ends_at,
+    internal_note, created_by
+  ) values (
+    p_owner_id, 'credit_applied', p_request_id, v_plan_code, v_amount_cents,
+    'NIO', v_now, v_period_starts_at, v_period_ends_at,
+    concat('Crédito mensual: ', v_reason, case when v_note is null then '' else ' — ' || v_note end), auth.uid()
+  ) returning id into v_entry_id;
+
+  update public.account_commercial_terms term
+  set plan_code = v_plan_code, billing_status = 'active', monthly_amount_cents = v_amount_cents,
+    trial_started_at = null, trial_ends_at = null,
+    current_period_started_at = v_period_starts_at, current_period_ends_at = v_period_ends_at,
+    founder_ends_at = case when v_plan_code = 'founder_monthly' then term.founder_ends_at else null end
+  where term.owner_id = p_owner_id;
+  update public.profiles
+  set access_status = 'active', service_plan = 'paid_monthly', suspension_reason = null,
+    trial_ends_at = null, next_payment_due_at = v_period_ends_at,
+    last_admin_action_at = v_now, last_admin_action_by = auth.uid()
+  where id = p_owner_id;
+  insert into public.admin_account_events (
+    target_user_id, actor_user_id, action, previous_access_status, new_access_status,
+    previous_service_plan, new_service_plan, previous_account_role, new_account_role, admin_notes
+  ) values (
+    p_owner_id, auth.uid(), 'commercial_credit_applied',
+    v_profile.access_status, 'active', v_profile.service_plan, 'paid_monthly',
+    v_profile.account_role, v_profile.account_role,
+    concat('Crédito mensual: ', v_reason, case when v_note is null then '' else ' — ' || v_note end)
+  );
+
+  return query select v_entry_id, p_owner_id, v_plan_code, v_amount_cents,
+    'NIO'::text, v_period_starts_at, v_period_ends_at, v_now;
+end;
+$$;
+
+create or replace function public.admin_extend_account_period(
+  p_owner_id uuid,
+  p_extension_days integer,
+  p_reason text,
+  p_internal_note text,
+  p_request_id uuid
+)
+returns table (
+  entry_id uuid,
+  owner_id uuid,
+  billing_status text,
+  covered_period_started_at timestamptz,
+  covered_period_ends_at timestamptz,
+  recorded_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_term public.account_commercial_terms;
+  v_profile public.profiles;
+  v_existing public.account_billing_entries;
+  v_now timestamptz := now();
+  v_reason text := nullif(trim(coalesce(p_reason, '')), '');
+  v_note text := nullif(trim(coalesce(p_internal_note, '')), '');
+  v_period_starts_at timestamptz;
+  v_period_ends_at timestamptz;
+  v_next_status text;
+  v_entry_id uuid;
+begin
+  if not public.current_account_is_admin() then
+    raise exception 'No tienes permisos de administrador.' using errcode = '42501';
+  end if;
+  if p_owner_id is null or p_request_id is null then
+    raise exception 'Selecciona una cuenta y conserva la llave de extensión.';
+  end if;
+  if p_extension_days is null or p_extension_days not between 1 and 31 then
+    raise exception 'Una extensión debe durar entre 1 y 31 días.';
+  end if;
+  if v_reason is null or char_length(v_reason) not between 3 and 120 then
+    raise exception 'Explica el motivo de la extensión en entre 3 y 120 caracteres.';
+  end if;
+  if v_note is not null and char_length(v_note) > 500 then
+    raise exception 'La nota interna no puede superar 500 caracteres.';
+  end if;
+
+  select * into v_existing from public.account_billing_entries where request_id = p_request_id;
+  if found then
+    if v_existing.entry_type <> 'period_extended' then
+      raise exception 'Esta llave ya pertenece a otro movimiento.' using errcode = '23505';
+    end if;
+    return query select v_existing.id, v_existing.owner_id,
+      case when v_existing.pricing_plan_code is null then 'trial' else 'active' end,
+      v_existing.covered_period_started_at, v_existing.covered_period_ends_at, v_existing.created_at;
+    return;
+  end if;
+
+  select * into v_term from public.account_commercial_terms term where term.owner_id = p_owner_id for update;
+  if not found then
+    raise exception 'La cuenta no tiene condiciones comerciales configuradas.' using errcode = 'P0002';
+  end if;
+  select * into v_profile from public.profiles where id = p_owner_id for update;
+  if not found or v_profile.account_role = 'admin' or v_profile.service_plan = 'internal' then
+    raise exception 'Solo se puede extender una cuenta cliente.';
+  end if;
+  if v_profile.access_status = 'closed' or v_term.billing_status = 'closed' or v_term.plan_code = 'demo' then
+    raise exception 'La cuenta no admite una extensión comercial.';
+  end if;
+
+  if v_term.billing_status = 'trial' then
+    v_period_starts_at := coalesce(v_term.trial_started_at, v_now);
+    v_period_ends_at := greatest(v_now, coalesce(v_term.trial_ends_at, v_now)) + make_interval(days => p_extension_days);
+    v_next_status := 'trial';
+  else
+    v_period_starts_at := coalesce(v_term.current_period_started_at, v_now);
+    v_period_ends_at := greatest(v_now, coalesce(v_term.current_period_ends_at, v_now)) + make_interval(days => p_extension_days);
+    v_next_status := 'active';
+  end if;
+
+  insert into public.account_billing_entries (
+    owner_id, entry_type, request_id, pricing_plan_code, amount_cents, currency_code,
+    effective_at, covered_period_started_at, covered_period_ends_at, internal_note, created_by
+  ) values (
+    p_owner_id, 'period_extended', p_request_id,
+    case when v_next_status = 'trial' then null else v_term.plan_code end,
+    0, 'NIO', v_now, v_period_starts_at, v_period_ends_at,
+    concat('Extensión de ', p_extension_days, ' día(s): ', v_reason,
+      case when v_note is null then '' else ' — ' || v_note end), auth.uid()
+  ) returning id into v_entry_id;
+
+  if v_next_status = 'trial' then
+    update public.account_commercial_terms term
+    set billing_status = 'trial', trial_started_at = v_period_starts_at,
+      trial_ends_at = v_period_ends_at, current_period_started_at = null,
+      current_period_ends_at = null
+    where term.owner_id = p_owner_id;
+    update public.profiles
+    set access_status = 'active', service_plan = 'pilot_free', suspension_reason = null,
+      trial_ends_at = v_period_ends_at, next_payment_due_at = null,
+      last_admin_action_at = v_now, last_admin_action_by = auth.uid()
+    where id = p_owner_id;
+  else
+    update public.account_commercial_terms term
+    set billing_status = 'active', current_period_started_at = v_period_starts_at,
+      current_period_ends_at = v_period_ends_at
+    where term.owner_id = p_owner_id;
+    update public.profiles
+    set access_status = 'active', service_plan = 'paid_monthly', suspension_reason = null,
+      trial_ends_at = null, next_payment_due_at = v_period_ends_at,
+      last_admin_action_at = v_now, last_admin_action_by = auth.uid()
+    where id = p_owner_id;
+  end if;
+
+  insert into public.admin_account_events (
+    target_user_id, actor_user_id, action, previous_access_status, new_access_status,
+    previous_service_plan, new_service_plan, previous_account_role, new_account_role, admin_notes
+  ) values (
+    p_owner_id, auth.uid(), 'commercial_period_extended',
+    v_profile.access_status, 'active', v_profile.service_plan,
+    case when v_next_status = 'trial' then 'pilot_free' else 'paid_monthly' end,
+    v_profile.account_role, v_profile.account_role,
+    concat('Extensión de ', p_extension_days, ' día(s): ', v_reason,
+      case when v_note is null then '' else ' — ' || v_note end)
+  );
+
+  return query select v_entry_id, p_owner_id, v_next_status,
+    v_period_starts_at, v_period_ends_at, v_now;
+end;
+$$;
+
+-- Fuente de lectura para el futuro panel de Cobros. Mantiene la tabla interna
+-- cerrada y entrega solo los datos necesarios a un administrador autenticado.
+create or replace function public.admin_list_commercial_accounts()
+returns table (
+  owner_id uuid,
+  display_name text,
+  email text,
+  access_status text,
+  plan_code text,
+  billing_status text,
+  currency_code text,
+  monthly_amount_cents integer,
+  trial_ends_at timestamptz,
+  current_period_ends_at timestamptz,
+  founder_ends_at timestamptz,
+  last_entry_type text,
+  last_entry_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.current_account_is_admin() then
+    raise exception 'No tienes permisos de administrador.' using errcode = '42501';
+  end if;
+
+  return query
+  select t.owner_id, p.display_name, u.email::text, p.access_status,
+    t.plan_code, t.billing_status, t.currency_code, t.monthly_amount_cents,
+    t.trial_ends_at, t.current_period_ends_at, t.founder_ends_at,
+    latest.entry_type, latest.created_at
+  from public.account_commercial_terms t
+  join public.profiles p on p.id = t.owner_id
+  left join auth.users u on u.id = t.owner_id
+  left join lateral (
+    select e.entry_type, e.created_at
+    from public.account_billing_entries e
+    where e.owner_id = t.owner_id
+    order by e.created_at desc, e.id desc
+    limit 1
+  ) latest on true
+  where p.account_role <> 'admin' and p.service_plan <> 'internal'
+  order by coalesce(t.current_period_ends_at, t.trial_ends_at) nulls last, p.created_at desc;
+end;
+$$;
+
+revoke execute on function public.admin_list_account_billing_entries(uuid) from public, anon;
+revoke execute on function public.admin_confirm_account_payment(uuid, text, text, text, uuid, timestamptz) from public, anon;
+revoke execute on function public.admin_apply_account_month_credit(uuid, text, text, uuid) from public, anon;
+revoke execute on function public.admin_extend_account_period(uuid, integer, text, text, uuid) from public, anon;
+revoke execute on function public.admin_list_commercial_accounts() from public, anon;
+grant execute on function public.admin_list_account_billing_entries(uuid) to authenticated;
+grant execute on function public.admin_confirm_account_payment(uuid, text, text, text, uuid, timestamptz) to authenticated;
+grant execute on function public.admin_apply_account_month_credit(uuid, text, text, uuid) to authenticated;
+grant execute on function public.admin_extend_account_period(uuid, integer, text, text, uuid) to authenticated;
+grant execute on function public.admin_list_commercial_accounts() to authenticated;
+
+notify pgrst, 'reload schema';
+
+-- Migración: 20260926000000_commercial_account_lifecycle.sql
+-- Ciclo comercial automático. Esta migración no cobra ni borra datos: crea
+-- avisos privados, concede la gracia acordada y suspende operaciones vencidas.
+alter table public.account_commercial_terms
+  add column if not exists grace_ends_at timestamptz;
+
+create table if not exists public.account_commercial_notices (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references public.profiles(id) on delete cascade,
+  notice_type text not null check (notice_type in (
+    'trial_7_days', 'trial_3_days', 'trial_1_day', 'trial_expired',
+    'payment_7_days', 'payment_3_days', 'payment_1_day', 'payment_expired',
+    'grace_started', 'account_suspended'
+  )),
+  due_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  unique (owner_id, notice_type, due_at)
+);
+alter table public.account_commercial_notices enable row level security;
+revoke all on public.account_commercial_notices from public, anon, authenticated;
+create policy "Owners read their commercial notices" on public.account_commercial_notices
+  for select to authenticated using (owner_id = (select auth.uid()));
+grant select on public.account_commercial_notices to authenticated;
+grant all on public.account_commercial_notices to service_role;
+
+create table if not exists public.account_commercial_lifecycle_events (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references public.profiles(id) on delete cascade,
+  action text not null check (action in ('grace_started', 'suspended')),
+  actor_type text not null default 'system' check (actor_type = 'system'),
+  occurred_at timestamptz not null default now(),
+  detail text not null
+);
+alter table public.account_commercial_lifecycle_events enable row level security;
+revoke all on public.account_commercial_lifecycle_events from public, anon, authenticated;
+grant all on public.account_commercial_lifecycle_events to service_role;
+
+-- Esta RPC está reservada al proceso de servidor con service_role. Es
+-- idempotente: los avisos tienen llave única y cada transición filtra su estado.
+create or replace function public.reconcile_commercial_account_lifecycle(p_now timestamptz default now())
+returns table (notices_created integer, grace_started integer, accounts_suspended integer)
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_notices integer := 0;
+  v_grace integer := 0;
+  v_suspended integer := 0;
+  r record;
+  v_due timestamptz;
+  v_prefix text;
+  v_offset integer;
+  v_notice text;
+begin
+  -- Generar una única vez los avisos de 7, 3 y 1 días dentro de su ventana.
+  for r in
+    select t.owner_id, t.billing_status, t.trial_ends_at, t.current_period_ends_at
+    from public.account_commercial_terms t join public.profiles p on p.id = t.owner_id
+    where t.billing_status in ('trial', 'active') and p.access_status = 'active'
+  loop
+    v_due := case when r.billing_status = 'trial' then r.trial_ends_at else r.current_period_ends_at end;
+    v_prefix := case when r.billing_status = 'trial' then 'trial' else 'payment' end;
+    if v_due is null then continue; end if;
+    foreach v_offset in array array[7, 3, 1] loop
+      if p_now >= v_due - make_interval(days => v_offset)
+        and p_now < v_due - make_interval(days => v_offset - 1) then
+        v_notice := v_prefix || '_' || v_offset || case when v_offset = 1 then '_day' else '_days' end;
+        insert into public.account_commercial_notices(owner_id, notice_type, due_at)
+        values (r.owner_id, v_notice, v_due) on conflict do nothing;
+        if found then v_notices := v_notices + 1; end if;
+      end if;
+    end loop;
+  end loop;
+
+  -- El vencimiento abre una gracia de tres días y conserva el acceso.
+  for r in
+    select t.owner_id, t.billing_status,
+      case when t.billing_status = 'trial' then t.trial_ends_at else t.current_period_ends_at end as due_at
+    from public.account_commercial_terms t join public.profiles p on p.id = t.owner_id
+    where t.billing_status in ('trial', 'active') and p.access_status = 'active'
+  loop
+    if r.due_at is null or r.due_at > p_now then continue; end if;
+    update public.account_commercial_terms
+      set billing_status = 'grace', grace_ends_at = r.due_at + interval '3 days'
+      where owner_id = r.owner_id and billing_status = r.billing_status;
+    if found then
+      insert into public.account_commercial_notices(owner_id, notice_type, due_at)
+        values (r.owner_id, case when r.billing_status = 'trial' then 'trial_expired' else 'payment_expired' end, r.due_at) on conflict do nothing;
+      insert into public.account_commercial_notices(owner_id, notice_type, due_at)
+        values (r.owner_id, 'grace_started', r.due_at + interval '3 days') on conflict do nothing;
+      insert into public.account_commercial_lifecycle_events(owner_id, action, detail)
+        values (r.owner_id, 'grace_started', 'Vencimiento alcanzado; se concedieron 3 días de gracia.');
+      v_grace := v_grace + 1;
+    end if;
+  end loop;
+
+  -- Solo se bloquean operaciones después de la gracia; los datos permanecen.
+  for r in select owner_id, grace_ends_at from public.account_commercial_terms where billing_status = 'grace' and grace_ends_at <= p_now loop
+    update public.account_commercial_terms set billing_status = 'suspended'
+      where owner_id = r.owner_id and billing_status = 'grace';
+    if found then
+      update public.profiles set access_status = 'suspended', suspension_reason = 'payment_overdue',
+        last_admin_action_at = p_now, last_admin_action_by = null where id = r.owner_id;
+      insert into public.account_commercial_notices(owner_id, notice_type, due_at)
+        values (r.owner_id, 'account_suspended', r.grace_ends_at) on conflict do nothing;
+      insert into public.account_commercial_lifecycle_events(owner_id, action, detail)
+        values (r.owner_id, 'suspended', 'La gracia terminó sin un pago o crédito confirmado.');
+      v_suspended := v_suspended + 1;
+    end if;
+  end loop;
+  return query select v_notices, v_grace, v_suspended;
+end;
+$$;
+
+revoke all on function public.reconcile_commercial_account_lifecycle(timestamptz) from public, anon, authenticated;
+grant execute on function public.reconcile_commercial_account_lifecycle(timestamptz) to service_role;
+notify pgrst, 'reload schema';
+
+-- Migración: 20261201000000_admin_support_sessions.sql
+-- Modo soporte de solo lectura. No modifica políticas ni datos de los
+-- negocios: un administrador abre una sesión con motivo obligatorio, de 30
+-- minutos, y lee instantáneas mediante RPC SECURITY DEFINER que validan la
+-- sesión y registran cada consulta. No existe ninguna RPC de escritura.
+-- El negocio puede ver cuándo y por qué se revisó su cuenta, sin conocer qué
+-- administrador lo hizo.
+create table if not exists public.support_sessions (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references public.profiles(id) on delete cascade,
+  admin_id uuid references public.profiles(id) on delete set null,
+  reason text not null check (char_length(btrim(reason)) between 10 and 500),
+  started_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  ended_at timestamptz,
+  check (expires_at > started_at),
+  check (admin_id is null or admin_id <> owner_id)
+);
+create index if not exists support_sessions_owner_started_idx
+  on public.support_sessions(owner_id, started_at desc);
+create index if not exists support_sessions_admin_open_idx
+  on public.support_sessions(admin_id, owner_id) where ended_at is null;
+
+alter table public.support_sessions enable row level security;
+revoke all on public.support_sessions from public, anon, authenticated;
+-- El negocio ve sus revisiones, pero no la columna admin_id.
+create policy "Owners read support sessions on their account" on public.support_sessions
+  for select to authenticated using (owner_id = (select auth.uid()));
+grant select (id, owner_id, reason, started_at, expires_at, ended_at) on public.support_sessions to authenticated;
+grant all on public.support_sessions to service_role;
+
+create table if not exists public.support_access_log (
+  id uuid primary key default gen_random_uuid(),
+  session_id uuid not null references public.support_sessions(id) on delete cascade,
+  owner_id uuid not null references public.profiles(id) on delete cascade,
+  admin_id uuid references public.profiles(id) on delete set null,
+  section text not null,
+  accessed_at timestamptz not null default now()
+);
+create index if not exists support_access_log_session_idx on public.support_access_log(session_id, accessed_at);
+alter table public.support_access_log enable row level security;
+revoke all on public.support_access_log from public, anon, authenticated;
+grant all on public.support_access_log to service_role;
+
+-- La auditoría de soporte no se edita ni se borra desde la aplicación.
+create or replace function public.prevent_support_audit_mutation()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  -- Única actualización permitida: cerrar una sesión abierta sin tocar nada más.
+  if tg_table_name = 'support_sessions' and tg_op = 'UPDATE' then
+    if old.ended_at is null and new.ended_at is not null
+      and new.id = old.id and new.owner_id = old.owner_id
+      and new.admin_id is not distinct from old.admin_id and new.reason = old.reason
+      and new.started_at = old.started_at and new.expires_at = old.expires_at then
+      return new;
+    end if;
+  end if;
+  -- Permite el borrado en cascada al eliminar definitivamente una cuenta.
+  if tg_op = 'DELETE' and pg_trigger_depth() > 1 then return old; end if;
+  raise exception 'La auditoría de soporte no puede modificarse.';
+end;
+$$;
+
+drop trigger if exists support_sessions_immutable on public.support_sessions;
+create trigger support_sessions_immutable before update or delete on public.support_sessions
+  for each row execute function public.prevent_support_audit_mutation();
+drop trigger if exists support_access_log_immutable on public.support_access_log;
+create trigger support_access_log_immutable before update or delete on public.support_access_log
+  for each row execute function public.prevent_support_audit_mutation();
+
+-- Conserva solo los últimos 4 dígitos del teléfono de un cliente del negocio.
+create or replace function public.mask_support_phone(p_phone text)
+returns text language sql immutable set search_path = '' as $$
+  select case
+    when p_phone is null or btrim(p_phone) = '' then null
+    when char_length(regexp_replace(p_phone, '\D', '', 'g')) < 4 then '••••'
+    else '•••• ' || substr(right(regexp_replace(p_phone, '\D', '', 'g'), 4), 1, 2)
+      || ' ' || right(regexp_replace(p_phone, '\D', '', 'g'), 2)
+  end;
+$$;
+
+create or replace function public.admin_start_support_session(p_owner_id uuid, p_reason text)
+returns table (session_id uuid, expires_at timestamptz)
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_admin uuid := (select auth.uid());
+  v_reason text := btrim(coalesce(p_reason, ''));
+  v_session public.support_sessions%rowtype;
+begin
+  if not public.current_account_is_admin() then
+    raise exception 'Solo un administrador puede abrir el modo soporte.';
+  end if;
+  if char_length(v_reason) < 10 or char_length(v_reason) > 500 then
+    raise exception 'Escribe un motivo de soporte de 10 a 500 caracteres.';
+  end if;
+  if not exists (
+    select 1 from public.profiles
+    where id = p_owner_id and id <> v_admin
+      and account_role <> 'admin' and service_plan <> 'internal'
+  ) then
+    raise exception 'La cuenta indicada no es un negocio administrable.';
+  end if;
+
+  -- Una sola sesión abierta por administrador y negocio.
+  update public.support_sessions s set ended_at = now()
+    where s.admin_id = v_admin and s.owner_id = p_owner_id and s.ended_at is null;
+
+  insert into public.support_sessions(owner_id, admin_id, reason, expires_at)
+    values (p_owner_id, v_admin, v_reason, now() + interval '30 minutes')
+    returning * into v_session;
+
+  insert into public.admin_account_events(target_user_id, actor_user_id, action, admin_notes)
+    values (p_owner_id, v_admin, 'support_session_started', v_reason);
+
+  return query select v_session.id, v_session.expires_at;
+end;
+$$;
+
+create or replace function public.admin_end_support_session(p_session_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_admin uuid := (select auth.uid());
+  v_owner uuid;
+begin
+  if not public.current_account_is_admin() then
+    raise exception 'Solo un administrador puede cerrar el modo soporte.';
+  end if;
+  update public.support_sessions set ended_at = least(now(), expires_at)
+    where id = p_session_id and admin_id = v_admin and ended_at is null
+    returning owner_id into v_owner;
+  if v_owner is not null then
+    insert into public.admin_account_events(target_user_id, actor_user_id, action)
+      values (v_owner, v_admin, 'support_session_ended');
+  end if;
+end;
+$$;
+
+create or replace function public.admin_list_support_sessions(p_owner_id uuid)
+returns table (
+  session_id uuid, admin_name text, reason text, started_at timestamptz,
+  expires_at timestamptz, ended_at timestamptz, is_open boolean, access_count bigint
+)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.current_account_is_admin() then
+    raise exception 'Solo un administrador puede consultar el modo soporte.';
+  end if;
+  return query
+    select s.id, coalesce(p.display_name, 'Administrador'), s.reason, s.started_at, s.expires_at, s.ended_at,
+      (s.ended_at is null and s.expires_at > now()),
+      (select count(*) from public.support_access_log l where l.session_id = s.id)
+    from public.support_sessions s
+    left join public.profiles p on p.id = s.admin_id
+    where s.owner_id = p_owner_id
+    order by s.started_at desc
+    limit 50;
+end;
+$$;
+
+-- Instantánea de una sección. Filtra siempre por el negocio de la sesión,
+-- porque SECURITY DEFINER no aplica las políticas por fila.
+create or replace function public.admin_support_snapshot(p_session_id uuid, p_section text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_admin uuid := (select auth.uid());
+  v_owner uuid;
+  v_expires timestamptz;
+  v_result jsonb;
+begin
+  if not public.current_account_is_admin() then
+    raise exception 'Solo un administrador puede usar el modo soporte.';
+  end if;
+  select s.owner_id, s.expires_at into v_owner, v_expires
+    from public.support_sessions s
+    where s.id = p_session_id and s.admin_id = v_admin and s.ended_at is null and s.expires_at > now();
+  if v_owner is null then
+    raise exception 'La sesión de soporte terminó o no existe. Abre una nueva con su motivo.';
+  end if;
+  if p_section not in ('summary', 'bales', 'inventory', 'sales', 'customers', 'expenses', 'cash', 'history') then
+    raise exception 'Sección de soporte no válida.';
+  end if;
+
+  insert into public.support_access_log(session_id, owner_id, admin_id, section)
+    values (p_session_id, v_owner, v_admin, p_section);
+
+  if p_section = 'summary' then
+    select jsonb_build_object(
+      'business', (select jsonb_build_object(
+          'name', bp.business_name, 'activity', bp.activity_description, 'template', bp.template_key,
+          'inventoryMode', bp.inventory_mode, 'salesMode', bp.sales_mode,
+          'onboardingStatus', bp.onboarding_status, 'onboardingStep', bp.onboarding_step, 'completedAt', bp.completed_at)
+        from public.business_profiles bp where bp.owner_id = v_owner),
+      'account', (select jsonb_build_object('displayName', p.display_name, 'accessStatus', p.access_status, 'servicePlan', p.service_plan)
+        from public.profiles p where p.id = v_owner),
+      'totals', jsonb_build_object(
+        'activeBales', (select count(*) from public.bales b where b.owner_id = v_owner and b.archived_at is null),
+        'archivedBales', (select count(*) from public.bales b where b.owner_id = v_owner and b.archived_at is not null),
+        'availablePieces', (select coalesce(sum(i.available_pieces), 0) from public.inventory_summary i where i.owner_id = v_owner),
+        'customers', (select count(*) from public.customers c where c.owner_id = v_owner),
+        'sales', (select count(*) from public.sales s where s.owner_id = v_owner),
+        'salesTotal', (select coalesce(sum(s.total), 0) from public.sales s where s.owner_id = v_owner),
+        'receivables', (select coalesce(sum(greatest(s.total - s.paid_amount, 0)), 0) from public.sales s where s.owner_id = v_owner),
+        'pendingDeliveries', (select count(*) from public.sales s where s.owner_id = v_owner and s.delivery_status in ('to_prepare', 'ready', 'on_the_way')),
+        'expensesTotal', (select coalesce(sum(e.amount), 0) from public.expenses e where e.owner_id = v_owner),
+        'lastSaleAt', (select max(s.sold_at) from public.sales s where s.owner_id = v_owner)),
+      'daily', coalesce((select jsonb_agg(to_jsonb(d) - 'owner_id' - 'id' order by d.summary_date desc)
+        from (select * from public.daily_summaries ds where ds.owner_id = v_owner order by ds.summary_date desc limit 14) d), '[]'::jsonb)
+    ) into v_result;
+  elsif p_section = 'bales' then
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'id', b.id, 'code', b.code, 'purchaseDate', b.purchase_date, 'receivedPieces', b.received_pieces,
+      'soldPieces', b.sold_pieces, 'damagedPieces', b.damaged_pieces, 'availablePieces', b.available_pieces,
+      'totalInvestment', b.total_investment, 'targetProfit', b.target_profit_amount,
+      'archivedAt', b.archived_at, 'notes', b.notes) order by b.purchase_date desc, b.code desc), '[]'::jsonb)
+    into v_result
+    from (select * from public.bale_summary bs where bs.owner_id = v_owner order by bs.purchase_date desc limit 200) b;
+  elsif p_section = 'inventory' then
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'name', i.name, 'receivedPieces', i.received_pieces, 'soldPieces', i.sold_pieces,
+      'damagedPieces', i.damaged_pieces, 'availablePieces', i.available_pieces) order by i.name), '[]'::jsonb)
+    into v_result
+    from public.inventory_summary i where i.owner_id = v_owner;
+  elsif p_section = 'sales' then
+    -- Las notas de pedidos pueden contener direcciones: se omiten.
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'id', s.id, 'soldAt', s.sold_at, 'customerName', coalesce(c.name, 'Venta de mostrador'),
+      'total', s.total, 'paidAmount', s.paid_amount, 'balance', greatest(s.total - s.paid_amount, 0),
+      'paymentStatus', s.payment_status, 'deliveryStatus', s.delivery_status,
+      'fulfillmentMethod', s.fulfillment_method, 'paymentMethod', s.payment_method,
+      'items', coalesce((select jsonb_agg(jsonb_build_object('category', coalesce(cat.name, 'Sin categoría'), 'quantity', si.quantity, 'unitPrice', si.unit_price) order by cat.name)
+        from public.sale_items si left join public.categories cat on cat.id = si.category_id where si.sale_id = s.id), '[]'::jsonb)
+    ) order by s.sold_at desc), '[]'::jsonb)
+    into v_result
+    from (select * from public.sales x where x.owner_id = v_owner order by x.sold_at desc limit 200) s
+    left join public.customers c on c.id = s.customer_id;
+  elsif p_section = 'customers' then
+    -- Nombres visibles para dar soporte; teléfono enmascarado y notas omitidas.
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'id', c.id, 'name', c.name, 'phone', public.mask_support_phone(c.phone), 'isPriority', c.is_priority,
+      'purchases', c.purchases, 'totalSpent', c.total_spent,
+      'balance', (select coalesce(sum(greatest(s.total - s.paid_amount, 0)), 0) from public.sales s where s.owner_id = v_owner and s.customer_id = c.id)
+    ) order by c.name), '[]'::jsonb)
+    into v_result
+    from public.customer_summary c where c.owner_id = v_owner;
+  elsif p_section = 'expenses' then
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'id', e.id, 'date', e.expense_date, 'concept', e.concept, 'category', e.category,
+      'amount', e.amount, 'paymentMethod', e.payment_method, 'baleCode', b.code) order by e.expense_date desc), '[]'::jsonb)
+    into v_result
+    from (select * from public.expenses x where x.owner_id = v_owner order by x.expense_date desc limit 200) e
+    left join public.bales b on b.id = e.bale_id;
+  elsif p_section = 'cash' then
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'id', r.id, 'startDate', r.start_date, 'endDate', r.end_date, 'openingAmount', r.opening_amount,
+      'cashCollected', r.cash_collected, 'cashExpenses', r.cash_expenses, 'expectedAmount', r.expected_amount,
+      'countedAmount', r.counted_amount, 'difference', r.difference, 'createdAt', r.created_at) order by r.end_date desc), '[]'::jsonb)
+    into v_result
+    from (select * from public.cash_reconciliations x where x.owner_id = v_owner order by x.end_date desc limit 50) r;
+  else
+    -- Se omiten los estados anteriores y posteriores: pueden contener teléfonos.
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'id', h.id, 'createdAt', h.created_at, 'entityType', h.entity_type, 'action', h.action,
+      'description', h.description) order by h.created_at desc), '[]'::jsonb)
+    into v_result
+    from (select * from public.business_history x where x.owner_id = v_owner order by x.created_at desc limit 200) h;
+  end if;
+
+  return jsonb_build_object('section', p_section, 'expiresAt', v_expires, 'data', v_result);
+end;
+$$;
+
+revoke all on function public.prevent_support_audit_mutation() from public, anon, authenticated;
+revoke all on function public.mask_support_phone(text) from public, anon, authenticated;
+revoke all on function public.admin_start_support_session(uuid, text) from public, anon;
+revoke all on function public.admin_end_support_session(uuid) from public, anon;
+revoke all on function public.admin_list_support_sessions(uuid) from public, anon;
+revoke all on function public.admin_support_snapshot(uuid, text) from public, anon;
+grant execute on function public.admin_start_support_session(uuid, text) to authenticated;
+grant execute on function public.admin_end_support_session(uuid) to authenticated;
+grant execute on function public.admin_list_support_sessions(uuid) to authenticated;
+grant execute on function public.admin_support_snapshot(uuid, text) to authenticated;
+
+notify pgrst, 'reload schema';
+
+-- Migración: 20261206000000_password_reset_links.sql
+-- Recuperar el acceso sin compartir contraseñas: el administrador genera un
+-- enlace de un solo uso y la persona define su nueva contraseña.
+-- Igual que las invitaciones, el token original nunca se guarda en la base.
+create table if not exists public.password_reset_links (
+  id uuid primary key default gen_random_uuid(),
+  code_digest text not null unique check (code_digest ~ '^[0-9a-f]{64}$'),
+  code_hint text not null check (char_length(code_hint) = 8),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending', 'processing', 'used', 'revoked', 'expired')),
+  expires_at timestamptz not null,
+  processing_attempt_id uuid,
+  processing_started_at timestamptz,
+  created_by uuid not null references public.profiles(id) on delete restrict,
+  used_at timestamptz,
+  revoked_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint password_reset_links_expiration check (expires_at > created_at),
+  constraint password_reset_links_usage check (
+    (status = 'used' and used_at is not null) or (status <> 'used' and used_at is null)
+  )
+);
+
+-- Solo un enlace vigente por cuenta: crear uno nuevo revoca el anterior.
+create unique index if not exists password_reset_links_open_user_idx
+  on public.password_reset_links(user_id)
+  where status in ('pending', 'processing');
+
+drop trigger if exists password_reset_links_set_updated_at on public.password_reset_links;
+create trigger password_reset_links_set_updated_at before update on public.password_reset_links
+for each row execute procedure public.set_updated_at();
+
+alter table public.password_reset_links enable row level security;
+revoke all on public.password_reset_links from public, anon, authenticated;
+grant all on public.password_reset_links to service_role;
+
+create or replace function public.admin_create_password_reset_link(
+  p_user_id uuid,
+  p_expires_in_hours integer default 24
+)
+returns table (
+  link_id uuid,
+  reset_token text,
+  username text,
+  expires_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_profile public.profiles;
+  v_username text;
+  v_token text;
+  v_id uuid;
+  v_expires_at timestamptz;
+begin
+  if not public.current_account_is_admin() then
+    raise exception 'No tienes permisos de administrador.' using errcode = '42501';
+  end if;
+  if p_expires_in_hours is null or p_expires_in_hours not between 1 and 72 then
+    raise exception 'La vigencia del enlace debe estar entre 1 y 72 horas.';
+  end if;
+
+  select * into v_profile from public.profiles where id = p_user_id;
+  if not found then
+    raise exception 'La cuenta no existe.' using errcode = 'P0002';
+  end if;
+  if v_profile.account_role = 'admin' or v_profile.service_plan = 'internal' then
+    raise exception 'Las cuentas administrativas no se restablecen desde el portal.' using errcode = '42501';
+  end if;
+  if v_profile.access_status = 'closed' then
+    raise exception 'La cuenta está cerrada. Reactívala antes de crear un enlace.';
+  end if;
+
+  select lower(split_part(u.email, '@', 1)) into v_username
+  from auth.users u where u.id = p_user_id;
+  if v_username is null or v_username = '' then
+    raise exception 'La cuenta no tiene un usuario de acceso.';
+  end if;
+
+  update public.password_reset_links l
+  set status = 'revoked', revoked_at = now(), processing_attempt_id = null, processing_started_at = null
+  where l.user_id = p_user_id and l.status in ('pending', 'processing');
+
+  v_token := translate(rtrim(encode(uuid_send(gen_random_uuid()), 'base64'), '='), '+/', '-_');
+  v_expires_at := now() + make_interval(hours => p_expires_in_hours);
+
+  insert into public.password_reset_links (code_digest, code_hint, user_id, expires_at, created_by)
+  values (
+    encode(pg_catalog.sha256(convert_to(v_token, 'UTF8')), 'hex'), right(v_token, 8),
+    p_user_id, v_expires_at, auth.uid()
+  ) returning id into v_id;
+
+  insert into public.admin_account_events (target_user_id, actor_user_id, action, admin_notes)
+  values (p_user_id, auth.uid(), 'password_reset_link_created',
+    'Enlace de nueva contraseña de un solo uso; vence en ' || p_expires_in_hours || ' h.');
+
+  return query select v_id, v_token, v_username, v_expires_at;
+end;
+$$;
+
+-- Estas RPC solo pueden ser invocadas por el backend con service_role.
+create or replace function public.preview_password_reset(p_code_digest text)
+returns table (
+  username text,
+  display_name text,
+  expires_at timestamptz
+)
+language sql
+security definer
+set search_path = ''
+as $$
+  select lower(split_part(u.email, '@', 1)), p.display_name, l.expires_at
+  from public.password_reset_links l
+  join public.profiles p on p.id = l.user_id
+  join auth.users u on u.id = l.user_id
+  where l.code_digest = p_code_digest
+    and (
+      l.status = 'pending'
+      or (l.status = 'processing' and l.processing_started_at < now() - interval '15 minutes')
+    )
+    and l.expires_at > now();
+$$;
+
+create or replace function public.claim_password_reset(p_code_digest text, p_attempt_id uuid)
+returns table (
+  link_id uuid,
+  user_id uuid,
+  username text
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  return query
+  with claimed as (
+    update public.password_reset_links l
+    set status = 'processing', processing_attempt_id = p_attempt_id, processing_started_at = now()
+    where l.code_digest = p_code_digest
+      and (
+        l.status = 'pending'
+        or (l.status = 'processing' and l.processing_started_at < now() - interval '15 minutes')
+      )
+      and l.expires_at > now()
+    returning l.id, l.user_id
+  )
+  select c.id, c.user_id, lower(split_part(u.email, '@', 1))
+  from claimed c join auth.users u on u.id = c.user_id;
+end;
+$$;
+
+create or replace function public.release_password_reset(p_attempt_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.password_reset_links
+  set status = case when expires_at > now() then 'pending' else 'expired' end,
+    processing_attempt_id = null, processing_started_at = null
+  where processing_attempt_id = p_attempt_id and status = 'processing';
+  return found;
+end;
+$$;
+
+create or replace function public.complete_password_reset(p_attempt_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare v_link public.password_reset_links;
+begin
+  select * into v_link
+  from public.password_reset_links
+  where processing_attempt_id = p_attempt_id and status = 'processing'
+  for update;
+  if not found then
+    raise exception 'El enlace ya no está disponible.' using errcode = 'P0002';
+  end if;
+
+  update public.password_reset_links
+  set status = 'used', used_at = now(), processing_attempt_id = null, processing_started_at = null
+  where id = v_link.id;
+
+  -- Cierra las sesiones abiertas en otros dispositivos: con la contraseña
+  -- anterior ya no se puede renovar el acceso. Se omite donde auth.sessions
+  -- no existe (pruebas locales).
+  if to_regclass('auth.sessions') is not null then
+    begin
+      execute 'delete from auth.sessions where user_id = $1' using v_link.user_id;
+    exception when insufficient_privilege then
+      null; -- La contraseña ya cambió; las sesiones vencerán por su cuenta.
+    end;
+  end if;
+
+  insert into public.admin_account_events (target_user_id, actor_user_id, action, admin_notes)
+  values (v_link.user_id, v_link.user_id, 'password_reset_completed',
+    'La persona definió una nueva contraseña con un enlace de un solo uso.');
+  return true;
+end;
+$$;
+
+revoke execute on function public.admin_create_password_reset_link(uuid, integer) from public, anon;
+grant execute on function public.admin_create_password_reset_link(uuid, integer) to authenticated;
+
+revoke execute on function public.preview_password_reset(text) from public, anon, authenticated;
+revoke execute on function public.claim_password_reset(text, uuid) from public, anon, authenticated;
+revoke execute on function public.release_password_reset(uuid) from public, anon, authenticated;
+revoke execute on function public.complete_password_reset(uuid) from public, anon, authenticated;
+grant execute on function public.preview_password_reset(text) to service_role;
+grant execute on function public.claim_password_reset(text, uuid) to service_role;
+grant execute on function public.release_password_reset(uuid) to service_role;
+grant execute on function public.complete_password_reset(uuid) to service_role;
+
+notify pgrst, 'reload schema';
+
+-- Migración: 20261207000000_sale_edit_keeps_unit_cost.sql
+-- Regla del costo al editar un pedido: cada producto conserva el costo por
+-- pieza con que se vendió. Solo los productos nuevos del pedido toman el costo
+-- actual de su compra. Así la ganancia de ventas pasadas no cambia sola cuando
+-- se corrige una compra, y todas las ventas de una compra usan el mismo criterio.
+--
+-- Se parchea la definición vigente (que ya incluye ajustes posteriores como la
+-- zona horaria de Managua) en lugar de copiar una versión anterior completa.
+do $migration$
+declare
+  v_definition text;
+  v_original text;
+begin
+  select pg_get_functiondef(p.oid) into v_definition
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.proname = 'update_sale_order';
+  if v_definition is null then
+    raise exception 'No existe public.update_sale_order.';
+  end if;
+  v_original := v_definition;
+
+  -- 1. Variables nuevas.
+  if strpos(v_definition, '  v_distinct_inventory_count integer;') = 0 then
+    raise exception 'update_sale_order cambió: falta la declaración esperada.';
+  end if;
+  v_definition := replace(v_definition, '  v_distinct_inventory_count integer;',
+    '  v_distinct_inventory_count integer;
+  v_previous_costs jsonb := ''{}''::jsonb;
+  v_unit_cost numeric(12, 2);');
+
+  -- 2. Antes de borrar las líneas anteriores, guarda el costo con que se vendió
+  --    cada inventario de este pedido.
+  if strpos(v_definition, '  delete from public.sale_items where sale_id = p_sale_id;') = 0 then
+    raise exception 'update_sale_order cambió: falta el borrado de líneas esperado.';
+  end if;
+  v_definition := replace(v_definition, '  delete from public.sale_items where sale_id = p_sale_id;',
+    '  select coalesce(jsonb_object_agg(previous.inventory_id, previous.unit_cost), ''{}''::jsonb)
+  into v_previous_costs
+  from (
+    select a.bale_inventory_id::text as inventory_id, max(si.reference_unit_cost) as unit_cost
+    from public.sale_items si
+    join public.sale_item_allocations a on a.sale_item_id = si.id
+    where si.sale_id = p_sale_id and si.reference_unit_cost is not null
+    group by a.bale_inventory_id
+  ) previous;
+
+  delete from public.sale_items where sale_id = p_sale_id;');
+
+  -- 3. Costo a usar: el anterior si el inventario ya estaba en el pedido.
+  if strpos(v_definition, '    v_item_quantity := 0;') = 0 then
+    raise exception 'update_sale_order cambió: falta el inicio del producto esperado.';
+  end if;
+  v_definition := replace(v_definition, '    v_item_quantity := 0;',
+    '    v_unit_cost := coalesce((v_previous_costs ->> v_inventory_id::text)::numeric, v_inventory.estimated_unit_cost);
+    v_item_quantity := 0;');
+
+  if strpos(v_definition, 'v_inventory.estimated_unit_cost, v_inventory.recommended_unit_price') = 0
+    or strpos(v_definition, 'v_total_cost := v_total_cost + v_inventory.estimated_unit_cost * v_item_quantity;') = 0 then
+    raise exception 'update_sale_order cambió: falta el cálculo de costo esperado.';
+  end if;
+  v_definition := replace(v_definition, 'v_inventory.estimated_unit_cost, v_inventory.recommended_unit_price',
+    'v_unit_cost, v_inventory.recommended_unit_price');
+  v_definition := replace(v_definition, 'v_total_cost := v_total_cost + v_inventory.estimated_unit_cost * v_item_quantity;',
+    'v_total_cost := v_total_cost + v_unit_cost * v_item_quantity;');
+
+  -- 4. El trigger apply_category_price_rule_to_sale_item pone el costo actual
+  --    al insertar la asignación; en una edición se restituye el costo vendido.
+  if strpos(v_definition, '      values (v_sale_item_id, v_inventory_id, v_line_quantity);') = 0 then
+    raise exception 'update_sale_order cambió: falta la asignación esperada.';
+  end if;
+  v_definition := replace(v_definition, '      values (v_sale_item_id, v_inventory_id, v_line_quantity);',
+    '      values (v_sale_item_id, v_inventory_id, v_line_quantity);
+      update public.sale_items set reference_unit_cost = v_unit_cost where id = v_sale_item_id;');
+
+  execute v_definition;
+end;
+$migration$;
+
+notify pgrst, 'reload schema';
+
+-- Migración: 20261207010000_bale_numbers_per_business.sql
+-- Numeración de compras por negocio: cada cuenta empieza en PAC-0001.
+-- Antes bale_number venía de un contador global, y una cuenta nueva podía
+-- empezar en PAC-0011. Las compras existentes conservan su código (pueden
+-- estar anotados en la mercadería); las nuevas siguen desde el mayor número
+-- que ya tenga ese negocio.
+-- La unicidad pasa de global a por negocio.
+do $migration$
+declare v_constraint record;
+begin
+  for v_constraint in
+    select c.conname
+    from pg_constraint c
+    where c.conrelid = 'public.bales'::regclass and c.contype = 'u'
+      and (
+        c.conkey = array[(select attnum from pg_attribute where attrelid = 'public.bales'::regclass and attname = 'bale_number')]::int2[]
+        or c.conkey = array[(select attnum from pg_attribute where attrelid = 'public.bales'::regclass and attname = 'code')]::int2[]
+      )
+  loop
+    execute format('alter table public.bales drop constraint %I', v_constraint.conname);
+  end loop;
+end;
+$migration$;
+
+alter table public.bales
+  add constraint bales_owner_bale_number_key unique (owner_id, bale_number);
+
+create or replace function public.assign_business_bale_number()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  -- Serializa las altas del mismo negocio para que dos compras simultáneas
+  -- no reciban el mismo número.
+  perform pg_advisory_xact_lock(hashtextextended('bale_number:' || new.owner_id::text, 0));
+  select coalesce(max(b.bale_number), 0) + 1 into new.bale_number
+  from public.bales b
+  where b.owner_id = new.owner_id;
+  return new;
+end;
+$$;
+
+revoke execute on function public.assign_business_bale_number() from public, anon, authenticated;
+
+drop trigger if exists bales_assign_business_number on public.bales;
+create trigger bales_assign_business_number
+before insert on public.bales
+for each row execute procedure public.assign_business_bale_number();
+
+notify pgrst, 'reload schema';
+
+-- Migración: 20261208000000_generic_purchase_codes.sql
+-- Código de compra genérico (C-0001) en lugar de PAC-0001: ControlShop sirve
+-- para cualquier negocio que compra para revender, no solo pacas.
+-- Recalcula también los códigos de las compras existentes.
+alter table public.bales
+  alter column code set expression as ('C-' || lpad(bale_number::text, 4, '0'));
+
+-- Migración: 20261208010000_template_without_paca.sql
+-- La plantilla de lotes deja de llamar "Paca" a las compras: ControlShop es
+-- para cualquier negocio de reventa. También corrige a los negocios que tenían
+-- la palabra de la plantilla sin cambiarla (no toca palabras personalizadas).
+update public.business_templates
+set name = 'Venta por lotes',
+    description = 'Para negocios que compran lotes o bultos de piezas mezcladas para revender.',
+    config = jsonb_set(jsonb_set(config, '{vocabulary,purchaseSingular}', '"Compra"'), '{vocabulary,purchasePlural}', '"Compras"')
+where template_key = 'legacy_bales';
+
+update public.business_profiles
+set vocabulary = vocabulary || '{"purchaseSingular":"Compra","purchasePlural":"Compras"}'::jsonb
+where vocabulary ->> 'purchaseSingular' = 'Paca' and vocabulary ->> 'purchasePlural' = 'Pacas';
+
+-- Migración: 20261210000000_api_idempotency_keys.sql
 -- Claves de idempotencia de la API en Go (backend/). Un reintento con la misma
 -- clave devuelve la respuesta guardada en lugar de repetir la escritura.
 -- Diseño: backend/spec/escrituras.md, sección "Idempotencia".
@@ -6184,7 +7841,7 @@ revoke all on public.api_idempotency_keys from public, anon, authenticated;
 -- delete: solo para reemplazar una clave propia ya vencida.
 grant select, insert, update, delete on public.api_idempotency_keys to authenticated;
 
--- Migración: 20260923000000_tenants_memberships_locations.sql
+-- Migración: 20261210010000_tenants_memberships_locations.sql
 -- Fase C, paso C1: negocio, personas y sucursales (docs/fase-c/datos.md).
 --
 -- Solo agrega. Cada cuenta existente recibe un negocio con el MISMO id que su

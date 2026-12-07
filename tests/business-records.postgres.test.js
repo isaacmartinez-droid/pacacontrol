@@ -199,6 +199,47 @@ test(`archivos, correcciones y gastos mantienen pagos, inventario y aislamiento 
       } finally { await db.exec('rollback') }
     })
 
+    await t.test('cada negocio numera sus compras desde C-0001', async () => {
+      await db.exec('begin')
+      try {
+        const mine = await scalar('select code from public.bales where id = $1', [bale.id])
+        await db.query("select set_config('request.jwt.claim.sub', $1, false)", [otherOwner])
+        const first = await scalar('insert into public.bales (purchase_cost, received_pieces) values (100, 10) returning code, owner_id')
+        const second = await scalar('insert into public.bales (purchase_cost, received_pieces) values (100, 10) returning code')
+        assert.equal(first.owner_id, otherOwner)
+        assert.equal(first.code, 'C-0001')
+        assert.equal(second.code, 'C-0002')
+        await db.query("select set_config('request.jwt.claim.sub', $1, false)", [owner])
+        const next = await scalar('insert into public.bales (purchase_cost, received_pieces) values (100, 10) returning code')
+        assert.equal(next.code, 'C-' + String(Number(mine.code.slice(2)) + 1).padStart(4, '0'))
+      } finally {
+        await db.exec('rollback')
+        await db.query("select set_config('request.jwt.claim.sub', $1, false)", [owner])
+      }
+    })
+
+    await t.test('editar un pedido conserva el costo con que se vendió aunque la compra se corrija', async () => {
+      await db.exec('begin')
+      try {
+        const before = await scalar('select reference_unit_cost from public.sale_items where sale_id = $1', [sale.id])
+        const originalCost = Number(before.reference_unit_cost)
+        assert.ok(originalCost > 0)
+        // Se corrige la compra: el costo por pieza actual sube.
+        await db.query('update public.bales set purchase_cost = purchase_cost + 1500 where id = $1', [bale.id])
+        const current = Number((await scalar('select estimated_unit_cost from public.bale_inventory_pricing where id = $1', [inventory.id])).estimated_unit_cost)
+        assert.ok(current > originalCost)
+        await db.query('select public.update_sale_order($1, $2::jsonb, $3)', [sale.id, items(9), customer.id])
+        const after = (await db.query('select reference_unit_cost from public.sale_items where sale_id = $1', [sale.id])).rows
+        assert.ok(after.every((row) => Number(row.reference_unit_cost) === originalCost), 'el costo del pedido editado no debe cambiar')
+        const order = await scalar('select estimated_merchandise_cost from public.sales where id = $1', [sale.id])
+        assert.equal(Number(order.estimated_merchandise_cost), Math.round(originalCost * 9 * 100) / 100)
+        // Una venta nueva sí usa el costo actual.
+        const fresh = await scalar("select * from public.register_sale_with_items($1::jsonb, 'cash', $2::uuid)", [items(1), customer.id])
+        const freshCost = Number((await scalar('select reference_unit_cost from public.sale_items where sale_id = $1', [fresh.id])).reference_unit_cost)
+        assert.equal(freshCost, current)
+      } finally { await db.exec('rollback') }
+    })
+
     await t.test('corrige pedido entregado de 800 a 1000 conservando pagos y bitacora completa', async () => {
       await db.query('select public.update_sale_order($1, $2::jsonb, $3)', [sale.id, items(10), customer.id])
       const order = await scalar('select total, paid_amount, payment_status, delivery_status from public.sales where id = $1', [sale.id])

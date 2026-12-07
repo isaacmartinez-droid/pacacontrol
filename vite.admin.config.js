@@ -20,6 +20,7 @@ export default defineConfig(({ mode }) => {
     envDir: projectRoot,
     publicDir: resolve(projectRoot, 'public'),
     plugins: [react(), tailwindcss()],
+    define: { __CONTROLSHOP_PORTAL__: JSON.stringify('admin') },
     build: {
       outDir: resolve(projectRoot, 'dist-admin'),
       emptyOutDir: true,

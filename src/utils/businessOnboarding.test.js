@@ -26,8 +26,8 @@ test('recupera un borrador sin aceptar opciones desconocidas ni categorías repe
 test('una plantilla sugiere categorías pero no reemplaza nombres ya personalizados', () => {
   const general = { key: 'general', suggestedCategories: ['Hogar', 'Abarrotes'] }
   const clothes = { key: 'clothes', suggestedCategories: ['Ropa', 'Calzado'] }
-  assert.deepEqual(selectBusinessTemplate({ categories: [], templateKey: '' }, general).categories, ['Hogar', 'Abarrotes'])
-  assert.deepEqual(selectBusinessTemplate({ categories: ['Hogar', 'Abarrotes'], templateKey: 'general' }, clothes, general).categories, ['Ropa', 'Calzado'])
+  assert.deepEqual(selectBusinessTemplate({ categories: [], templateKey: '' }, general).categories, [])
+  assert.equal(selectBusinessTemplate({ categories: [], templateKey: '' }, general).templateKey, 'general')
   assert.deepEqual(selectBusinessTemplate({ categories: ['Ferretería'], templateKey: 'general' }, clothes, general).categories, ['Ferretería'])
 })
 

@@ -3,6 +3,8 @@ import { Outlet, Route, Routes } from 'react-router-dom'
 import ProtectedRoute from './components/auth/ProtectedRoute'
 import BusinessAccountRoute from './components/auth/BusinessAccountRoute'
 import BusinessOnboardingGate from './components/auth/BusinessOnboardingGate'
+import CommercialStatusBanner from './components/auth/CommercialStatusBanner'
+import SupportAccessNotice from './components/auth/SupportAccessNotice'
 import AppShell from './components/layout/AppShell'
 import ScrollManager from './components/layout/ScrollManager'
 import lazyPage from './components/layout/lazyPage'
@@ -36,6 +38,8 @@ const EditBalePage = lazyPage(() => import('./pages/EditBalePage'))
 const EditCustomerPage = lazyPage(() => import('./pages/EditCustomerPage'))
 const EditSalePage = lazyPage(() => import('./pages/EditSalePage'))
 const ActivateAccountPage = lazyPage(() => import('./pages/ActivateAccountPage'))
+const ResetPasswordPage = lazyPage(() => import('./pages/ResetPasswordPage'))
+const LegacyExportPage = lazyPage(() => import('./pages/LegacyExportPage'))
 const GettingStartedPage = lazyPage(() => import('./pages/GettingStartedPage'))
 const ProductIntroductionPage = lazyPage(() => import('./pages/ProductIntroductionPage'))
 
@@ -57,7 +61,7 @@ function StoreShell() {
     }, 2000)
     return () => window.clearTimeout(timer)
   }, [])
-  return <AlertsProvider><AppShell /></AlertsProvider>
+  return <AlertsProvider><CommercialStatusBanner /><SupportAccessNotice /><AppShell /></AlertsProvider>
 }
 
 function App() {
@@ -68,6 +72,8 @@ function App() {
       <Route path="acceder" element={<AuthPage />} />
       <Route path="bienvenida/:token" element={<ActivateAccountPage />} />
       <Route path="activar" element={<ActivateAccountPage />} />
+      <Route path="restablecer/:token" element={<ResetPasswordPage />} />
+      <Route path="traer-datos" element={<LegacyExportPage />} />
       <Route path="legal" element={<LegalPage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<BusinessAccountRoute />}>

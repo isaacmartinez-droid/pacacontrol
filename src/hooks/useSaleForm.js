@@ -3,8 +3,8 @@ import { getApi, isApiConfigured } from '../lib/api'
 import { buildSaleRequest, isRejectedWrite, mapApiSale, sendWrite } from '../lib/apiResources'
 import { useInventoryData } from './useInventoryData'
 
-// Datos y envío de "Registrar venta". submitSale devuelve la venta guardada, o
-// null si la pantalla debe mostrar lo que se escribió.
+// Datos y envío de "Registrar venta". submitSale devuelve la venta guardada (al
+// menos su id) para poder marcarla como entregada.
 function useContextSaleForm() {
   const { data, registerSale, createCustomer } = usePacaData()
   return {
@@ -20,8 +20,7 @@ function useContextSaleForm() {
         customerId = (await createCustomer({ ...order.newCustomer, isPriority: false })).id
         onCustomerCreated(customerId)
       }
-      await registerSale({ ...order, customerId })
-      return null
+      return registerSale({ ...order, customerId })
     },
   }
 }

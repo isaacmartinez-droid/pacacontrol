@@ -21,7 +21,7 @@ function ProtectedRoute() {
 
   if (isLoading) {
     return (
-      <div className="grid min-h-dvh place-items-center bg-brand-50 px-4 text-center text-sm font-bold text-brand-800">
+      <div role="status" className="grid min-h-dvh place-items-center bg-cs-canvas px-4 text-center text-[15px] font-semibold text-cs-muted">
         Cargando tu negocio…
       </div>
     )
@@ -33,7 +33,7 @@ function ProtectedRoute() {
 
   if (isProfileLoading) {
     return (
-      <div className="grid min-h-dvh place-items-center bg-brand-50 px-4 text-center text-sm font-bold text-brand-800">
+      <div role="status" className="grid min-h-dvh place-items-center bg-cs-canvas px-4 text-center text-[15px] font-semibold text-cs-muted">
         Verificando tu acceso…
       </div>
     )
@@ -41,11 +41,11 @@ function ProtectedRoute() {
 
   if (profileError) {
     return (
-      <div className="grid min-h-dvh place-items-center bg-brand-50 px-4">
-        <div role="alert" className="max-w-md rounded-3xl bg-white p-6 text-center shadow-soft ring-1 ring-coral-100">
-          <h1 className="text-xl font-extrabold text-slate-950">No pudimos verificar tu cuenta</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-600">{profileError}</p>
-          <button type="button" onClick={refreshProfile} className="mt-5 min-h-12 rounded-xl bg-brand-900 px-5 text-sm font-bold text-white">Reintentar</button>
+      <div className="grid min-h-dvh place-items-center bg-cs-canvas px-4">
+        <div role="alert" className="max-w-md rounded-3xl bg-cs-surface p-6 text-center shadow-cs-card">
+          <h1 className="text-xl font-extrabold text-cs-ink">No pudimos verificar tu cuenta</h1>
+          <p className="mt-2 text-[15px] leading-6 text-cs-muted">{profileError}</p>
+          <button type="button" onClick={refreshProfile} className="mt-5 min-h-12 rounded-2xl bg-cs-accent px-5 text-[15px] font-bold text-white hover:bg-cs-accent-hover">Reintentar</button>
         </div>
       </div>
     )
@@ -53,11 +53,12 @@ function ProtectedRoute() {
 
   if (!isAccessActive) {
     return (
-      <div className="grid min-h-dvh place-items-center bg-brand-50 px-4">
-        <div className="max-w-md rounded-3xl bg-white p-6 text-center shadow-soft ring-1 ring-amber-100">
-          <h1 className="text-xl font-extrabold text-slate-950">Acceso pausado</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
-            Esta cuenta esta suspendida o cerrada. Contacta al administrador para revisar pagos, condiciones del servicio o reactivacion.
+      <div className="grid min-h-dvh place-items-center bg-cs-canvas px-4">
+        <div className="max-w-md rounded-3xl bg-cs-surface p-6 text-center shadow-cs-card">
+          <h1 className="text-xl font-extrabold text-cs-ink">Acceso pausado</h1>
+          <p className="mt-2 text-[15px] leading-6 text-cs-muted">
+            Esta cuenta está suspendida o cerrada. Contacta al administrador para revisar pagos, condiciones del servicio o reactivación.
+
           </p>
         </div>
       </div>

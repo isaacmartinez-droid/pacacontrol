@@ -49,3 +49,19 @@ test('resume estados de salud sin contar administradores previamente filtrados',
     closed: 0,
   })
 })
+
+test('el enlace de nueva contraseña usa la app comercial y nunca cuentas internas', async () => {
+  const { buildPasswordResetMessage, buildPasswordResetUrl, canResetPassword, eventLabels } = await import('./adminAccounts.js')
+  assert.equal(buildPasswordResetUrl('https://app.example/', 'Ab-_12'), 'https://app.example/restablecer/Ab-_12')
+  assert.equal(buildPasswordResetUrl('', 'Ab-_12'), '')
+  const message = buildPasswordResetMessage({ url: 'https://app.example/restablecer/x', username: 'ana.perez', expiresLabel: 'mañana' })
+  assert.match(message, /https:\/\/app\.example\/restablecer\/x/)
+  assert.match(message, /ana\.perez/)
+  assert.match(message, /una vez/)
+  assert.equal(canResetPassword({ accountRole: 'owner', servicePlan: 'paid_monthly', accessStatus: 'suspended' }), true)
+  assert.equal(canResetPassword({ accountRole: 'admin', servicePlan: 'paid_monthly', accessStatus: 'active' }), false)
+  assert.equal(canResetPassword({ accountRole: 'owner', servicePlan: 'internal', accessStatus: 'active' }), false)
+  assert.equal(canResetPassword({ accountRole: 'owner', servicePlan: 'pilot_free', accessStatus: 'closed' }), false)
+  assert.equal(eventLabels.account_activated, 'Cuenta activada')
+  assert.equal(eventLabels.password_reset_completed, 'Contraseña restablecida')
+})

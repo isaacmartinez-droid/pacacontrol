@@ -70,7 +70,7 @@ No volver a ejecutar `install_staging.sql` en una base existente. En
    sesión antes de activar:
 
    ```powershell
-   supabase functions deploy activate-account --project-ref zijfywqastacydmuqswv
+   supabase functions deploy activate-account --project-ref knzumcxqwanbctthxgdx
    ```
 
    `supabase/config.toml` ya declara `verify_jwt = false` solo para esta función.
@@ -78,7 +78,7 @@ No volver a ejecutar `install_staging.sql` en una base existente. En
 3. limitar sus orígenes al frontend comercial de pruebas y al servidor local:
 
    ```powershell
-   supabase secrets set --project-ref zijfywqastacydmuqswv ALLOWED_ACTIVATION_ORIGINS="http://127.0.0.1:5174,URL_DEL_FRONTEND_DE_PRUEBA"
+   supabase secrets set --project-ref knzumcxqwanbctthxgdx ALLOWED_ACTIVATION_ORIGINS="http://127.0.0.1:5174,URL_DEL_FRONTEND_DE_PRUEBA"
    ```
 
 4. configurar `VITE_CUSTOMER_APP_URL` en el portal administrativo de pruebas;

@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	c1Migration = "20260923000000"
+	c1Migration = "20261210010000"
 	ownerFull   = "c1c1c1c1-0000-4000-8000-000000000001" // con datos y nombre de negocio
 	ownerBare   = "c1c1c1c1-0000-4000-8000-000000000002" // recién creada, sin onboarding
 )

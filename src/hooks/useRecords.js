@@ -7,6 +7,7 @@ import {
 } from '../lib/apiResources'
 import { getSupabaseClient } from '../lib/supabaseClient'
 import { calculateCashReconciliation } from '../utils/cashReconciliation'
+import { friendlyErrorMessage } from '../utils/errorMessages'
 import { useApiQuery } from './useApiQuery'
 import { useApiWrite } from './useApiWrite'
 
@@ -128,13 +129,13 @@ function useContextHistory(type) {
         if (result.error) throw result.error
         if (!cancelled) setState({ rows: result.data, count: result.count ?? 0, isLoading: false, error: '' })
       } catch (failure) {
-        if (!cancelled) setState((current) => ({ ...current, isLoading: false, error: failure.message || 'No fue posible cargar el historial.' }))
+        if (!cancelled) setState((current) => ({ ...current, isLoading: false, error: friendlyErrorMessage(failure, 'No fue posible cargar el historial.') }))
       }
     }
     fetchRows()
     return () => { cancelled = true }
   }, [page, type])
-  return { ...state, list: {}, pages: { page, count: state.count, setPage, hasNext: (page + 1) * HISTORY_PAGE_SIZE < state.count } }
+  return { ...state, list: {}, pages: { page, count: state.count, setPage, hasNext: (page + 1) * HISTORY_PAGE_SIZE < state.count, pageSize: HISTORY_PAGE_SIZE } }
 }
 
 function useApiHistory(type) {

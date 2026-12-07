@@ -1,77 +1,119 @@
 import { useState } from 'react'
-import { ShoppingBag } from 'lucide-react'
+import { Plus, Search, SlidersHorizontal } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
-import PageHeader from '../components/common/PageHeader'
-import RecentSaleCard from '../components/dashboard/RecentSaleCard'
 import LoadMore from '../components/common/LoadMore'
 import LoadNotice from '../components/common/LoadNotice'
+import PageHeader from '../components/common/PageHeader'
+import OrderCard from '../components/sales/OrderCard'
 import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms } from '../utils/businessProfile'
 import { useSaleActions } from '../hooks/useSaleActions'
 import { useSalesData } from '../hooks/useSalesData'
+import { friendlyErrorMessage } from '../utils/errorMessages'
+
+// Filtros por lo que el vendedor necesita hacer con cada pedido.
+const statusFilters = [
+  { id: 'todos', label: 'Todos', match: () => true },
+  { id: 'cobrar', label: 'Por cobrar', match: (sale) => sale.balance > 0 },
+  { id: 'entregar', label: 'Por entregar', match: (sale) => sale.deliveryStatus !== 'delivered' },
+  { id: 'entregados', label: 'Entregados', match: (sale) => sale.deliveryStatus === 'delivered' },
+]
+
+const normalize = (value = '') => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 function SalesPage() {
   const { data } = usePacaData()
   const { setDeliveryStatus, payBalance } = useSaleActions()
   const terms = getBusinessTerms(data.businessProfile)
   const [searchParams, setSearchParams] = useSearchParams()
+  const [query, setQuery] = useState('')
   const selectedId = searchParams.get('venta')
   const showArchived = searchParams.get('archivo') === '1'
   const baleId = searchParams.get('paca')
+  const statusId = statusFilters.some((filter) => filter.id === searchParams.get('estado')) ? searchParams.get('estado') : 'todos'
   const list = useSalesData({ baleId, archived: showArchived, selectedId })
-  const { bales, sales: visibleSales, selectedSale } = list
+  const { bales, sales: baseSales, selectedSale } = list
   const selectedBale = bales.find((bale) => bale.id === baleId)
+  const statusFilter = statusFilters.find((filter) => filter.id === statusId)
+  const visibleSales = baseSales
+    .filter(statusFilter.match)
+    .filter((sale) => !query.trim() || normalize(sale.customerName).includes(normalize(query.trim())))
   const salesPath = (archived = false) => {
     const params = new URLSearchParams()
     if (baleId) params.set('paca', baleId)
     if (archived) params.set('archivo', '1')
     return `/ventas${params.size ? `?${params}` : ''}`
   }
-  const recentSales = selectedSale
+  const orderedSales = selectedSale
     ? [selectedSale, ...visibleSales.filter((sale) => sale.id !== selectedId)]
     : visibleSales
   const [updatingSaleId, setUpdatingSaleId] = useState('')
+  const [showMoreFilters, setShowMoreFilters] = useState(() => Boolean(baleId || showArchived))
   const [statusError, setStatusError] = useState('')
 
-  async function handleAdvanceStatus(sale, deliveryStatus) {
-    setUpdatingSaleId(sale.id)
-    setStatusError('')
+  function setParam(key, value) {
+    const params = new URLSearchParams(searchParams)
+    if (value) params.set(key, value)
+    else params.delete(key)
+    setSearchParams(params, { replace: true })
+  }
 
+  const saleById = (saleId) => orderedSales.find((sale) => sale.id === saleId)
+
+  async function handleAdvanceStatus(saleId, deliveryStatus) {
+    setUpdatingSaleId(saleId)
+    setStatusError('')
     try {
-      await setDeliveryStatus(sale, deliveryStatus)
+      await setDeliveryStatus(saleById(saleId), deliveryStatus)
     } catch (error) {
-      setStatusError(error.message || 'No fue posible actualizar el estado del pedido.')
+      setStatusError(friendlyErrorMessage(error, 'No fue posible actualizar el estado del pedido.'))
     } finally {
       setUpdatingSaleId('')
     }
   }
 
-  async function handleConfirmPayment(sale, paymentMethod) {
-    setUpdatingSaleId(sale.id)
+  async function handleConfirmPayment(saleId, paymentMethod) {
+    setUpdatingSaleId(saleId)
     setStatusError('')
-    try { await payBalance(sale, paymentMethod) }
-    catch (error) { setStatusError(error.message || 'No fue posible actualizar el pago.') }
+    try { await payBalance(saleById(saleId), paymentMethod) }
+    catch (error) { setStatusError(friendlyErrorMessage(error, 'No fue posible actualizar el pago.')) }
     finally { setUpdatingSaleId('') }
   }
 
+  const listTitle = baleId ? `Pedidos de ${selectedBale?.code ?? 'la compra seleccionada'}` : showArchived ? `Historial de ${terms.purchasePluralLower} en archivo` : `Pedidos de ${terms.purchasePluralLower} vigentes`
+
   return (
-    <div>
-      <PageHeader
-        eyebrow="Ventas y entregas"
-        title="Pedidos"
-        description="Consulta, edita y da seguimiento a todos los pedidos del negocio."
-      />
-      <div className="page-content space-y-5 py-5 md:py-8">
-        <Link
-          to="/ventas/nueva"
-          className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand-900 px-5 text-sm font-bold text-white transition hover:bg-brand-800 active:scale-[0.98] sm:w-fit"
-        >
-          <ShoppingBag aria-hidden="true" size={19} />
-          Nueva venta
-        </Link>
-        <section aria-labelledby="sales-list-title" className="max-w-5xl">
-          <label className="mb-4 block text-sm font-bold text-slate-700">{terms.purchaseSingular} de los pedidos
-            <select className="sale-input mt-2 max-w-md" value={baleId ?? ''} onChange={(event) => {
+    <div className="min-h-full bg-cs-canvas text-cs-ink">
+      <PageHeader title="Pedidos" eyebrow={`${baseSales.length} ${baseSales.length === 1 ? 'pedido' : 'pedidos'}`} />
+      <div className="page-content space-y-4 pb-5 pt-3 md:pb-8">
+        <div className="flex gap-3">
+          <label className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl bg-cs-surface px-4 shadow-cs-card focus-within:ring-2 focus-within:ring-cs-focus">
+            <Search aria-hidden="true" className="shrink-0 text-cs-muted" size={19} />
+            <span className="sr-only">Buscar cliente</span>
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar cliente" className="min-h-11 min-w-0 flex-1 self-stretch bg-transparent text-[15px] font-medium outline-none placeholder:text-cs-muted" />
+          </label>
+          <Link to="/ventas/nueva" className="auth-primary hidden min-h-12 items-center gap-2 rounded-2xl bg-cs-accent px-5 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover lg:inline-flex"><Plus aria-hidden="true" size={18} strokeWidth={2.6} />Nueva venta</Link>
+        </div>
+
+        <div role="group" aria-label="Filtrar por estado" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+          {statusFilters.map((filter) => {
+            const count = baseSales.filter(filter.match).length
+            const isActive = filter.id === statusId
+            return (
+              <button key={filter.id} type="button" aria-pressed={isActive} onClick={() => setParam('estado', filter.id === 'todos' ? '' : filter.id)} className={`summary-card inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-bold transition ${isActive ? 'bg-cs-ink text-white' : 'bg-cs-surface text-cs-ink ring-1 ring-cs-line hover:ring-cs-line-strong'}`}>
+                {filter.label}<span className={`rounded-full px-1.5 text-xs tabular-nums ${isActive ? 'bg-white/20' : 'bg-cs-sunken text-cs-muted'}`}>{count}</span>
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Teléfono: compra y archivo detrás de "Más filtros" (abierto si alguno está activo). */}
+        <button type="button" aria-expanded={showMoreFilters} aria-controls="more-order-filters" onClick={() => setShowMoreFilters((value) => !value)} className="summary-card inline-flex min-h-11 items-center gap-2 rounded-2xl px-3 text-sm font-bold text-cs-accent ring-1 ring-cs-line sm:hidden">
+          <SlidersHorizontal aria-hidden="true" size={16} />{showMoreFilters ? 'Ocultar filtros' : 'Más filtros'}{(baleId || showArchived) && <span className="size-2 rounded-full bg-cs-accent" aria-label="(con filtro activo)" />}
+        </button>
+        <div id="more-order-filters" className={`${showMoreFilters ? 'grid' : 'hidden'} gap-3 sm:grid sm:grid-cols-[minmax(0,22rem)_auto] sm:items-end sm:justify-start`}>
+          <label className="block text-[13px] font-semibold text-cs-muted">{terms.purchaseSingular} de los pedidos
+            <select className="auth-input mt-1.5 text-[15px]" value={baleId ?? ''} onChange={(event) => {
               const params = new URLSearchParams(searchParams)
               params.delete('venta')
               if (event.target.value) params.set('paca', event.target.value)
@@ -88,38 +130,29 @@ function SalesPage() {
               {bales.map((bale) => <option key={bale.id} value={bale.id}>{bale.code}{bale.isArchived ? ' · en archivo' : ''}</option>)}
             </select>
           </label>
-          <nav className="mb-4 flex gap-2" aria-label="Archivo de pedidos">
-            <Link to={salesPath()} className={`rounded-xl px-4 py-3 text-sm font-bold ${!showArchived ? 'bg-brand-900 text-white' : 'bg-white text-brand-900'}`}>Pedidos vigentes</Link>
-            <Link to={salesPath(true)} className={`rounded-xl px-4 py-3 text-sm font-bold ${showArchived ? 'bg-brand-900 text-white' : 'bg-white text-brand-900'}`}>{terms.purchasePlural} en archivo</Link>
+          <nav className="grid grid-cols-2 rounded-full bg-cs-sunken p-1" aria-label="Archivo de pedidos">
+            <Link to={salesPath()} aria-current={!showArchived ? 'page' : undefined} className={`summary-card flex min-h-10 items-center justify-center rounded-full px-4 text-sm font-bold ${!showArchived ? 'bg-cs-surface text-cs-ink shadow-[0_1px_2px_rgba(11,27,58,0.1)]' : 'text-cs-muted'}`}>Pedidos vigentes</Link>
+            <Link to={salesPath(true)} aria-current={showArchived ? 'page' : undefined} className={`summary-card flex min-h-10 items-center justify-center rounded-full px-4 text-sm font-bold ${showArchived ? 'bg-cs-surface text-cs-ink shadow-[0_1px_2px_rgba(11,27,58,0.1)]' : 'text-cs-muted'}`}>{terms.purchasePlural} en archivo</Link>
           </nav>
-          {selectedSale && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-50 p-4 text-sm text-brand-800"><span>El pedido seleccionado aparece primero; los demás continúan debajo.</span><Link to={salesPath(showArchived)} className="inline-flex min-h-11 items-center font-bold underline">Quitar selección</Link></div>}
-          <div className="mb-3">
-            <h2 id="sales-list-title" className="text-lg font-extrabold text-slate-900">
-              {baleId ? `Pedidos de ${selectedBale?.code ?? 'la compra seleccionada'}` : showArchived ? `Historial de ${terms.purchasePluralLower} en archivo` : `Pedidos de ${terms.purchasePluralLower} vigentes`}
-            </h2>
-            <p className="mt-1 text-xs font-medium text-slate-500">
-              El pago se confirma por separado; solo los pedidos pagados avanzan a preparación y entrega.
+        </div>
+
+        <section aria-labelledby="sales-list-title">
+          <h2 id="sales-list-title" className="mb-3 text-[17px] font-bold">{listTitle}</h2>
+          {selectedSale && <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-cs-accent-soft p-4 text-sm font-semibold text-cs-on-accent-soft"><span>El pedido seleccionado aparece primero.</span><Link to={salesPath(showArchived)} className="font-bold underline underline-offset-2">Quitar selección</Link></div>}
+          {statusError && <p role="alert" className="mb-3 rounded-2xl bg-cs-danger-soft px-4 py-3 text-sm font-semibold text-cs-danger">{statusError}</p>}
+          {selectedId && !selectedSale && !list.isSelectedLoading && !list.error && <p className="mb-3 rounded-2xl bg-cs-surface p-4 text-sm text-cs-muted shadow-cs-card">El pedido seleccionado ya no está disponible. Estos son los demás pedidos.</p>}
+          {(list.isLoading || list.error) && <LoadNotice error={list.error} onRetry={list.refetch} label="Cargando pedidos…" />}
+          {list.isLoading || list.error ? null : !orderedSales.length ? (
+            <p className="rounded-3xl bg-cs-surface p-5 text-[15px] font-semibold text-cs-muted shadow-cs-card">
+              {query.trim() ? `Ningún pedido coincide con "${query.trim()}".` : statusId !== 'todos' ? `No hay pedidos ${statusFilter.label.toLowerCase()}.` : 'No hay pedidos en esta sección.'}
             </p>
-          </div>
-          {statusError && (
-            <p role="alert" className="mb-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
-              {statusError}
-            </p>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2 md:gap-4 2xl:grid-cols-3">
+              {orderedSales.map((sale) => (
+                <OrderCard key={sale.id} sale={sale} highlighted={sale.id === selectedId} onAdvanceStatus={handleAdvanceStatus} onConfirmPayment={handleConfirmPayment} isUpdating={updatingSaleId === sale.id} />
+              ))}
+            </div>
           )}
-          <div className="space-y-2.5 md:grid md:grid-cols-2 md:gap-4 md:space-y-0">
-            {(list.isLoading || list.error) && <LoadNotice error={list.error} onRetry={list.refetch} label="Cargando pedidos…" />}
-            {!recentSales.length && !list.isLoading && !list.error && <p className="rounded-2xl bg-white p-5 text-sm text-slate-500">No hay pedidos en esta sección.</p>}
-            {selectedId && !selectedSale && !list.isSelectedLoading && !list.error && <p className="rounded-2xl bg-white p-5 text-sm text-slate-600">El pedido seleccionado ya no está disponible. Estos son todos los demás pedidos.</p>}
-            {recentSales.map((sale) => (
-              <RecentSaleCard
-                key={sale.id}
-                sale={sale}
-                onAdvanceStatus={handleAdvanceStatus}
-                onConfirmPayment={handleConfirmPayment}
-                isUpdating={updatingSaleId === sale.id}
-              />
-            ))}
-          </div>
           <LoadMore list={list} label="Cargar más pedidos" />
         </section>
       </div>

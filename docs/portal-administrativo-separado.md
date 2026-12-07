@@ -122,3 +122,21 @@ notificaciones pertenecientes al portal comercial.
 
 La primera reestructuración del centro de control se documenta en
 [`docs/centro-control-administrativo.md`](centro-control-administrativo.md).
+
+## Sesión y separación de cuentas (1 de diciembre de 2026)
+
+- El portal administrativo guarda la sesión solo en la pestaña
+  (`sessionStorage`). Al cerrar la pestaña o el navegador se vuelven a pedir
+  usuario y contraseña. Las sesiones antiguas guardadas en `localStorage` se
+  eliminan al abrir el portal.
+- La sesión administrativa caduca tras 30 minutos sin actividad. Se comprueba
+  también al recargar y al volver a la pestaña, aunque el equipo se haya
+  suspendido.
+- Una cuenta de negocio que inicia sesión en el portal no ve pantallas ni
+  enlaces internos: se cierra su sesión y vuelve al acceso con «Acceso
+  denegado».
+- La app comercial ya no redirige automáticamente a una cuenta administradora.
+  Muestra un aviso, solo a esa cuenta, para abrir el portal o cerrar sesión y
+  entrar con una cuenta de negocio.
+- La app comercial conserva la sesión recordada, como una aplicación del
+  teléfono.

@@ -40,19 +40,13 @@ export function createBusinessOnboardingDraft(profile = null) {
   }
 }
 
-export function selectBusinessTemplate(draft, template, previousTemplate = null) {
-  const currentCategories = normalizeOnboardingCategories(draft.categories)
-  const previousSuggestions = normalizeOnboardingCategories(previousTemplate?.suggestedCategories)
-  const categoriesStillMatchPrevious = currentCategories.length === previousSuggestions.length
-    && currentCategories.every((value, index) => value === previousSuggestions[index])
-  const shouldReplaceCategories = currentCategories.length === 0 || categoriesStillMatchPrevious
-
+// Las categorías sugeridas de la plantilla no se preseleccionan: se muestran
+// para que la persona agregue solo las que de verdad usa.
+export function selectBusinessTemplate(draft, template) {
   return {
     ...draft,
     templateKey: template.key,
-    categories: shouldReplaceCategories
-      ? normalizeOnboardingCategories(template.suggestedCategories)
-      : currentCategories,
+    categories: normalizeOnboardingCategories(draft.categories),
   }
 }
 

@@ -48,7 +48,7 @@ test('invitaciones crean propietarios activos sin exponer privilegios administra
       await login(admin)
       const invitation = await scalar(`select * from public.admin_create_account_invitation(
         null, 'Ana Pérez', 'ana.perez', 'ana@example.com', '8888-8888',
-        'paid_monthly', 14, 7, '2026-09-11', '2026-09-11')`)
+        'paid_monthly', 0, 7, '2026-09-11', '2026-09-11')`)
       token = invitation.invitation_token
       assert.match(token, /^[A-Za-z0-9_-]{22}$/)
       await db.exec('reset role')
@@ -85,6 +85,14 @@ test('invitaciones crean propietarios activos sin exponer privilegios administra
       await db.exec('reset role')
       const profile = await scalar('select display_name, access_status, service_plan, account_role from public.profiles where id=$1', [activated])
       assert.deepEqual(profile, { display_name: 'Ana Pérez', access_status: 'active', service_plan: 'paid_monthly', account_role: 'owner' })
+      const commercialTerm = await scalar('select plan_code, billing_status, currency_code, monthly_amount_cents, current_period_ends_at from public.account_commercial_terms where owner_id=$1', [activated])
+      assert.deepEqual({
+        plan_code: commercialTerm.plan_code,
+        billing_status: commercialTerm.billing_status,
+        currency_code: commercialTerm.currency_code,
+        monthly_amount_cents: commercialTerm.monthly_amount_cents,
+      }, { plan_code: 'standard_monthly', billing_status: 'active', currency_code: 'NIO', monthly_amount_cents: 75000 })
+      assert.ok(commercialTerm.current_period_ends_at)
       const business = await scalar('select business_name, onboarding_status, onboarding_step from public.business_profiles where owner_id=$1', [activated])
       assert.deepEqual(business, { business_name: null, onboarding_status: 'pending', onboarding_step: 0 })
       assert.equal((await scalar('select status from public.account_invitations')).status, 'redeemed')
@@ -98,6 +106,108 @@ test('invitaciones crean propietarios activos sin exponer privilegios administra
     await t.test('una segunda activación no puede reclamar el mismo token', async () => {
       await login(null, 'service_role')
       assert.equal((await db.query('select * from public.claim_account_invitation($1, gen_random_uuid())', [digest])).rows.length, 0)
+    })
+
+    await t.test('los cobros manuales son idempotentes, renuevan el periodo y no se pueden editar', async () => {
+      const paymentRequest = '66666666-6666-4666-8666-666666666666'
+      const creditRequest = '77777777-7777-4777-8777-777777777777'
+      const extensionRequest = '88888888-8888-4888-8888-888888888888'
+      await login(customer)
+      await assert.rejects(db.query(
+        "select * from public.admin_confirm_account_payment($1, 'transfer', 'REC-001', null, $2, null)",
+        [activated, paymentRequest],
+      ), /administrador/)
+      await assert.rejects(db.query('select * from public.admin_list_account_billing_entries($1)', [activated]), /administrador/)
+
+      await login(admin)
+      await db.exec('reset role')
+      const before = await scalar('select current_period_ends_at from public.account_commercial_terms where owner_id = $1', [activated])
+      await login(admin)
+      const payment = await scalar(
+        "select * from public.admin_confirm_account_payment($1, 'transfer', 'REC-001', 'Comprobante verificado', $2, null)",
+        [activated, paymentRequest],
+      )
+      assert.equal(payment.pricing_plan_code, 'standard_monthly')
+      assert.equal(payment.amount_cents, 75000)
+      assert.equal(payment.currency_code, 'NIO')
+      assert.ok(new Date(payment.covered_period_started_at).getTime() >= new Date(before.current_period_ends_at).getTime())
+      assert.ok(new Date(payment.covered_period_ends_at).getTime() > new Date(payment.covered_period_started_at).getTime())
+
+      const replay = await scalar(
+        "select * from public.admin_confirm_account_payment($1, 'transfer', 'REC-001', 'Comprobante verificado', $2, null)",
+        [activated, paymentRequest],
+      )
+      assert.equal(replay.entry_id, payment.entry_id)
+      await db.exec('reset role')
+      assert.equal(Number((await scalar("select count(*) as count from public.account_billing_entries where entry_type = 'payment_confirmed' and owner_id = $1", [activated])).count), 1)
+      await login(admin)
+      await assert.rejects(db.query(
+        "select * from public.admin_confirm_account_payment($1, 'transfer', 'REC-001', null, $2, null)",
+        [activated, '99999999-9999-4999-8999-999999999999'],
+      ), /duplicate key|unique/)
+
+      await db.exec('reset role')
+      const profileAfterPayment = await scalar('select access_status, service_plan, next_payment_due_at from public.profiles where id = $1', [activated])
+      await login(admin)
+      assert.equal(profileAfterPayment.access_status, 'active')
+      assert.equal(profileAfterPayment.service_plan, 'paid_monthly')
+      assert.equal(new Date(profileAfterPayment.next_payment_due_at).getTime(), new Date(payment.covered_period_ends_at).getTime())
+
+      const credit = await scalar(
+        "select * from public.admin_apply_account_month_credit($1, 'Referido completo su primer periodo pagado', 'Credito aprobado', $2)",
+        [activated, creditRequest],
+      )
+      assert.equal(credit.amount_cents, 75000)
+      assert.ok(new Date(credit.covered_period_started_at).getTime() >= new Date(payment.covered_period_ends_at).getTime())
+
+      const extension = await scalar(
+        "select * from public.admin_extend_account_period($1, 3, 'Soporte por incidencia', null, $2)",
+        [activated, extensionRequest],
+      )
+      assert.equal(extension.billing_status, 'active')
+      assert.ok(new Date(extension.covered_period_ends_at).getTime() > new Date(credit.covered_period_ends_at).getTime())
+
+      const entries = await db.query('select entry_type, amount_cents from public.admin_list_account_billing_entries($1)', [activated])
+      assert.deepEqual(entries.rows.map((entry) => ({ entry_type: entry.entry_type, amount_cents: entry.amount_cents })), [
+        { entry_type: 'period_extended', amount_cents: 0 },
+        { entry_type: 'credit_applied', amount_cents: 75000 },
+        { entry_type: 'payment_confirmed', amount_cents: 75000 },
+      ])
+
+      await db.exec('reset role')
+      await assert.rejects(db.query('update public.account_billing_entries set internal_note = $2 where id = $1', [payment.entry_id, 'No permitido']), /inmutable/)
+      await assert.rejects(db.query('delete from public.account_billing_entries where id = $1', [payment.entry_id]), /inmutable/)
+    })
+
+    await t.test('el ciclo comercial avisa una vez, concede gracia y suspende al terminarla', async () => {
+      const dueAt = '2030-01-10T12:00:00.000Z'
+      await db.exec('reset role')
+      await db.query(`update public.account_commercial_terms
+        set billing_status = 'active', trial_ends_at = null, grace_ends_at = null,
+          current_period_started_at = $2::timestamptz - interval '1 month', current_period_ends_at = $2
+        where owner_id = $1`, [activated, dueAt])
+      await db.query("update public.profiles set access_status = 'active', suspension_reason = null where id = $1", [activated])
+      await login(customer)
+      await assert.rejects(db.query("select * from public.reconcile_commercial_account_lifecycle('2030-01-07T12:00:00.000Z')"), /permission denied/)
+
+      await login(null, 'service_role')
+      const reminder = await scalar("select * from public.reconcile_commercial_account_lifecycle('2030-01-07T12:00:00.000Z')")
+      assert.equal(Number(reminder.notices_created), 1)
+      await scalar("select * from public.reconcile_commercial_account_lifecycle('2030-01-07T12:30:00.000Z')")
+      await db.exec('reset role')
+      assert.equal(Number((await scalar("select count(*) as count from public.account_commercial_notices where owner_id=$1 and notice_type='payment_3_days'", [activated])).count), 1)
+
+      await login(null, 'service_role')
+      const grace = await scalar("select * from public.reconcile_commercial_account_lifecycle('2030-01-10T12:00:01.000Z')")
+      assert.equal(Number(grace.grace_started), 1)
+      await db.exec('reset role')
+      assert.equal((await scalar('select billing_status from public.account_commercial_terms where owner_id=$1', [activated])).billing_status, 'grace')
+
+      await login(null, 'service_role')
+      const suspended = await scalar("select * from public.reconcile_commercial_account_lifecycle('2030-01-13T12:00:01.000Z')")
+      assert.equal(Number(suspended.accounts_suspended), 1)
+      await db.exec('reset role')
+      assert.equal((await scalar('select access_status from public.profiles where id=$1', [activated])).access_status, 'suspended')
     })
   } finally {
     await db.close()

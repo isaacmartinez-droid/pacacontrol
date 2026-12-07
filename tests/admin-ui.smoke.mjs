@@ -10,6 +10,9 @@ const origin = 'http://127.0.0.1:5180'
 const owner = '22222222-2222-4222-8222-222222222222'
 const customer = '33333333-3333-4333-8333-333333333333'
 let accountRole = 'owner'
+const supportSessionId = '55555555-5555-4555-8555-555555555555'
+const supportCalls = []
+const supportSessions = [{ session_id: '66666666-6666-4666-8666-666666666666', admin_name: 'Administración interna', reason: 'Revisión anterior de saldos', started_at: new Date(Date.now() - 86400000).toISOString(), expires_at: new Date(Date.now() - 86400000 + 1800000).toISOString(), ended_at: new Date(Date.now() - 86400000 + 600000).toISOString(), is_open: false, access_count: 4 }]
 const requestedResources = []
 const errors = []
 
@@ -53,7 +56,21 @@ try {
   const user = { id: owner, aud: 'authenticated', role: 'authenticated', email: 'admin@internal.test', user_metadata: { username: 'Admin' }, app_metadata: { provider: 'email' } }
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
   const session = { user, token_type: 'bearer', expires_at: exp, expires_in: 7200, refresh_token: 'test-only', access_token: encode({ alg: 'HS256', typ: 'JWT' }) + '.' + encode({ sub: owner, aud: 'authenticated', role: 'authenticated', exp }) + '.test' }
-  await page.addInitScript((value) => { localStorage.setItem('sb-admin-ui-test-auth-token', JSON.stringify(value)) }, session)
+  // Sesión heredada en localStorage: el portal debe descartarla y pedir credenciales.
+  const legacy = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  await legacy.addInitScript((value) => { localStorage.setItem('sb-admin-ui-test-auth-token', JSON.stringify(value)) }, session)
+  await legacy.goto(origin)
+  await legacy.waitForURL(origin + '/acceder')
+  await legacy.getByRole('heading', { name: 'Centro de control', exact: true }).waitFor()
+  assert.equal(await legacy.evaluate(() => localStorage.getItem('sb-admin-ui-test-auth-token')), null)
+  await legacy.close()
+
+  await page.addInitScript((value) => {
+    if (!sessionStorage.getItem('test:session-seeded')) {
+      sessionStorage.setItem('sb-admin-ui-test-auth-token', JSON.stringify(value))
+      sessionStorage.setItem('test:session-seeded', '1')
+    }
+  }, session)
 
   await page.route('https://admin-ui-test.supabase.co/**', async (route) => {
     const url = new URL(route.request().url())
@@ -110,6 +127,25 @@ try {
       ]
     } else if (resource === 'admin_list_account_invitations') {
       result = []
+    } else if (resource === 'admin_list_support_sessions') {
+      result = supportSessions
+    } else if (resource === 'admin_start_support_session') {
+      const body = JSON.parse(route.request().postData() || '{}')
+      supportCalls.push({ resource, body })
+      result = [{ session_id: supportSessionId, expires_at: new Date(Date.now() + 30 * 60000).toISOString() }]
+    } else if (resource === 'admin_end_support_session') {
+      supportCalls.push({ resource, body: JSON.parse(route.request().postData() || '{}') })
+      result = null
+    } else if (resource === 'admin_support_snapshot') {
+      const body = JSON.parse(route.request().postData() || '{}')
+      supportCalls.push({ resource, body })
+      const expiresAt = new Date(Date.now() + 29 * 60000).toISOString()
+      const data = body.p_section === 'summary'
+        ? { business: { name: 'Variedades Luna', activity: 'Ropa de segunda mano', onboardingStatus: 'completed' }, totals: { activeBales: 2, archivedBales: 1, availablePieces: 40, customers: 1, sales: 8, salesTotal: 1200, receivables: 150, pendingDeliveries: 1, expensesTotal: 300, lastSaleAt: new Date().toISOString() }, daily: [] }
+        : body.p_section === 'customers'
+          ? [{ id: 'c1', name: 'Ana Cliente', phone: '•••• 12 34', isPriority: false, purchases: 3, totalSpent: 600, balance: 150 }]
+          : []
+      result = { section: body.p_section, expiresAt, data }
     } else if (resource === 'admin_create_account_invitation') {
       result = [{
         invitation_id: '44444444-4444-4444-8444-444444444444',
@@ -127,12 +163,17 @@ try {
   })
 
   await page.goto(origin)
-  await page.getByRole('heading', { name: 'Acceso administrativo requerido', exact: true }).waitFor()
+  await page.waitForURL(origin + '/acceder')
+  await page.getByText('Acceso denegado. Esta cuenta no puede usar este portal.', { exact: true }).waitFor()
   assert.equal(await page.getByRole('heading', { name: 'Panel admin', exact: true }).count(), 0)
+  assert.equal(await page.getByRole('link', { name: /aplicación comercial/i }).count(), 0)
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('sb-admin-ui-test-auth-token')), null)
 
   accountRole = 'admin'
-  await page.reload()
+  await page.evaluate((value) => sessionStorage.setItem('sb-admin-ui-test-auth-token', JSON.stringify(value)), session)
+  await page.goto(origin)
   await page.getByRole('heading', { name: 'Panel admin', exact: true }).waitFor()
+  assert.equal(requestedResources.filter((resource) => resource === 'logout').length, 1, 'la cuenta admin no debe cerrarse durante la carga del perfil')
   assert.equal(await page.title(), 'ControlShop | Centro de control')
   await page.getByRole('button', { name: 'Abrir navegación', exact: true }).click()
   const adminBrand = page.getByRole('img', { name: 'ControlShop', exact: true })
@@ -165,6 +206,31 @@ try {
   await page.getByRole('heading', { name: 'Cumplimiento', exact: true }).waitFor()
   await page.getByRole('heading', { name: 'Control de la cuenta', exact: true }).waitFor()
 
+  // Modo soporte: motivo obligatorio, solo lectura, teléfono enmascarado y cierre.
+  await page.getByRole('heading', { name: 'Modo soporte', exact: true }).waitFor()
+  await page.getByText('Revisión anterior de saldos', { exact: true }).waitFor()
+  await page.getByText('4 consultas registradas', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Abrir modo soporte', exact: true }).click()
+  await page.getByText('Escribe al menos 10 caracteres para explicar el motivo.', { exact: true }).waitFor()
+  assert.equal(supportCalls.length, 0, 'sin motivo válido no se abre la sesión')
+  await page.getByLabel('Motivo de la revisión').fill('El negocio reporta un saldo incorrecto')
+  await page.getByRole('button', { name: 'Abrir modo soporte', exact: true }).click()
+  await page.waitForURL(origin + '/cuentas/' + customer + '/soporte/' + supportSessionId)
+  await page.getByText('Modo soporte · Solo lectura', { exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'Variedades Luna', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'Datos del negocio', exact: true }).waitFor()
+  await page.getByText('Ropa de segunda mano', { exact: true }).waitFor()
+  assert.match(await page.getByLabel('Tiempo restante').innerText(), /^\s*(2\d|30):\d{2}\s*$/)
+  await page.getByRole('button', { name: 'Clientes', exact: true }).click()
+  await page.getByText('Ana Cliente', { exact: true }).waitFor()
+  await page.getByText('•••• 12 34', { exact: true }).waitFor()
+  assert.equal(await page.getByRole('button', { name: /Guardar|Registrar|Eliminar|Editar/ }).count(), 0, 'el modo soporte no ofrece acciones de escritura')
+  await page.getByRole('button', { name: 'Cerrar soporte', exact: true }).click()
+  await page.waitForURL(origin + '/cuentas/' + customer)
+  assert.deepEqual(supportCalls.map((call) => call.resource), ['admin_start_support_session', 'admin_support_snapshot', 'admin_support_snapshot', 'admin_end_support_session'])
+  assert.deepEqual(supportCalls[0].body, { p_owner_id: customer, p_reason: 'El negocio reporta un saldo incorrecto' })
+  assert.deepEqual(supportCalls.slice(1, 3).map((call) => call.body.p_section), ['summary', 'customers'])
+
   await page.goto(origin + '/sistema')
   await page.getByRole('heading', { name: 'Sistema', exact: true }).waitFor()
   await page.getByText('Telemetría técnica', { exact: true }).waitFor()
@@ -178,7 +244,7 @@ try {
   const forbiddenBusinessResources = ['bales', 'sales', 'customers', 'expenses', 'business_profiles']
   assert.deepEqual(requestedResources.filter((resource) => forbiddenBusinessResources.includes(resource)), [])
   assert.deepEqual(errors, [])
-  console.log('OK: el portal rechaza clientes, separa resumen, cuentas y expediente, y no consulta recursos operativos directamente.')
+  console.log('OK: el portal exige credenciales por pestaña, deniega clientes sin mostrar opciones internas, separa resumen, cuentas y expediente, y no consulta recursos operativos directamente.')
 } finally {
   await browser?.close()
   server.kill()
