@@ -32,14 +32,14 @@ export default function ProductSaleFields({ item, itemIndex, products, onChange,
         <Field label="Producto" error={textFor(productField)}>
           <select {...fieldProps(productField)} required value={item.productId} onChange={(event) => onChange('productId', event.target.value)} className="auth-input">
             <option value="">{matches.length ? 'Elige un producto' : 'Ningún producto coincide'}</option>
-            {matches.map((option) => <option key={option.id} value={option.id}>{option.name} · {option.available} disponibles</option>)}
+            {matches.map((option) => <option key={option.id} value={option.id}>{option.name} · {option.available} {option.available === 1 ? 'disponible' : 'disponibles'}</option>)}
           </select>
         </Field>
         {needsVariantChoice(product) && (
           <Field label="Variante" error={textFor(variantField)}>
             <select {...fieldProps(variantField)} required value={item.variantId} onChange={(event) => onChange('variantId', event.target.value)} className="auth-input">
               <option value="">Elige la variante</option>
-              {product.variants.map((variant) => <option key={variant.id} value={variant.id}>{variantLabel(variant)} · {variant.stock.available} disponibles</option>)}
+              {product.variants.map((variant) => <option key={variant.id} value={variant.id}>{variantLabel(variant)} · {variant.stock.available} {variant.stock.available === 1 ? 'disponible' : 'disponibles'}</option>)}
             </select>
           </Field>
         )}
@@ -92,7 +92,7 @@ export function QuickProductAdd({ products, onAdd }) {
           {results.map(({ product, variant }) => (
             <li key={variant.id} className="border-b border-cs-line last:border-0">
               <button type="button" onClick={() => add({ product, variant })} className="summary-card flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-cs-sunken">
-                <span className="min-w-0"><b className="block truncate text-[15px]">{product.name}{needsVariantChoice(product) ? ` · ${variantLabel(variant)}` : ''}</b><span className="text-[13px] text-cs-muted">{variant.stock.available} disponibles</span></span>
+                <span className="min-w-0"><b className="block truncate text-[15px]">{product.name}{needsVariantChoice(product) ? ` · ${variantLabel(variant)}` : ''}</b><span className="text-[13px] text-cs-muted">{variant.stock.available} {variant.stock.available === 1 ? 'disponible' : 'disponibles'}</span></span>
                 <Plus aria-hidden="true" className="shrink-0 text-cs-accent" size={18} />
               </button>
             </li>

@@ -39,7 +39,7 @@ export function buildAlerts(data, settings = defaultAlertSettings, now = Date.no
         type: 'stock',
         priority: empty ? 0 : 2,
         title: empty ? `Sin existencias: ${category.name}` : `Poco inventario: ${category.name}`,
-        description: `${Math.max(0, category.availablePieces)} ${inventoryQuantityLabel(Math.max(0, category.availablePieces), terms)} disponibles. Revisa si necesitas reponer esta categoría.`,
+        description: `${Math.max(0, category.availablePieces)} ${inventoryQuantityLabel(Math.max(0, category.availablePieces), terms)} ${Math.max(0, category.availablePieces) === 1 ? 'disponible' : 'disponibles'}. Revisa si necesitas reponer esta categoría.`,
         detail: `Límite: ${rules.stockLimit} ${inventoryQuantityLabel(rules.stockLimit, terms)}`,
         to: `/inventario?categoria=${encodeURIComponent(category.id)}`,
         action: 'Revisar inventario',
@@ -160,10 +160,11 @@ export function buildExpiryAlerts(baleInventory = [], now = Date.now()) {
       revision: expired ? 'expired' : 'soon',
       type: 'expiry',
       priority: expired ? 0 : 1,
+      urgent: days <= 1,
       title: expired ? `Vencido: ${label}` : `Vence pronto: ${label}`,
       description: expired
-        ? `${units} vencieron el ${day}/${month}/${year}. Retíralas de la venta o regístralas como dañadas.`
-        : `${units} vencen ${days === 0 ? 'hoy' : days === 1 ? 'mañana' : `en ${days} días`} (${day}/${month}/${year}). Véndelas primero.`,
+        ? `${units} ${row.availablePieces === 1 ? 'venció' : 'vencieron'} el ${day}/${month}/${year}. ${row.availablePieces === 1 ? 'Retírala de la venta o regístrala como dañada.' : 'Retíralas de la venta o regístralas como dañadas.'}`
+        : `${units} ${row.availablePieces === 1 ? 'vence' : 'vencen'} ${days === 0 ? 'hoy' : days === 1 ? 'mañana' : `en ${days} días`} (${day}/${month}/${year}). ${row.availablePieces === 1 ? 'Véndela primero.' : 'Véndelas primero.'}`,
       detail: `Compra ${row.baleCode}`,
       to: `/pacas?paca=${encodeURIComponent(row.baleId)}`,
       action: 'Ver compra',

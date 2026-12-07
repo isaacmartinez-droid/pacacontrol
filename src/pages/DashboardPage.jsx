@@ -141,7 +141,7 @@ function DashboardPage() {
                     <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-cs-accent-soft text-cs-on-accent-soft"><Package aria-hidden="true" size={21} /></span>
                     <div className="min-w-0 flex-1">
                       <p className="text-[17px] font-extrabold leading-6">{currentBale.code}</p>
-                      <p className="text-[13px] text-cs-muted">Lleva {daysSince(currentBale.purchaseDate)} días · {currentBale.availablePieces} {inventoryQuantityLabel(currentBale.availablePieces, terms)} disponibles</p>
+                      <p className="text-[13px] text-cs-muted">Lleva {daysSince(currentBale.purchaseDate)} días · {currentBale.availablePieces} {inventoryQuantityLabel(currentBale.availablePieces, terms)} {currentBale.availablePieces === 1 ? 'disponible' : 'disponibles'}</p>
                     </div>
                   </div>
                   <div className="mt-4">

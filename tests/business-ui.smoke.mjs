@@ -329,13 +329,10 @@ try {
 
   bales[1].available_pieces = 0
   await page.goto(origin)
-  const banners = page.getByRole('complementary', { name: 'Avisos en pantalla' })
-  await banners.getByText('Sin existencias en paca: PAC-0002', { exact: true }).waitFor()
-  await banners.getByRole('button', { name: 'Cerrar aviso: Sin existencias en paca: PAC-0002', exact: true }).click()
-  await page.reload()
   await page.getByText('PAC-0003', { exact: true }).waitFor()
-  assert.equal(await page.getByRole('complementary', { name: 'Avisos en pantalla' }).count(), 0)
   await page.getByText('Sin existencias en paca: PAC-0002', { exact: true }).waitFor()
+  // En Inicio no emerge lo que ya está en "Requiere tu atención".
+  assert.equal(await page.getByRole('complementary', { name: 'Aviso del negocio' }).count(), 0)
   bales[1].available_pieces = 97
   console.log('OK: al agotarse una paca, el inicio pasa a la siguiente y lo muestra en Requiere tu atención.')
 
