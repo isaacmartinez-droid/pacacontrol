@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import DataExportCard from '../common/DataExportCard'
 import LegalConsentGate from './LegalConsentGate'
 
 function ProtectedRoute() {
@@ -53,13 +54,15 @@ function ProtectedRoute() {
 
   if (!isAccessActive) {
     return (
-      <div className="grid min-h-dvh place-items-center bg-cs-canvas px-4">
-        <div className="max-w-md rounded-3xl bg-cs-surface p-6 text-center shadow-cs-card">
-          <h1 className="text-xl font-extrabold text-cs-ink">Acceso pausado</h1>
-          <p className="mt-2 text-[15px] leading-6 text-cs-muted">
-            Esta cuenta está suspendida o cerrada. Contacta al administrador para revisar pagos, condiciones del servicio o reactivación.
-
-          </p>
+      <div className="grid min-h-dvh place-items-center bg-cs-canvas px-4 py-8">
+        <div className="w-full max-w-md space-y-4">
+          <div className="rounded-3xl bg-cs-surface p-6 text-center shadow-cs-card">
+            <h1 className="text-xl font-extrabold text-cs-ink">Acceso pausado</h1>
+            <p className="mt-2 text-[15px] leading-6 text-cs-muted">
+              Esta cuenta está suspendida o cerrada. Contacta al administrador para revisar pagos, condiciones del servicio o reactivación. Tus datos siguen siendo tuyos: puedes descargarlos cuando quieras.
+            </p>
+          </div>
+          <DataExportCard />
         </div>
       </div>
     )

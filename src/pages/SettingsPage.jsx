@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bell, CheckCircle2, ChevronRight, CircleAlert, FileText, LoaderCircle, Save, SlidersHorizontal } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import DataExportCard from '../components/common/DataExportCard'
 import PageHeader from '../components/common/PageHeader'
 import { Card, Field } from '../components/sales/SaleFormParts'
 import { usePacaData } from '../context/PacaDataContext'
@@ -150,6 +151,8 @@ export default function SettingsPage() {
               ))}
             </ul>
           </nav>
+
+          <DataExportCard />
         </div>
       </div>
     </div>
