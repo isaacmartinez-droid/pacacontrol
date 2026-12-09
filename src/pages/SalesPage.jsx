@@ -4,7 +4,10 @@ import { Link, useSearchParams } from 'react-router-dom'
 import LoadMore from '../components/common/LoadMore'
 import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
-import OrderCard from '../components/sales/OrderCard'
+import DownloadMenu from '../components/export/DownloadMenu'
+import OrderCard, { getOrderSteps } from '../components/sales/OrderCard'
+import { isApiConfigured } from '../lib/api'
+import { fetchAllItems, fetchSales } from '../lib/apiResources'
 import { usePacaData } from '../context/PacaDataContext'
 import { getBusinessTerms } from '../utils/businessProfile'
 import { useSaleActions } from '../hooks/useSaleActions'
@@ -80,11 +83,27 @@ function SalesPage() {
     finally { setUpdatingSaleId('') }
   }
 
+  const saleColumns = [
+    { key: 'soldAt', label: 'Fecha', type: 'date' },
+    { key: 'customerName', label: 'Cliente', value: (sale) => sale.customerName || 'Sin cliente' },
+    { key: 'delivery', label: 'Entrega', value: (sale) => getOrderSteps(sale).find((step) => step.id === sale.deliveryStatus)?.status ?? '' },
+    { key: 'total', label: 'Total', type: 'money', total: true },
+    { key: 'paidAmount', label: 'Pagado', type: 'money', total: true },
+    { key: 'balance', label: 'Saldo', type: 'money', total: true },
+  ]
+  // Todo lo que cumple el filtro, aunque la lista solo haya cargado una página.
+  async function getReport() {
+    const all = isApiConfigured ? await fetchAllItems(fetchSales, { baleId: baleId ?? '', archived: showArchived }) : baseSales
+    const rows = all.filter(statusFilter.match).filter((sale) => !query.trim() || normalize(sale.customerName).includes(normalize(query.trim())))
+    const filterLabel = [statusFilter.label, selectedBale?.code, showArchived && 'En archivo', query.trim() && `Búsqueda “${query.trim()}”`].filter(Boolean).join(' · ')
+    return { title: 'Pedidos', fileBase: statusId === 'todos' ? 'pedidos' : `pedidos-${statusFilter.label}`, filterLabel, columns: saleColumns, rows }
+  }
+
   const listTitle = baleId ? `Pedidos de ${selectedBale?.code ?? 'la compra seleccionada'}` : showArchived ? `Historial de ${terms.purchasePluralLower} en archivo` : `Pedidos de ${terms.purchasePluralLower} vigentes`
 
   return (
     <div className="min-h-full bg-cs-canvas text-cs-ink">
-      <PageHeader title="Pedidos" eyebrow={`${baseSales.length} ${baseSales.length === 1 ? 'pedido' : 'pedidos'}`} />
+      <PageHeader title="Pedidos" eyebrow={`${baseSales.length} ${baseSales.length === 1 ? 'pedido' : 'pedidos'}`} actions={<DownloadMenu getReport={getReport} />} />
       <div className="page-content space-y-4 pb-5 pt-3 md:pb-8">
         <div className="flex gap-3">
           <label className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl bg-cs-surface px-4 shadow-cs-card focus-within:ring-2 focus-within:ring-cs-focus">

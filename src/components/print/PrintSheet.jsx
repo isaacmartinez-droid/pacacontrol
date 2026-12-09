@@ -1,11 +1,12 @@
 import { useEffect } from 'react'
-import { MessageCircle, Printer } from 'lucide-react'
+import { MessageCircle, Printer, X } from 'lucide-react'
 import PageHeader from '../common/PageHeader'
 import { formatCurrency } from '../../utils/currency'
 
 // Hoja limpia para imprimir o guardar como PDF (estado de cuenta y recibo).
 // En impresión solo queda .print-sheet; el resto de la app se oculta en index.css.
-export default function PrintSheet({ title, backTo, whatsappHref, children }) {
+// Con onClose se abre encima de una lista (descargas) y cierra en vez de regresar.
+export default function PrintSheet({ title, backTo, whatsappHref, onClose, children }) {
   useEffect(() => {
     document.body.classList.add('has-print-sheet')
     return () => document.body.classList.remove('has-print-sheet')
@@ -13,15 +14,22 @@ export default function PrintSheet({ title, backTo, whatsappHref, children }) {
 
   return (
     <div className="min-h-full bg-cs-canvas text-cs-ink">
-      <div className="print-hide"><PageHeader title={title} backTo={backTo} /></div>
+      <div className="print-hide">
+        {onClose ? (
+          <header className="page-frame flex items-center gap-3 px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] sm:px-5 md:px-8 md:pt-6 xl:px-10">
+            <button type="button" onClick={onClose} aria-label="Cerrar" title="Cerrar" className="topbar-button grid size-12 shrink-0 place-items-center rounded-full bg-cs-surface text-cs-ink shadow-cs-card hover:bg-cs-sunken"><X aria-hidden="true" size={20} /></button>
+            <h1 className="min-w-0 truncate text-[1.375rem] font-extrabold leading-7 tracking-tight md:text-2xl">{title}</h1>
+          </header>
+        ) : <PageHeader title={title} backTo={backTo} />}
+      </div>
       <div className="page-content pb-8 pt-3">
-        <div className="print-hide mx-auto mb-4 grid max-w-2xl gap-2 sm:grid-cols-2">
+        <div className={`print-hide mx-auto mb-4 grid max-w-2xl gap-2 ${whatsappHref ? 'sm:grid-cols-2' : ''}`}>
           <button type="button" onClick={() => window.print()} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-cs-accent px-4 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover">
             <Printer aria-hidden="true" size={18} />Guardar PDF / Imprimir
           </button>
-          <a href={whatsappHref} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-cs-surface px-4 text-[15px] font-bold text-cs-accent ring-1 ring-cs-line hover:bg-cs-accent-soft">
+          {whatsappHref && <a href={whatsappHref} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-cs-surface px-4 text-[15px] font-bold text-cs-accent ring-1 ring-cs-line hover:bg-cs-accent-soft">
             <MessageCircle aria-hidden="true" size={18} />Mandar por WhatsApp
-          </a>
+          </a>}
         </div>
         <article className="print-sheet mx-auto max-w-2xl rounded-3xl bg-white p-5 text-[#111827] shadow-cs-card sm:p-8">
           {children}

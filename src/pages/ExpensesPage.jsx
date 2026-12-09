@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { ChevronDown, LoaderCircle, Save } from 'lucide-react'
 import FitAmount from '../components/common/FitAmount'
+import DownloadMenu from '../components/export/DownloadMenu'
 import LoadMore from '../components/common/LoadMore'
+import { isApiConfigured } from '../lib/api'
+import { fetchAllItems, fetchExpenses } from '../lib/apiResources'
 import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
 import { Card, Field, MoneyField } from '../components/sales/SaleFormParts'
@@ -72,11 +75,25 @@ export default function ExpensesPage() {
 
   const monthName = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1).toLocaleDateString('es-NI', { month: 'long', year: 'numeric' })
   const afterExpenses = summary.netResult
+  const expenseColumns = [
+    { key: 'expenseDate', label: 'Fecha', type: 'date' },
+    { key: 'concept', label: 'Concepto' },
+    { key: 'category', label: 'Tipo', value: (expense) => categoryLabel(expense.category) },
+    { key: 'paymentMethod', label: 'Pago', value: (expense) => expensePaymentLabels[expense.paymentMethod] ?? 'Sin especificar' },
+    { key: 'bale', label: terms.purchaseSingular, pdf: false, value: (expense) => (expense.baleId ? bales.find((bale) => bale.id === expense.baleId)?.code ?? '' : '') },
+    { key: 'notes', label: 'Notas', pdf: false },
+    { key: 'amount', label: 'Monto', type: 'money', total: true },
+  ]
+  // Todos los gastos del mes, aunque la lista solo haya cargado una página.
+  const getReport = async () => ({
+    title: 'Gastos', fileBase: 'gastos', filterLabel: monthName.replace(/^./, (c) => c.toUpperCase()), columns: expenseColumns,
+    rows: isApiConfigured ? await fetchAllItems(fetchExpenses, { month }) : movements,
+  })
   const isError = /^(Escribe|No fue posible)/.test(message)
 
   return (
     <div className="min-h-full bg-cs-canvas text-cs-ink">
-      <PageHeader title="Gastos" backTo="/mas" />
+      <PageHeader title="Gastos" backTo="/mas" actions={<DownloadMenu getReport={getReport} />} />
       <div className="page-content space-y-4 pb-5 pt-3 md:pb-8">
         {(!source.isReady || source.error) && <LoadNotice error={source.error} onRetry={source.refetch} label="Cargando gastos…" />}
         <section hidden={!source.isReady} aria-label="Resumen del mes" className="rounded-3xl bg-cs-panel p-5 text-white sm:p-6">

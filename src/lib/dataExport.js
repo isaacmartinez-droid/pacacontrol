@@ -91,7 +91,7 @@ export function cellValue(key, value) {
   return String(value)
 }
 
-function escapeCsv(text) {
+export function escapeCsv(text) {
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
 }
 

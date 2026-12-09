@@ -352,3 +352,13 @@ button {
     box-shadow: none; border-radius: 0;
   }
 }
+
+/* Descargas: la hoja se abre encima de la lista; al imprimir solo queda ella. */
+.print-break { break-after: page; }
+@media print {
+  body.has-print-overlay #root { display: none !important; }
+  body.has-print-overlay .print-overlay { position: static !important; overflow: visible !important; background: #fff !important; }
+  body.has-print-overlay { background: #fff !important; }
+  body.has-print-overlay .print-sheet .print-break { break-after: page; }
+  thead { display: table-header-group; }
+}

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { useAlerts } from '../../context/AlertsContext'
 import AlertItem from '../common/AlertItem'
 
-function Topbar({ eyebrow, title, description, backTo }) {
+function Topbar({ eyebrow, title, description, backTo, actions }) {
   const [showNotifications, setShowNotifications] = useState(false)
   const { notifications, unreadCount, markAsRead, markAllAsRead, isLoading, error } = useAlerts()
   const notificationRef = useRef(null)
@@ -45,6 +45,8 @@ function Topbar({ eyebrow, title, description, backTo }) {
             </div>
           </div>
 
+          <div className="flex shrink-0 items-center gap-2">
+          {actions}
           <div ref={notificationRef} className="relative shrink-0">
             <button
               ref={bellRef}
@@ -87,6 +89,7 @@ function Topbar({ eyebrow, title, description, backTo }) {
                 <Link to="/alertas" onClick={() => setShowNotifications(false)} className="flex min-h-12 items-center justify-center border-t border-cs-line px-4 text-sm font-bold text-cs-accent hover:bg-cs-accent-soft">Ver todas y configurar límites</Link>
               </section>
             )}
+          </div>
           </div>
         </div>
         {description && <p className="mt-2 max-w-2xl text-sm leading-6 text-cs-muted">{description}</p>}

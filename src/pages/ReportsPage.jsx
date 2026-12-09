@@ -2,6 +2,7 @@ import { CalendarDays, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import FitAmount from '../components/common/FitAmount'
 import PageHeader from '../components/common/PageHeader'
+import DownloadMenu from '../components/export/DownloadMenu'
 import { usePacaData } from '../context/PacaDataContext'
 import { calculateBaleFinancials } from '../utils/baleFinancials'
 import { getSoldPercentage } from '../utils/calculations'
@@ -16,10 +17,32 @@ function ReportsPage() {
   const terms = getBusinessTerms(data.businessProfile)
   const summary = data.dailySummaries[0]
   const activeBales = data.bales.filter((bale) => !bale.isArchived)
+  const resultOf = (bale) => calculateBaleFinancials(bale, data.baleInventory.filter((item) => item.baleId === bale.id), data.expenses).result
+  const getReport = async () => ({
+    title: 'Reportes', fileBase: 'reportes',
+    filterLabel: `Cómo va cada ${terms.purchaseSingularLower} vigente`,
+    columns: [
+      { key: 'code', label: terms.purchaseSingular },
+      { key: 'purchaseDate', label: 'Fecha', type: 'date' },
+      { key: 'sold', label: '% vendido', type: 'number', value: (bale) => Math.round(getSoldPercentage(bale)) },
+      { key: 'availablePieces', label: 'Disponibles', type: 'number', total: true },
+      { key: 'result', label: 'Resultado', type: 'money', total: true, value: resultOf },
+    ],
+    rows: activeBales,
+    summary: summary ? [
+      [`Último cierre (${formatShortDate(`${summary.date}T12:00:00Z`)})`, ''],
+      ['Vendido', formatCurrency(summary.ordersTotal)],
+      ['Cobrado', formatCurrency(summary.salesTotal)],
+      ['Costo de lo vendido', formatCurrency(summary.estimatedCost)],
+      ['Gastos del día', formatCurrency(summary.expensesTotal)],
+      ['Pendiente de cobro (acumulado)', formatCurrency(summary.pendingReceivables)],
+      ['Resultado neto', signedMoney(summary.netResult), true],
+    ] : [],
+  })
 
   return (
     <div className="min-h-full bg-cs-canvas text-cs-ink">
-      <PageHeader title="Reportes" backTo="/mas" />
+      <PageHeader title="Reportes" backTo="/mas" actions={<DownloadMenu getReport={getReport} />} />
       <div className="page-content grid items-start gap-4 pb-5 pt-3 md:pb-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-6">
         <DailySummary summary={summary} terms={terms} />
 

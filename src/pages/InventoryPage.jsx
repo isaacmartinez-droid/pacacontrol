@@ -3,6 +3,7 @@ import { Search, TriangleAlert } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import FitAmount from '../components/common/FitAmount'
 import LoadNotice from '../components/common/LoadNotice'
+import DownloadMenu from '../components/export/DownloadMenu'
 import PageHeader from '../components/common/PageHeader'
 import { usePacaData } from '../context/PacaDataContext'
 import { useInventoryData } from '../hooks/useInventoryData'
@@ -30,12 +31,32 @@ function InventoryPage() {
     // Primero lo que hay para vender (más piezas arriba); lo agotado al final.
     .sort((a, b) => available(b) - available(a))
   const inStockCount = categories.filter((category) => available(category) > 0).length
+  const categoryName = new Map(categories.map((category) => [category.id, category.name]))
+  const baleCode = new Map(data.bales.map((bale) => [bale.id, bale.code]))
+  const inventoryColumns = [
+    { key: 'category', label: 'Categoría', value: (row) => categoryName.get(row.categoryId) ?? '' },
+    { key: 'product', label: 'Producto', value: (row) => [row.productName, row.variantValue1, row.variantValue2].filter(Boolean).join(' · ') },
+    { key: 'bale', label: terms.purchaseSingular, value: (row) => baleCode.get(row.baleId) ?? '' },
+    { key: 'availablePieces', label: 'Disponibles', type: 'number', total: true },
+    { key: 'recommendedUnitPrice', label: 'Precio sugerido', type: 'money' },
+    { key: 'value', label: 'Valor', type: 'money', total: true, value: (row) => row.availablePieces * (Number(row.recommendedUnitPrice) || 0) },
+  ]
+  // Lo disponible de las categorías que se ven en pantalla (el inventario llega completo).
+  const getReport = async () => {
+    const visible = new Set(visibleCategories.map((category) => category.id))
+    return {
+      title: 'Inventario', fileBase: 'inventario',
+      filterLabel: selectedId ? `Categoría ${categoryName.get(selectedId) ?? ''}` : normalizedQuery ? `Búsqueda “${query.trim()}”` : 'Todo lo disponible',
+      columns: inventoryColumns,
+      rows: activeInventory.filter((row) => visible.has(row.categoryId)).sort((a, b) => String(categoryName.get(a.categoryId)).localeCompare(String(categoryName.get(b.categoryId)), 'es')),
+    }
+  }
 
   if (!isReady) return <div className="min-h-full bg-cs-canvas text-cs-ink"><PageHeader title="Inventario" backTo="/mas" /><div className="page-content py-5"><LoadNotice error={error} onRetry={refetch} label="Cargando inventario…" /></div></div>
 
   return (
     <div className="min-h-full bg-cs-canvas text-cs-ink">
-      <PageHeader title="Inventario" backTo="/mas" />
+      <PageHeader title="Inventario" backTo="/mas" actions={<DownloadMenu getReport={getReport} />} />
       <div className="page-content space-y-4 pb-5 pt-3 md:pb-8">
         <section aria-label="Total para vender" className="grid gap-px overflow-hidden rounded-3xl bg-cs-panel text-white sm:grid-cols-2">
           <div className="p-5">

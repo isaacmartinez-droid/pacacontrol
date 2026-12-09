@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Archive, ChevronDown, ChevronRight, FileUp, LoaderCircle, Plus, RotateCcw, Search, Shapes } from 'lucide-react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
+import DownloadMenu from '../components/export/DownloadMenu'
 import EmptyState from '../components/common/EmptyState'
 import BarcodeScanButton from '../components/common/BarcodeScanner'
 import ProductImport from '../components/products/ProductImport'
@@ -53,6 +54,21 @@ export default function ProductsPage() {
   }, [data.products, query, showArchived])
   const archivedCount = data.products.filter((product) => product.isArchived).length
 
+  const productColumns = [
+    { key: 'name', label: 'Producto' },
+    { key: 'brand', label: 'Marca' },
+    { key: 'categoryName', label: 'Categoría' },
+    { key: 'variants', label: 'Variantes', type: 'number', value: (product) => product.variants.filter((variant) => variant.isActive).length },
+    { key: 'skus', label: 'Códigos', pdf: false, value: (product) => product.variants.map((variant) => variant.sku).filter(Boolean).join(' | ') },
+    { key: 'salePrice', label: 'Precio', type: 'money' },
+  ]
+  // Los productos llegan completos: se descarga la pestaña y búsqueda actuales.
+  const getReport = async () => ({
+    title: 'Productos', fileBase: showArchived ? 'productos-archivados' : 'productos',
+    filterLabel: [showArchived ? 'Archivados' : 'Activos', clean(query) && `Búsqueda “${clean(query)}”`].filter(Boolean).join(' · '),
+    columns: productColumns, rows: products,
+  })
+
   if (isImporting) {
     return <ProductImport existingNames={data.products.map((product) => product.name)} importProducts={importProducts} onDone={() => navigate('/productos')} />
   }
@@ -63,7 +79,7 @@ export default function ProductsPage() {
 
   return (
     <div className="min-h-full bg-cs-canvas text-cs-ink">
-      <PageHeader title="Productos" eyebrow={`${data.products.length - archivedCount} ${data.products.length - archivedCount === 1 ? 'activo' : 'activos'}`} backTo="/mas" />
+      <PageHeader title="Productos" eyebrow={`${data.products.length - archivedCount} ${data.products.length - archivedCount === 1 ? 'activo' : 'activos'}`} backTo="/mas" actions={<DownloadMenu getReport={getReport} />} />
       <div className="page-content max-w-3xl space-y-4 pb-5 pt-3 md:pb-8">
         <div className="flex items-center gap-2">
           <label className="flex min-h-[3.25rem] min-w-0 flex-1 items-center gap-2 rounded-2xl bg-cs-surface px-4 shadow-cs-card focus-within:ring-2 focus-within:ring-cs-focus">

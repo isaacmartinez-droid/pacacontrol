@@ -1,11 +1,18 @@
 import { ChevronRight, Crown, Search, UserPlus, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useState } from 'react'
+import DownloadMenu from '../components/export/DownloadMenu'
+import { AllStatements, customerColumns } from '../components/export/customerExports'
+import { useItemLabel } from '../components/print/PrintSheet'
 import EmptyState from '../components/common/EmptyState'
 import LoadMore from '../components/common/LoadMore'
 import LoadNotice from '../components/common/LoadNotice'
 import PageHeader from '../components/common/PageHeader'
+import { usePacaData } from '../context/PacaDataContext'
 import { useCustomers } from '../hooks/useCustomers'
+import { useInventoryData } from '../hooks/useInventoryData'
+import { isApiConfigured } from '../lib/api'
+import { fetchAllItems, fetchCustomers, fetchSales } from '../lib/apiResources'
 import { formatCurrency } from '../utils/currency'
 
 export function customerInitials(name = '') {
@@ -25,10 +32,24 @@ function CustomersPage() {
     { id: 'priority', label: 'Prioritarios', count: counts.priority },
   ]
   const isWaiting = list.isLoading || (list.error && !filteredCustomers.length)
+  const { data } = usePacaData()
+  const itemLabel = useItemLabel(useInventoryData().baleInventory)
+  const filterLabel = [filters.find((item) => item.id === filter).label, search.trim() && `Búsqueda “${search.trim()}”`].filter(Boolean).join(' · ')
+  // Todos los que cumplen el filtro, aunque la lista solo haya cargado una página.
+  const allCustomers = async () => (isApiConfigured ? fetchAllItems(fetchCustomers, { q: search.trim(), filter }) : filteredCustomers)
+  const getReport = async () => ({ title: 'Clientes', fileBase: filter === 'pending' ? 'clientes-que-deben' : 'clientes', filterLabel, columns: customerColumns, rows: await allCustomers() })
+  const statements = {
+    id: 'statements',
+    label: filter === 'pending' ? 'Estados de cuenta de los que deben' : 'Estados de cuenta de todos',
+    open: async ({ businessName }) => {
+      const [customers, sales] = await Promise.all([allCustomers(), isApiConfigured ? fetchAllItems(fetchSales, {}) : data.sales])
+      return { title: 'Estados de cuenta', content: <AllStatements customers={customers} sales={sales} businessName={businessName} itemLabel={itemLabel} /> }
+    },
+  }
 
   return (
     <div className="min-h-full bg-cs-canvas text-cs-ink">
-      <PageHeader title="Clientes" eyebrow={isWaiting ? undefined : `${counts.all} ${counts.all === 1 ? 'cliente' : 'clientes'}`} />
+      <PageHeader title="Clientes" eyebrow={isWaiting ? undefined : `${counts.all} ${counts.all === 1 ? 'cliente' : 'clientes'}`} actions={counts.all > 0 && <DownloadMenu getReport={getReport} extraOptions={[statements]} />} />
       <div className="page-content space-y-4 pb-5 pt-3 md:pb-8">
         {(list.isLoading || list.error) && <LoadNotice error={list.error} onRetry={list.refetch} label="Cargando clientes…" />}
         {isWaiting ? null : counts.all === 0 ? (

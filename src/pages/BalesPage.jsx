@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { Archive, ChevronDown, History, PackagePlus, Pencil, RotateCcw, TriangleAlert } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import LoadNotice from '../components/common/LoadNotice'
+import DownloadMenu from '../components/export/DownloadMenu'
+import { getApi, isApiConfigured } from '../lib/api'
+import { fetchPurchases } from '../lib/apiResources'
 import PageHeader from '../components/common/PageHeader'
 import { usePacaData } from '../context/PacaDataContext'
 import { usePurchaseScreen, useSavePurchase } from '../hooks/usePurchases'
@@ -40,6 +43,28 @@ export default function BalesPage() {
     finally { setSaving(false) }
   }
 
+  const purchaseColumns = [
+    { key: 'code', label: terms.purchaseSingular },
+    { key: 'purchaseDate', label: 'Fecha', type: 'date' },
+    { key: 'investment', label: 'Inversión', type: 'money', total: true, value: (row) => (row.purchaseCost ?? 0) + (row.acquisitionTransport ?? 0) + (row.otherExpenses ?? 0) },
+    { key: 'purchaseCost', label: 'Costo', type: 'money', pdf: false, total: true },
+    { key: 'acquisitionTransport', label: 'Transporte', type: 'money', pdf: false, total: true },
+    { key: 'otherExpenses', label: 'Otros gastos', type: 'money', pdf: false, total: true },
+    { key: 'receivedPieces', label: 'Recibidas', type: 'number', total: true },
+    { key: 'soldPieces', label: 'Vendidas', type: 'number', total: true },
+    { key: 'availablePieces', label: 'Disponibles', type: 'number', total: true },
+    { key: 'currentRevenue', label: 'Vendido', type: 'money', total: true },
+  ]
+  // Todas las compras de la pestaña (vigentes o en archivo).
+  async function getReport() {
+    const all = isApiConfigured ? await fetchPurchases(await getApi()) : data.bales
+    return {
+      title: terms.purchasePlural, fileBase: archived ? `${terms.purchasePlural}-en-archivo` : terms.purchasePlural,
+      filterLabel: archived ? 'En archivo' : 'Vigentes', columns: purchaseColumns,
+      rows: all.filter((item) => Boolean(item.isArchived) === archived).sort((a, b) => String(b.purchaseDate).localeCompare(String(a.purchaseDate))),
+    }
+  }
+
   const days = bale ? daysSince(bale.purchaseDate) : 0
   const sold = bale ? soldRatio(bale) : 0
   const recovered = finances && finances.investment > 0 ? finances.collected / finances.investment : 0
@@ -48,7 +73,7 @@ export default function BalesPage() {
 
   return (
     <div className="min-h-full bg-cs-canvas text-cs-ink">
-      <PageHeader title={terms.purchasePlural} eyebrow={`${activeCount} ${activeCount === 1 ? 'vigente' : 'vigentes'}`} />
+      <PageHeader title={terms.purchasePlural} eyebrow={`${activeCount} ${activeCount === 1 ? 'vigente' : 'vigentes'}`} actions={<DownloadMenu getReport={getReport} />} />
       <div className="page-content max-w-5xl space-y-4 pb-5 pt-3 md:pb-8">
         <div className="flex items-center gap-2 sm:gap-3">
           <Link to="/pacas/nueva" className="auth-primary inline-flex min-h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-cs-accent px-4 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover sm:flex-none sm:px-5"><PackagePlus aria-hidden="true" size={19} />Registrar {terms.purchaseSingularLower}</Link>

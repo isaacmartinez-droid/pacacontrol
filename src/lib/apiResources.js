@@ -278,3 +278,10 @@ export async function acceptLegal(api, { termsVersion, privacyVersion }) {
 export async function fetchAlerts(api, settings) {
   return (await api.get('/v1/alerts', { query: settings })).items
 }
+
+// Todas las páginas de una lista con sus filtros (para las descargas).
+export async function fetchAllItems(fetcher, filters = {}) {
+  const { getApi } = await import('./api.js')
+  const page = await fetcher(await getApi(), { ...filters, count: Number.POSITIVE_INFINITY })
+  return page.items
+}

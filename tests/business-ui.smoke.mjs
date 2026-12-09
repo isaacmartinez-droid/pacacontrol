@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -398,6 +399,58 @@ try {
   assert.match(await page.getByRole('link', { name: 'Mandar por WhatsApp' }).getAttribute('href'), /^https:\/\/wa\.me\/\d*\?text=Hola/)
   if (process.env.SHOT_DIR) await shootSheet(page, 'recibo')
   console.log('OK: estado de cuenta y recibo se abren como hoja imprimible con PDF y WhatsApp.')
+
+  // Descargas: PDF de la lista filtrada, CSV y estados de cuenta de todos.
+  const exportShots = process.env.DESCARGAS_DIR
+  const shootBoth = async (name) => {
+    if (!exportShots) return
+    const original = page.viewportSize()
+    for (const [width, height] of [[390, 844], [1440, 900]]) {
+      await page.setViewportSize({ width, height })
+      await page.waitForTimeout(200)
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, name + ' sin desborde a ' + width)
+      await page.screenshot({ path: exportShots + '/' + name + '-' + width + '.png' })
+    }
+    await page.setViewportSize(original)
+  }
+  await page.goto(origin + '/clientes')
+  await page.getByText('Clienta de prueba', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Descargar', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'PDF para imprimir' }).waitFor()
+  await shootBoth('clientes-menu')
+  await page.getByRole('menuitem', { name: 'PDF para imprimir' }).click()
+  const sheet = page.locator('.print-sheet')
+  await sheet.getByText('Clienta de prueba', { exact: true }).waitFor()
+  await sheet.getByText('Filtro:', { exact: true }).waitFor()
+  await sheet.locator('tfoot').getByText('Total', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Guardar PDF / Imprimir' }).waitFor()
+  await shootBoth('clientes-pdf')
+  if (exportShots) {
+    await page.emulateMedia({ media: 'print' })
+    await shootBoth('clientes-impresion')
+    await page.emulateMedia({ media: 'screen' })
+  }
+  await page.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await page.getByRole('button', { name: 'Descargar', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Estados de cuenta de todos' }).click()
+  await sheet.getByText('Debe hoy', { exact: true }).first().waitFor()
+  assert.equal(await sheet.getByText('Estado de cuenta', { exact: true }).count(), customers.length, 'un estado de cuenta por cliente')
+  assert.equal(await sheet.locator('.print-break').count(), customers.length - 1, 'salto de página entre clientes')
+  if (exportShots) {
+    await page.emulateMedia({ media: 'print' })
+    await shootBoth('estados-impresion')
+    await page.emulateMedia({ media: 'screen' })
+  }
+  await page.keyboard.press('Escape')
+  await page.goto(origin + '/ventas')
+  await page.getByRole('button', { name: 'Descargar', exact: true }).click()
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Excel (CSV)' }).click()])
+  assert.match(download.suggestedFilename(), /^pedidos-\d{4}-\d{2}-\d{2}\.csv$/)
+  const csv = await readFile(await download.path(), 'utf8')
+  assert.ok(csv.startsWith('\uFEFFFecha,Cliente,Entrega,Total,Pagado,Saldo\r\n'), 'CSV con BOM y encabezados')
+  assert.match(csv, /\r\nTotal,,,\d+(\.\d+)?,\d/)
+  await shootBoth('pedidos-boton')
+  console.log('OK: descargas de listas en PDF y CSV, y estados de cuenta de todos.')
 
   await page.goto(origin + '/gastos')
   await page.getByLabel('Concepto', { exact: true }).fill('Bolsas de prueba')
