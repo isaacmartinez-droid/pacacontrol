@@ -348,7 +348,7 @@ button {
   body.has-print-sheet .print-hide { display: none !important; }
   body.has-print-sheet .print-sheet {
     position: absolute; inset: 0 0 auto 0;
-    max-width: none; margin: 0; padding: 0;
+    width: 100%; max-width: 180mm; margin: 0 auto; padding: 0;
     box-shadow: none; border-radius: 0;
   }
 }
