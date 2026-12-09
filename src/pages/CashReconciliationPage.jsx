@@ -8,7 +8,7 @@ import { Card, Field, MoneyField } from '../components/sales/SaleFormParts'
 import { usePacaData } from '../context/PacaDataContext'
 import { useCash } from '../hooks/useRecords'
 import { getBusinessDateKey } from '../utils/dashboardFinancials'
-import { formatCurrency } from '../utils/currency'
+import { formatCurrencyExact as formatCurrency } from '../utils/currency'
 import { getBusinessTerms } from '../utils/businessProfile'
 import { friendlyErrorMessage } from '../utils/errorMessages'
 

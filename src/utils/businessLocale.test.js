@@ -5,10 +5,12 @@ import { formatShortDate, formatBusinessDateTime, getBusinessHour } from './date
 import { getBusinessDateKey, BUSINESS_TIME_ZONE } from './dashboardFinancials.js'
 import { inventoryPricingLevels } from './pricing.js'
 
-test('los importes no ocultan diferencias de centavos', () => {
-  assert.equal(formatCurrency(0.4), 'C$0.4')
-  assert.equal(formatCurrency(-0.49), 'C$-0.49')
-  assert.equal(formatCurrency(1250.5), 'C$1,250.5')
+test('los importes se muestran al córdoba entero', () => {
+  assert.equal(formatCurrency(0.4), 'C$0')
+  assert.equal(formatCurrency(-0.49), 'C$0')
+  assert.equal(formatCurrency(1250.5), 'C$1,251')
+  assert.equal(formatCurrency(2492.31), 'C$2,492')
+  assert.equal(formatCurrency(-6700.2), 'C$-6,700')
 })
 test('Nicaragua conserva fecha comercial y no desplaza fechas sin hora', () => {
   assert.equal(BUSINESS_TIME_ZONE, 'America/Managua')

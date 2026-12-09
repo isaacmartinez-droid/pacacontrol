@@ -1,4 +1,5 @@
 import { getBusinessTerms, inventoryQuantityLabel } from './businessProfile.js'
+import { formatCurrency } from './currency.js'
 
 export const defaultAlertSettings = Object.freeze({
   stockEnabled: true,
@@ -93,7 +94,7 @@ export function buildAlerts(data, settings = defaultAlertSettings, now = Date.no
         type: 'debt',
         priority: 0,
         title: `Cobro pendiente: ${debt.customerName}`,
-        description: `Tiene un saldo pendiente de C$${debt.balance.toLocaleString('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`,
+        description: `Tiene un saldo pendiente de ${formatCurrency(debt.balance)}.`,
         detail: `${debt.sales} ${debt.sales === 1 ? 'pedido pendiente' : 'pedidos pendientes'} · recordatorio cada 5 horas`,
         to: `/clientes/${encodeURIComponent(debt.customerId)}`,
         action: 'Ver historial y cobrar',
