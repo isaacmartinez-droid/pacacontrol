@@ -19,6 +19,8 @@ const AuthPage = lazyPage(() => import('./pages/AuthPage'))
 const BalesPage = lazyPage(() => import('./pages/BalesPage'))
 const CustomersPage = lazyPage(() => import('./pages/CustomersPage'))
 const CustomerDetailPage = lazyPage(() => import('./pages/CustomerDetailPage'))
+const CustomerStatementPage = lazyPage(() => import('./pages/CustomerStatementPage'))
+const SaleReceiptPage = lazyPage(() => import('./pages/SaleReceiptPage'))
 const DamagedProductsPage = lazyPage(() => import('./pages/DamagedProductsPage'))
 const ExpensesPage = lazyPage(() => import('./pages/ExpensesPage'))
 const CashReconciliationPage = lazyPage(() => import('./pages/CashReconciliationPage'))
@@ -90,9 +92,11 @@ function App() {
                 <Route path="ventas" element={<SalesPage />} />
                 <Route path="ventas/nueva" element={<NewSalePage />} />
                 <Route path="ventas/:saleId/editar" element={<EditSalePage />} />
+                <Route path="ventas/:saleId/recibo" element={<SaleReceiptPage />} />
                 <Route path="clientes/nuevo" element={<NewCustomerPage />} />
                 <Route path="clientes" element={<CustomersPage />} />
                 <Route path="clientes/:customerId" element={<CustomerDetailPage />} />
+                <Route path="clientes/:customerId/estado-de-cuenta" element={<CustomerStatementPage />} />
                 <Route path="clientes/:customerId/editar" element={<EditCustomerPage />} />
                 <Route path="inventario" element={<InventoryPage />} />
                 <Route path="pacas" element={<BalesPage />} />

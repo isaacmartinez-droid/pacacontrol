@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, LoaderCircle, Pencil, Store, Truck } from 'lucide-react'
+import { ChevronDown, LoaderCircle, Pencil, ReceiptText, Store, Truck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { formatCurrency } from '../../utils/currency'
 import { usePacaData } from '../../context/PacaDataContext'
@@ -102,6 +102,7 @@ function OrderCard({ sale, onAdvanceStatus, onConfirmPayment, isUpdating = false
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {canEdit && <Link to={`/ventas/${sale.id}/editar`} className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-2xl px-3 text-sm font-bold text-cs-accent ring-1 ring-cs-line hover:bg-cs-accent-soft"><Pencil aria-hidden="true" size={15} />Editar artículos, cliente o entrega</Link>}
+        <Link to={`/ventas/${sale.id}/recibo`} className="summary-card inline-flex min-h-11 items-center gap-1.5 rounded-2xl px-3 text-sm font-bold text-cs-accent ring-1 ring-cs-line hover:bg-cs-accent-soft"><ReceiptText aria-hidden="true" size={15} />Recibo</Link>
         {(sale.items?.length ?? 0) > 0 && (
           <details className="group w-full">
             <summary className="summary-card inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-2xl px-3 text-sm font-bold text-cs-muted hover:text-cs-ink">

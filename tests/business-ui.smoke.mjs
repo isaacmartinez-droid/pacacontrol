@@ -16,7 +16,7 @@ const bales = [
   { id: 'old-bale', code: 'PAC-0002', purchase_date: '2026-08-01', purchase_cost: 7000, received_pieces: 100, sold_pieces: 3, available_pieces: 97 },
   { id: 'archived-bale', code: 'PAC-0001', purchase_date: '2026-07-01', purchase_cost: 4000, received_pieces: 100, sold_pieces: 100, available_pieces: 0, archived_at: '2026-08-01T12:00:00Z' },
 ].map((bale) => ({ owner_id: owner, damaged_pieces: 0, transport_cost: 0, other_expenses: 0, target_profit_amount: 4000, created_at: soldAt, ...bale }))
-const customers = [{ id: 'customer-1', name: 'Clienta de prueba' }, { id: 'customer-2', name: 'Otro cliente' }]
+const customers = [{ id: 'customer-1', name: 'Clienta de prueba', phone: '8888-1234' }, { id: 'customer-2', name: 'Otro cliente' }]
 const orders = [
   { id: 'sale-1', customer_id: 'customer-1', baleId: 'new-bale', quantity: 8, total: 800 },
   { id: 'sale-2', customer_id: 'customer-2', baleId: 'old-bale', quantity: 3, total: 300 },
@@ -381,6 +381,24 @@ try {
   assert.equal(await page.getByText('Clienta de prueba', { exact: true }).count(), 1)
   console.log('OK: editar pedido entregado conserva pago y vuelve a mostrar los otros pedidos.')
 
+  // Estado de cuenta y recibo: hoja imprimible con PDF y WhatsApp.
+  await page.goto(origin + '/clientes/customer-1')
+  await page.getByRole('link', { name: 'Estado de cuenta', exact: true }).click()
+  await page.waitForURL('**/clientes/customer-1/estado-de-cuenta')
+  await page.getByText('Debe hoy', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Guardar PDF / Imprimir' }).waitFor()
+  assert.match(await page.getByRole('link', { name: 'Mandar por WhatsApp' }).getAttribute('href'), /^https:\/\/wa\.me\/\d*\?text=Hola/)
+  assert.equal(await page.evaluate(() => /C\$[\d,]+\.\d/.test(document.querySelector('.print-sheet').textContent)), false, 'montos sin centavos')
+  if (process.env.SHOT_DIR) await shootSheet(page, 'estado-de-cuenta')
+  await page.goto(origin + '/ventas')
+  await page.getByRole('link', { name: 'Recibo', exact: true }).first().click()
+  await page.waitForURL('**/ventas/*/recibo')
+  await page.getByText('Saldo', { exact: true }).waitFor()
+  await page.getByText('Entrega:', { exact: true }).waitFor()
+  assert.match(await page.getByRole('link', { name: 'Mandar por WhatsApp' }).getAttribute('href'), /^https:\/\/wa\.me\/\d*\?text=Hola/)
+  if (process.env.SHOT_DIR) await shootSheet(page, 'recibo')
+  console.log('OK: estado de cuenta y recibo se abren como hoja imprimible con PDF y WhatsApp.')
+
   await page.goto(origin + '/gastos')
   await page.getByLabel('Concepto', { exact: true }).fill('Bolsas de prueba')
   await page.getByLabel('Monto en córdobas').fill('99999999999999')
@@ -491,13 +509,13 @@ try {
   await page.getByText('Otros gastos de compra', { exact: false }).click()
   const expenseDetail = page.getByRole('listitem').filter({ hasText: 'Empaque' })
   await expenseDetail.getByText('Empaque', { exact: true }).waitFor()
-  await expenseDetail.getByText('C$125.5', { exact: true }).waitFor()
+  await expenseDetail.getByText('C$126', { exact: true }).waitFor()
   await page.getByRole('link', { name: 'Editar paca', exact: true }).click()
   await page.getByLabel('Monto de otro gasto 1').fill('150.25')
   await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click()
   await page.waitForURL('**/pacas?paca=atomic-bale')
   await page.getByText('Otros gastos de compra', { exact: false }).click()
-  await page.getByRole('listitem').filter({ hasText: 'Empaque' }).getByText('C$150.25', { exact: true }).waitFor()
+  await page.getByRole('listitem').filter({ hasText: 'Empaque' }).getByText('C$150', { exact: true }).waitFor()
   bales.find((item) => item.id === 'old-bale').other_expenses = 80
   await page.goto(origin + '/pacas?paca=old-bale')
   await page.getByText('Otros gastos de compra', { exact: false }).click()
@@ -826,4 +844,18 @@ try {
 } finally {
   await browser?.close()
   server.kill()
+}
+
+// Capturas de la hoja en pantalla y en impresión (solo con SHOT_DIR).
+async function shootSheet(page, name) {
+  const viewport = page.viewportSize()
+  for (const [label, size] of [['telefono', { width: 390, height: 844 }], ['escritorio', { width: 1440, height: 900 }]]) {
+    await page.setViewportSize(size)
+    await page.waitForTimeout(300)
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}-${label}.png`, fullPage: true })
+    await page.emulateMedia({ media: 'print' })
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}-${label}-impresion.png`, fullPage: true })
+    await page.emulateMedia({ media: 'screen' })
+  }
+  await page.setViewportSize(viewport)
 }

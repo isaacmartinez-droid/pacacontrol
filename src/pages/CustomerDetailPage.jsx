@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CircleCheck, Crown, Pencil, Phone, ReceiptText } from 'lucide-react'
+import { CircleCheck, Crown, FileText, Pencil, Phone, ReceiptText } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import EmptyState from '../components/common/EmptyState'
 import FitAmount from '../components/common/FitAmount'
@@ -58,6 +58,7 @@ export default function CustomerDetailPage() {
             <div className={`mt-4 grid gap-2 ${phoneHref ? 'grid-cols-2' : 'grid-cols-1'}`}>
               {phoneHref && <a href={phoneHref} className="summary-card inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl text-sm font-bold text-cs-accent ring-1 ring-cs-line hover:bg-cs-accent-soft"><Phone aria-hidden="true" size={16} />Llamar</a>}
               <Link to={`/clientes/${customer.id}/editar`} className="summary-card inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl text-sm font-bold text-cs-accent ring-1 ring-cs-line hover:bg-cs-accent-soft"><Pencil aria-hidden="true" size={15} />Editar datos</Link>
+              <Link to={`/clientes/${customer.id}/estado-de-cuenta`} className={`summary-card inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl text-sm font-bold text-cs-accent ring-1 ring-cs-line hover:bg-cs-accent-soft ${phoneHref ? 'col-span-2' : ''}`}><FileText aria-hidden="true" size={15} />Estado de cuenta</Link>
             </div>
           </section>
 

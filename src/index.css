@@ -335,3 +335,20 @@ button {
 
 /* Campo de dinero con el prefijo C$ dentro: deja espacio a la izquierda. */
 .auth-input.auth-input--money { padding-left: 2.75rem; }
+
+/* Hoja imprimible (estado de cuenta y recibo): al imprimir solo queda la hoja. */
+@media print {
+  @page { margin: 14mm; }
+  body.has-print-sheet { background: #fff !important; }
+  body.has-print-sheet * { visibility: hidden; }
+  body.has-print-sheet .print-sheet,
+  body.has-print-sheet .print-sheet * { visibility: visible; }
+  body.has-print-sheet .print-sheet .print-hide,
+  body.has-print-sheet .print-sheet .print-hide * { display: none; }
+  body.has-print-sheet .print-hide { display: none !important; }
+  body.has-print-sheet .print-sheet {
+    position: absolute; inset: 0 0 auto 0;
+    max-width: none; margin: 0; padding: 0;
+    box-shadow: none; border-radius: 0;
+  }
+}
