@@ -379,6 +379,8 @@ try {
   await page.getByRole('button', { name: 'Registrar pedido', exact: true }).click()
   await page.getByRole('heading', { name: 'Pedido registrado', exact: true }).waitFor()
   assert.deepEqual(saleRegistrationBody.p_items[0].price_lines, [{ quantity: 3, unit_price: 250 }])
+  assert.match(saleRegistrationBody.p_client_request_id, /^[0-9a-f-]{36}$/, 'cada venta lleva su clave para no duplicarse al reintentar')
+  assert.equal('p_sold_at' in saleRegistrationBody, false, 'una venta de hoy no manda fecha')
   // Venta de mostrador que el cliente se llevó: queda entregada, no "Por preparar".
   assert.deepEqual(deliveryStatusCalls.at(-1), { p_sale_id: 'numeric-input-test-sale', p_delivery_status: 'delivered' })
   await page.getByText(/Entregado en tienda/).waitFor()

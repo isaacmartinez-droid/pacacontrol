@@ -202,6 +202,21 @@ test(`archivos, correcciones y gastos mantienen pagos, inventario y aislamiento 
       } finally { await db.exec('rollback') }
     })
 
+    await t.test('el mismo envío repetido no registra la venta dos veces', async () => {
+      await db.exec('begin')
+      try {
+        const key = '9b2f6c1e-0000-4000-8000-000000000001'
+        const before = await scalar('select available_quantity from public.bale_inventory_pricing where id = $1', [inventory.id])
+        const first = await scalar("select * from public.register_sale_with_items($1::jsonb, 'cash', $2::uuid, p_client_request_id := $3::uuid)", [items(2), customer.id, key])
+        const again = await scalar("select * from public.register_sale_with_items($1::jsonb, 'cash', $2::uuid, p_client_request_id := $3::uuid)", [items(2), customer.id, key])
+        assert.equal(again.id, first.id, 'devuelve la misma venta')
+        const after = await scalar('select available_quantity from public.bale_inventory_pricing where id = $1', [inventory.id])
+        assert.equal(Number(before.available_quantity) - Number(after.available_quantity), 2, 'el inventario baja una sola vez')
+        const other = await scalar("select * from public.register_sale_with_items($1::jsonb, 'cash', $2::uuid, p_client_request_id := gen_random_uuid())", [items(1), customer.id])
+        assert.notEqual(other.id, first.id, 'otra clave es otra venta')
+      } finally { await db.exec('rollback') }
+    })
+
     await t.test('venta de un día anterior: el cobro cae en ese día; futura o de hace más de un año se rechaza', async () => {
       await db.exec('begin')
       try {

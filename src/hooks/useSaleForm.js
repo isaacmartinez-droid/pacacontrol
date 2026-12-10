@@ -10,17 +10,22 @@ function useContextSaleForm() {
   return {
     ...useInventoryData(),
     customers: data.customers,
-    canResend: false,
-    createRequest: () => undefined,
+    // Cada envío lleva una clave. Si no llegó la respuesta, se repite igual y la
+    // base devuelve la venta ya guardada en vez de registrarla dos veces.
+    canResend: true,
+    createRequest: (order) => ({ order, requestId: crypto.randomUUID() }),
     // Con código, la base rechazó los datos. Sin él (sin red) no se sabe.
     isRejected: (failure) => Boolean(failure?.code),
     async submitSale(order, request, onCustomerCreated) {
-      let { customerId } = order
+      const base = order ?? request?.order
+      let { customerId } = base
       if (customerId === 'new') {
-        customerId = (await createCustomer({ ...order.newCustomer, isPriority: false })).id
+        customerId = (await createCustomer({ ...base.newCustomer, isPriority: false })).id
         onCustomerCreated(customerId)
+        // Si se reintenta, no se vuelve a crear el cliente.
+        if (request?.order) request.order = { ...request.order, customerId }
       }
-      return registerSale({ ...order, customerId })
+      return registerSale({ ...base, customerId, requestId: request?.requestId })
     },
   }
 }

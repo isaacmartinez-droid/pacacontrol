@@ -502,11 +502,12 @@ function AccountPacaDataProvider({ userId, children }) {
     await refresh()
   }, [refresh])
 
-  const registerSale = useCallback(async ({ items, paymentMethod, customerId, fulfillmentMethod = 'pickup', paymentStatus = 'paid', paidAmount = null, deliveryCost = 0, deliveryCharge = 0, soldOn = '' }) => {
+  const registerSale = useCallback(async ({ items, paymentMethod, customerId, fulfillmentMethod = 'pickup', paymentStatus = 'paid', paidAmount = null, deliveryCost = 0, deliveryCharge = 0, soldOn = '', requestId = null }) => {
     // Venta de otro día: se manda la fecha; si es de hoy, la base pone la hora actual.
     const soldAt = soldAtForDate(soldOn)
     const { data: createdSale, error } = await getSupabaseClient().rpc('register_sale_with_items', {
       ...(soldAt ? { p_sold_at: soldAt } : {}),
+      ...(requestId ? { p_client_request_id: requestId } : {}),
       p_items: items.map(toSaleItemPayload),
       p_payment_method: paymentMethod,
       p_customer_id: customerId === 'walk-in' ? null : customerId,
