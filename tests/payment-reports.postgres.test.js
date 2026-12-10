@@ -83,12 +83,19 @@ test('aviso de pago: confianza de 3 días, rechazo, aprobación y permisos', asy
   account = await one('select p.access_status, t.billing_status from public.profiles p join public.account_commercial_terms t on t.owner_id = p.id where p.id = $1', [owner])
   assert.deepEqual(account, { access_status: 'suspended', billing_status: 'suspended' })
 
+  // El rechazo deja un aviso para el cliente.
+  const notices = async () => (await db.query('select notice_type from public.account_commercial_notices where owner_id = $1 and dismissed_at is null order by notice_type', [owner])).rows.map((r) => r.notice_type)
+  await db.query("insert into public.account_commercial_notices (owner_id, notice_type, due_at) values ($1, 'payment_3_days', now() - interval '8 days')", [owner])
+  assert.deepEqual(await notices(), ['payment_3_days', 'payment_rejected'])
+
   // Segundo aviso tras un rechazo: sin confianza. El cliente ve el motivo.
   await as(owner)
   status = (await one('select public.get_my_payment_status() as s')).s
   assert.equal(status.last_report.review_note, 'No aparece en el banco')
   const second = (await one('select public.submit_payment_report($1, $2::date) as r', ['DEF456', today])).r
   assert.equal(second.trust_granted, false)
+  await asSuper()
+  assert.deepEqual(await notices(), ['payment_3_days'], 'el nuevo aviso cierra el de rechazo')
 
   // Aprobación: pago en el libro, cuenta activa con un mes nuevo. Repetir no duplica.
   await as(admin)
@@ -102,6 +109,19 @@ test('aviso de pago: confianza de 3 días, rechazo, aprobación y permisos', asy
     (select count(*)::int from public.account_billing_entries e where e.owner_id = p.id and e.entry_type = 'payment_confirmed') as payments
     from public.profiles p join public.account_commercial_terms t on t.owner_id = p.id where p.id = $1`, [owner])
   assert.deepEqual(account, { access_status: 'active', billing_status: 'active', new_month: true, payments: 1 })
+  assert.deepEqual(await notices(), ['payment_confirmed'], 'el pago borra recordatorios viejos y avisa la confirmación')
+  const confirmed = await one("select id, due_at > now() + interval '27 days' as ok from public.account_commercial_notices where owner_id = $1 and notice_type = 'payment_confirmed'", [owner])
+  assert.equal(confirmed.ok, true, 'el aviso trae la fecha del nuevo mes')
+
+  // Solo el dueño puede cerrar su aviso.
+  await as(other)
+  await db.query('select public.dismiss_commercial_notice($1)', [confirmed.id])
+  await asSuper()
+  assert.deepEqual(await notices(), ['payment_confirmed'])
+  await as(owner)
+  await db.query('select public.dismiss_commercial_notice($1)', [confirmed.id])
+  await asSuper()
+  assert.deepEqual(await notices(), [])
 
   // Una referencia ya aprobada no se puede volver a usar.
   await as(owner)

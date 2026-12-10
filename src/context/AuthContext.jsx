@@ -187,9 +187,12 @@ export function AuthProvider({ children }) {
       return undefined
     }
     let cancelled = false
+    // El más reciente primero: es el que describe la situación actual.
     getSupabaseClient().from('account_commercial_notices')
       .select('id, notice_type, due_at, created_at')
-      .order('due_at', { ascending: true })
+      .is('dismissed_at', null)
+      .order('created_at', { ascending: false })
+      .limit(20)
       .then(({ data }) => { if (!cancelled) setCommercialNotices(data ?? []) })
     return () => { cancelled = true }
   }, [session])
@@ -243,6 +246,10 @@ export function AuthProvider({ children }) {
       session,
       profile,
       commercialNotices,
+      dismissCommercialNotice: async (noticeId) => {
+        setCommercialNotices((current) => current.filter((item) => item.id !== noticeId))
+        await getSupabaseClient().rpc('dismiss_commercial_notice', { p_notice_id: noticeId })
+      },
       isLoading,
       isProfileLoading,
       profileError,
