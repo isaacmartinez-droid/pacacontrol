@@ -4,7 +4,7 @@ import { isApiConfigured } from '../lib/api'
 import { customerBody, fetchCustomer, fetchCustomers, fetchMore, fetchSales, PAGE_SIZE } from '../lib/apiResources'
 import { useApiQuery } from './useApiQuery'
 import { useApiWrite } from './useApiWrite'
-import { findCustomerMatches } from '../utils/customerMatches'
+import { findCustomerMatches, phoneKey } from '../utils/customerMatches'
 
 const loadPage = (fetcher) => (api, filters, current) => fetcher(api, { ...filters, count: Math.max(PAGE_SIZE, current?.items.length ?? 0) })
 const loadCustomers = loadPage(fetchCustomers)
@@ -66,15 +66,19 @@ export function useCustomerSearch(text) {
 
 // ---- Posibles repetidos al crear un cliente ----
 
+// Devuelve { matches, isChecking }. isChecking: la búsqueda aún no respondió.
 function useContextCustomerMatches({ name, phone }) {
   const { data } = usePacaData()
-  return useMemo(() => findCustomerMatches(data.customers, { name, phone }), [data.customers, name, phone])
+  const matches = useMemo(() => findCustomerMatches(data.customers, { name, phone }), [data.customers, name, phone])
+  return { matches, isChecking: false }
 }
 
 function useApiCustomerMatches({ name, phone }) {
-  const byName = useCustomerSearch(name ?? '')
-  const byPhone = useCustomerSearch(String(phone ?? '').replace(/\D/g, '').slice(-8))
-  return useMemo(() => findCustomerMatches([...byPhone.customers, ...byName.customers], { name, phone }), [byName.customers, byPhone.customers, name, phone])
+  const byName = useCustomerSearch(String(name ?? '').replace(/\s+/g, ' ').trim())
+  // Solo con un número completo; el servidor busca por subcadena del teléfono guardado.
+  const byPhone = useCustomerSearch(phoneKey(phone))
+  const matches = useMemo(() => findCustomerMatches([...byPhone.customers, ...byName.customers], { name, phone }), [byName.customers, byPhone.customers, name, phone])
+  return { matches, isChecking: byName.isSearching || byPhone.isSearching }
 }
 
 export const useCustomerMatches = isApiConfigured ? useApiCustomerMatches : useContextCustomerMatches

@@ -25,6 +25,7 @@ import { useSaleActions } from '../hooks/useSaleActions'
 import { useSaleForm } from '../hooks/useSaleForm'
 import { useCustomerMatches } from '../hooks/useCustomers'
 import { isSaleDraft, saleHasContent } from '../lib/formDrafts'
+import { saleDateLimits, validateSaleDate } from '../utils/saleDate'
 
 const paymentStatuses = [
   { id: 'paid', label: 'Pagó todo' },
@@ -49,7 +50,27 @@ const initialSaleForm = (settings = {}) => ({
   paymentStatus: settings.defaultPaymentStatus ?? 'paid',
   paymentMethod: settings.defaultPaymentMethod ?? 'cash',
   paidAmount: '',
+  soldOn: '',
 })
+
+// Por defecto la venta es de hoy. "¿Fue otro día?" abre la fecha para anotar
+// una venta olvidada (hasta 90 días atrás).
+function SaleDateField({ value, onChange, inputProps, error }) {
+  const [open, setOpen] = useState(Boolean(value))
+  const { today, min } = saleDateLimits()
+  if (!open) {
+    return <button type="button" onClick={() => { setOpen(true); onChange(today) }} className="mt-3 inline-flex min-h-11 items-center text-sm font-bold text-cs-accent underline-offset-4 hover:underline">¿Fue otro día? Cambiar fecha</button>
+  }
+  return (
+    <div className="mt-4">
+      <Field label="Fecha de la venta" error={error}>
+        <input {...inputProps} type="date" value={value || today} min={min} max={today} onChange={(event) => onChange(event.target.value)} className="auth-input" />
+      </Field>
+      {value && value !== today && <p className="mt-1.5 text-[13px] font-semibold text-amber-800">Se anotará como venta del {new Intl.DateTimeFormat('es-NI', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`))}.</p>}
+      <button type="button" onClick={() => { setOpen(false); onChange('') }} className="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-cs-muted underline-offset-4 hover:underline">Fue hoy</button>
+    </div>
+  )
+}
 
 function NewSalePage() {
   const { data } = usePacaData()
@@ -151,7 +172,7 @@ function NewSalePage() {
   const balance = Math.max(0, total - firstPayment)
   const estimatedProfit = total - merchandiseCost - deliveryCost
   const hasPriceWarning = calculatedItems.some((item) => item.priceLines.some((line) => line.unitPrice > 0 && line.unitPrice < (item.inventory?.recommendedUnitPrice ?? 0)))
-  const customerMatches = useCustomerMatches(form.customerId === 'new' ? { name: form.newCustomerName, phone: form.newCustomerPhone } : { name: '', phone: '' })
+  const { matches: customerMatches } = useCustomerMatches(form.customerId === 'new' ? { name: form.newCustomerName, phone: form.newCustomerPhone } : { name: '', phone: '' })
   const selectedCustomer = source.customers ? source.customers.find((customer) => customer.id === form.customerId) : form.customerName && { name: form.customerName }
   const customerName = form.customerId === 'new' ? form.newCustomerName.trim() || 'Cliente nuevo' : selectedCustomer?.name || 'Venta de mostrador'
 
@@ -280,6 +301,8 @@ function NewSalePage() {
     if (deliveryCharge < 0) return fail('El cobro de delivery no puede ser negativo.', 'deliveryCharge')
     if (form.paymentStatus !== 'paid' && form.customerId === 'walk-in') return fail('Elige un cliente para dejar un saldo pendiente.', 'customerId')
     if (form.paymentStatus === 'partial' && (!(firstPayment > 0) || firstPayment >= total)) return fail('El primer pago debe ser mayor que cero y menor que el total.', 'paidAmount')
+    const dateProblem = validateSaleDate(form.soldOn)
+    if (dateProblem) return fail(dateProblem, 'soldOn')
 
     const order = {
       items: calculatedItems.map((item) => isProductItem(item)
@@ -293,6 +316,7 @@ function NewSalePage() {
       paymentStatus: form.paymentStatus,
       paymentMethod: form.paymentMethod,
       paidAmount: firstPayment,
+      soldOn: form.soldOn,
     }
     await send(order, source.createRequest(order))
   }
@@ -410,7 +434,12 @@ function NewSalePage() {
                     <p className="font-bold">Ya tienes a alguien así. ¿Es la misma persona?</p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {customerMatches.map((customer) => (
-                        <button key={customer.id} type="button" onClick={() => { setForm((current) => ({ ...current, customerId: customer.id, customerName: customer.name, newCustomerName: '', newCustomerPhone: '' })); clearError() }} className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-xl bg-white px-3 text-[14px] font-bold text-cs-ink ring-1 ring-amber-200 hover:bg-amber-100">
+                        <button key={customer.id} type="button" onClick={() => {
+                          setForm((current) => ({ ...current, customerId: customer.id, customerName: customer.name, newCustomerName: '', newCustomerPhone: '' }))
+                          clearError()
+                          // El aviso desaparece: el foco pasa al cliente elegido.
+                          requestAnimationFrame(() => document.querySelector('#sale-customer, [aria-label="Quitar cliente"]')?.focus())
+                        }} className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-xl bg-white px-3 text-[14px] font-bold text-cs-ink ring-1 ring-amber-200 hover:bg-amber-100">
                           <span className="truncate">Usar a {customer.name}</span>{customer.phone && <span className="shrink-0 font-medium text-cs-muted">· {customer.phone}</span>}
                         </button>
                       ))}
@@ -443,6 +472,7 @@ function NewSalePage() {
                   <p className="mt-4 rounded-2xl bg-cs-sunken px-4 py-3 text-[13px] font-medium leading-5 text-cs-muted">Como queda debiendo, el pedido queda en Pedidos y lo marcas entregado cuando termine de pagar.</p>
                 )}
                 {hasDelivery && <div className="mt-4 grid gap-3 sm:grid-cols-2"><MoneyField inputProps={fieldProps('deliveryCost')} error={textFor('deliveryCost')} label="Costo real del delivery" min="1" value={form.deliveryCost} onChange={(value) => update('deliveryCost', value)} required /><MoneyField label="Cobro de delivery al cliente" value={form.deliveryCharge} onChange={(value) => update('deliveryCharge', value)} /></div>}
+                {!isApiConfigured && <SaleDateField value={form.soldOn} onChange={(value) => update('soldOn', value)} inputProps={fieldProps('soldOn')} error={textFor('soldOn')} />}
               </Card>
             </div>
 

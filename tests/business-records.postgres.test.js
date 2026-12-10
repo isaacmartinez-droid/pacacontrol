@@ -178,10 +178,13 @@ test(`archivos, correcciones y gastos mantienen pagos, inventario y aislamiento 
     await t.test('cierres separan cobros y gastos al pasar medianoche de Nicaragua', async () => {
       await db.exec('begin')
       try {
-        // Fechas fijas y distintas de las fixtures actuales: no depende de la hora del test.
+        // Días pasados y distintos de las fixtures (la base rechaza ventas futuras).
+        // 04:00 UTC del día siguiente es todavía el día anterior en Nicaragua (UTC-6).
+        const dayKey = (offset) => { const d = new Date(Date.now() - 6 * 3600e3); d.setUTCDate(d.getUTCDate() + offset); return d.toISOString().slice(0, 10) }
+        const [dayA, dayB] = [dayKey(-12), dayKey(-11)]
         for (const [instant, quantity, date, expense] of [
-          ['2031-04-13T04:00:00Z', 1, '2031-04-12', 10],
-          ['2031-04-13T06:00:00Z', 2, '2031-04-13', 20],
+          [dayB + 'T04:00:00Z', 1, dayA, 10],
+          [dayB + 'T06:00:00Z', 2, dayB, 20],
         ]) {
           const order = await scalar("select * from public.register_sale_with_items($1::jsonb, 'cash', $2::uuid, 'pickup', $3::timestamptz)", [items(quantity), customer.id, instant])
           // Simula un cobro histórico con un instante explícito, no la hora de ejecución.
@@ -193,9 +196,28 @@ test(`archivos, correcciones y gastos mantienen pagos, inventario y aislamiento 
             sales_total: quantity * 100, orders_total: quantity * 100, expenses_total: expense,
           })
         }
-        await db.exec("update public.expenses set expense_date = '2031-04-13' where expense_date = '2031-04-12'")
-        const reports = (await db.query("select expenses_total from public.daily_summaries where owner_id = $1 and summary_date in ('2031-04-12', '2031-04-13') order by summary_date", [owner])).rows
+        await db.query('update public.expenses set expense_date = $1::date where expense_date = $2::date', [dayB, dayA])
+        const reports = (await db.query('select expenses_total from public.daily_summaries where owner_id = $1 and summary_date in ($2::date, $3::date) order by summary_date', [owner, dayA, dayB])).rows
         assert.deepEqual(reports.map((r) => Number(r.expenses_total)), [0, 30])
+      } finally { await db.exec('rollback') }
+    })
+
+    await t.test('venta de un día anterior: el cobro cae en ese día; futura o de hace más de un año se rechaza', async () => {
+      await db.exec('begin')
+      try {
+        const past = new Date(Date.now() - 5 * 86400e3).toISOString()
+        const order = await scalar("select * from public.register_sale_with_items($1::jsonb, 'cash', $2::uuid, 'pickup', $3::timestamptz)", [items(1), customer.id, past])
+        assert.equal(new Date(order.first_payment_at).toISOString(), new Date(order.sold_at).toISOString(), 'el primer cobro queda en el día de la venta')
+        const day = await scalar("select (sold_at at time zone 'America/Managua')::date::text as d from public.sales where id = $1", [order.id])
+        const report = await scalar('select sales_total from public.daily_summaries where owner_id = $1 and summary_date = $2::date', [owner, day.d])
+        assert.ok(Number(report.sales_total) >= 100, 'el resumen de ese día incluye la venta')
+        const today = await scalar("select * from public.register_sale_with_items($1::jsonb, 'cash', $2::uuid)", [items(1), customer.id])
+        assert.ok(Math.abs(new Date(today.first_payment_at) - Date.now()) < 120e3, 'una venta de hoy conserva la hora real del cobro')
+        for (const [when, pattern] of [["now() + interval '1 day'", /futura/], ["now() - interval '400 days'", /más de un año/]]) {
+          await db.exec('savepoint bad_date')
+          await assert.rejects(db.query(`select public.register_sale_with_items($1::jsonb, 'cash', $2::uuid, 'pickup', ${when})`, [items(1), customer.id]), pattern)
+          await db.exec('rollback to savepoint bad_date')
+        }
       } finally { await db.exec('rollback') }
     })
 

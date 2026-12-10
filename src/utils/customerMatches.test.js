@@ -12,6 +12,9 @@ test('normaliza nombre y teléfono', () => {
   assert.equal(normalizeCustomerName('  MARIA   lópez '), 'maria lopez')
   assert.equal(phoneKey('+505 8888-1234'), '88881234')
   assert.equal(phoneKey('123'), '')
+  // Incompleto mientras se escribe: '+505 8888 1' no debe parecerse a '5058-8881'.
+  assert.equal(phoneKey('+505 8888 1'), '')
+  assert.equal(phoneKey('5058-8881'), '50588881')
 })
 
 test('encuentra por nombre sin tildes ni mayúsculas, y por teléfono', () => {

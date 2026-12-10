@@ -14,15 +14,15 @@ function NewCustomerPage() {
   const [createdCustomer, setCreatedCustomer] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
   const formError = useFieldError({ paused: isSaving })
-  const matches = useCustomerMatches({ name: form.name, phone: form.phone })
+  const { matches, isChecking } = useCustomerMatches({ name: form.name, phone: form.phone })
   // Si ya existe alguien igual, se avisa una vez; el segundo toque registra igual.
-  const [warnedFor, setWarnedFor] = useState(null)
-  const matchKey = matches.map((customer) => customer.id).join(',')
-  const showDuplicateWarning = warnedFor !== null && warnedFor === matchKey && matches.length > 0
+  // Cambiar el nombre o el teléfono vuelve a revisar.
+  const [warned, setWarned] = useState(false)
+  const showDuplicateWarning = warned && matches.length > 0
 
   function updateForm(field, value) {
     setForm((current) => ({ ...current, [field]: value }))
-    setWarnedFor(null)
+    setWarned(false)
     formError.clear()
   }
 
@@ -35,8 +35,10 @@ function NewCustomerPage() {
       return
     }
 
-    if (matches.length && warnedFor !== matchKey) {
-      setWarnedFor(matchKey)
+    // Con la API, esperar a que la búsqueda responda antes de decidir.
+    if (isChecking) return
+    if (matches.length && !warned) {
+      setWarned(true)
       return
     }
 
@@ -55,7 +57,7 @@ function NewCustomerPage() {
 
   function registerAnotherCustomer() {
     setCreatedCustomer(null)
-    setWarnedFor(null)
+    setWarned(false)
     setForm({ name: '', phone: '', isPriority: false })
   }
 
@@ -73,8 +75,8 @@ function NewCustomerPage() {
             {showDuplicateWarning && <DuplicateWarning matches={matches} />}
             {formError.message && <p role="alert" className="rounded-2xl bg-cs-danger-soft p-3 text-sm font-semibold text-cs-danger">{formError.message}</p>}
             <StickySubmit totalLabel="Cliente" total={form.name.trim() ? <span className="line-clamp-2 max-w-[11rem] break-words text-[15px] leading-5">{form.name.trim()}</span> : '—'}>
-              <button type="submit" disabled={isSaving} className="auth-primary ml-auto inline-flex min-h-[3.25rem] flex-1 items-center whitespace-nowrap justify-center gap-2 rounded-2xl bg-cs-accent px-5 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover disabled:opacity-60 lg:w-full">
-                {isSaving ? <LoaderCircle aria-hidden="true" className="animate-spin" size={18} /> : <UserPlus aria-hidden="true" size={18} />}{isSaving ? 'Guardando…' : showDuplicateWarning ? 'Registrar de todos modos' : 'Registrar cliente'}
+              <button type="submit" disabled={isSaving || isChecking} className="auth-primary ml-auto inline-flex min-h-[3.25rem] flex-1 items-center whitespace-nowrap justify-center gap-2 rounded-2xl bg-cs-accent px-5 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover disabled:opacity-60 lg:w-full">
+                {isSaving ? <LoaderCircle aria-hidden="true" className="animate-spin" size={18} /> : <UserPlus aria-hidden="true" size={18} />}{isSaving ? 'Guardando…' : isChecking ? 'Revisando…' : showDuplicateWarning ? 'Registrar igual' : 'Registrar cliente'}
               </button>
             </StickySubmit>
           </form>
@@ -99,7 +101,7 @@ function DuplicateWarning({ matches }) {
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[13px] leading-5">Si es otra persona, toca <strong>Registrar de todos modos</strong>.</p>
+      <p className="mt-3 text-[13px] leading-5">Si es otra persona, toca <strong>Registrar igual</strong>.</p>
     </section>
   )
 }

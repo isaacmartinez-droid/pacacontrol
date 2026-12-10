@@ -17,6 +17,8 @@ import { mapBusinessProfile, mapBusinessTemplate, normalizeBusinessVocabulary } 
 import { businessOnboardingSubmission, onboardingDraftForStorage } from '../utils/businessOnboarding'
 import { friendlyErrorMessage } from '../utils/errorMessages'
 
+import { soldAtForDate } from '../utils/saleDate'
+
 const PacaDataContext = createContext(null)
 
 const asNumber = (value) => Number(value) || 0
@@ -500,8 +502,11 @@ function AccountPacaDataProvider({ userId, children }) {
     await refresh()
   }, [refresh])
 
-  const registerSale = useCallback(async ({ items, paymentMethod, customerId, fulfillmentMethod = 'pickup', paymentStatus = 'paid', paidAmount = null, deliveryCost = 0, deliveryCharge = 0 }) => {
+  const registerSale = useCallback(async ({ items, paymentMethod, customerId, fulfillmentMethod = 'pickup', paymentStatus = 'paid', paidAmount = null, deliveryCost = 0, deliveryCharge = 0, soldOn = '' }) => {
+    // Venta de otro día: se manda la fecha; si es de hoy, la base pone la hora actual.
+    const soldAt = soldAtForDate(soldOn)
     const { data: createdSale, error } = await getSupabaseClient().rpc('register_sale_with_items', {
+      ...(soldAt ? { p_sold_at: soldAt } : {}),
       p_items: items.map(toSaleItemPayload),
       p_payment_method: paymentMethod,
       p_customer_id: customerId === 'walk-in' ? null : customerId,
@@ -740,11 +745,13 @@ function AccountPacaDataProvider({ userId, children }) {
     if (!name || name.length > 80) throw new Error('Escribe una categoría de entre 1 y 80 caracteres.')
     const existing = state.data.categories.find((category) => category.name.toLocaleLowerCase('es') === name.toLocaleLowerCase('es'))
     const client = getSupabaseClient()
-    const { error } = existing
-      ? await client.from('categories').update({ is_user_created: true }).eq('id', existing.id)
-      : await client.from('categories').insert({ owner_id: userId, name, slug: `category-${crypto.randomUUID()}`, is_user_created: true })
+    const { data: inserted, error } = existing
+      ? await client.from('categories').update({ is_user_created: true }).eq('id', existing.id).then((result) => ({ ...result, data: null }))
+      : await client.from('categories').insert({ owner_id: userId, name, slug: `category-${crypto.randomUUID()}`, is_user_created: true }).select('id, name').single()
     if (error) throw new Error(/is_user_created/.test(error.message) ? 'Ejecuta la migración de categorías explícitas antes de agregar una categoría.' : error.message)
     await refresh({ silent: true })
+    // Se devuelve la categoría para elegirla sin esperar a que la lista se recargue.
+    return existing ? { id: existing.id, name: existing.name } : inserted
   }, [state.data.categories, userId, refresh])
 
   const saveCategoryPrices = useCallback(async (rules) => {

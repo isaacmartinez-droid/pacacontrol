@@ -132,32 +132,24 @@ function ProductForm({ product, categories, onDone, saveProduct, archiveProduct,
   const { createCategory } = useBusinessSetup()
   const [form, setForm] = useState(() => formFromProduct(product))
   const [newCategory, setNewCategory] = useState(null)
-  const [pendingCategory, setPendingCategory] = useState('')
+  const [addedCategories, setAddedCategories] = useState([])
   const [isAddingCategory, setIsAddingCategory] = useState(false)
-
-  // Cuando la categoría nueva ya aparece en la lista, se elige sola.
-  useEffect(() => {
-    if (!pendingCategory) return
-    const created = categories.find((category) => sameName(category.name, pendingCategory))
-    if (created) {
-      setForm((current) => ({ ...current, categoryId: created.id }))
-      setPendingCategory('')
-      setNewCategory(null)
-    }
-  }, [categories, pendingCategory])
+  // La categoría recién creada se muestra aunque la lista aún no se haya recargado.
+  const categoryOptions = useMemo(() => [...categories, ...addedCategories.filter((added) => !categories.some((category) => category.id === added.id))], [categories, addedCategories])
 
   async function addCategory() {
     const name = (newCategory ?? '').trim().replace(/\s+/g, ' ')
     if (!name || name.length > 80) return setMessage('Escribe el nombre de la categoría (máximo 80 caracteres).')
-    const existing = categories.find((category) => sameName(category.name, name))
+    const existing = categoryOptions.find((category) => sameName(category.name, name))
     if (existing) { setForm((current) => ({ ...current, categoryId: existing.id })); setNewCategory(null); return }
     setIsAddingCategory(true)
     setMessage('')
     try {
       const created = await createCategory(name)
-      // La API devuelve la categoría creada; sin API se elige al refrescar la lista.
-      if (created?.id) { setForm((current) => ({ ...current, categoryId: created.id })); setNewCategory(null) }
-      else setPendingCategory(name)
+      if (!created?.id) throw new Error('No pudimos confirmar la categoría. Revisa la lista e intenta de nuevo.')
+      setAddedCategories((current) => [...current, { id: created.id, name: created.name || name }])
+      setForm((current) => ({ ...current, categoryId: created.id }))
+      setNewCategory(null)
     } catch (error) {
       setMessage(friendlyErrorMessage(error, 'No fue posible crear la categoría.'))
     } finally {
@@ -197,6 +189,7 @@ function ProductForm({ product, categories, onDone, saveProduct, archiveProduct,
     const name = clean(form.name)
     const salePrice = Number(form.salePrice)
     if (!name || name.length > 80) return setMessage('Escribe el nombre del producto (máximo 80 caracteres).')
+    if (newCategory !== null) return setMessage('Toca "Agregar" para crear la categoría, o elige una de la lista.')
     if (!form.categoryId) return setMessage('Elige una categoría.')
     if (!(salePrice > 0)) return setMessage('Escribe un precio de venta mayor que cero.')
     if (form.attributes.some((attribute) => attribute.key === 'custom' && !clean(attribute.label))) return setMessage('Escribe el nombre de la característica personalizada.')
@@ -255,7 +248,7 @@ function ProductForm({ product, categories, onDone, saveProduct, archiveProduct,
                   update('categoryId', event.target.value)
                 }} className={`auth-input ${form.categoryId || newCategory !== null ? '' : 'text-cs-muted'}`}>
                   <option value="" disabled>Elige…</option>
-                  {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+                  {categoryOptions.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
                   <option value={NEW_CATEGORY}>+ Nueva categoría…</option>
                 </select>
               </Field>
@@ -264,8 +257,8 @@ function ProductForm({ product, categories, onDone, saveProduct, archiveProduct,
                   <div className="min-w-0 flex-1"><Field label="Nombre de la nueva categoría">
                     <input autoFocus maxLength="80" value={newCategory} onChange={(event) => setNewCategory(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addCategory() } }} placeholder="Ej. Maquillaje" className="auth-input" />
                   </Field></div>
-                  <button type="button" onClick={addCategory} disabled={isAddingCategory || Boolean(pendingCategory)} className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-cs-accent px-4 text-[15px] font-bold text-white hover:bg-cs-accent-hover disabled:opacity-60">
-                    {isAddingCategory || pendingCategory ? <LoaderCircle aria-hidden="true" className="animate-spin" size={17} /> : <Plus aria-hidden="true" size={17} />}Agregar
+                  <button type="button" onClick={addCategory} disabled={isAddingCategory} className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-cs-accent px-4 text-[15px] font-bold text-white hover:bg-cs-accent-hover disabled:opacity-60">
+                    {isAddingCategory ? <LoaderCircle aria-hidden="true" className="animate-spin" size={17} /> : <Plus aria-hidden="true" size={17} />}Agregar
                   </button>
                 </div>
               )}

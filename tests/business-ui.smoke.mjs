@@ -165,7 +165,12 @@ try {
       for (const rule of body.p_rules) Object.assign(rule.category_id === 'category-1' ? categoryPrices : extraCategories.find((category) => category.category_id === rule.category_id), rule)
     }
     else if (table === 'categories') {
-      if (method === 'POST') extraCategories.push({ category_id: extraCategories.some((item) => item.category_id === 'added-category') ? 'added-category-' + extraCategories.length : 'added-category', ...body })
+      if (method === 'POST') {
+        const added = { category_id: extraCategories.some((item) => item.category_id === 'added-category') ? 'added-category-' + extraCategories.length : 'added-category', ...body }
+        extraCategories.push(added)
+        // insert(...).select().single() pide un objeto, no la lista.
+        if ((request.headers().accept || '').includes('vnd.pgrst.object')) return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: added.category_id, name: added.name }) })
+      }
       if (method === 'PATCH') Object.assign(extraCategories.find((item) => 'eq.' + item.category_id === url.searchParams.get('id')), body)
       result = extraCategories
     }
@@ -674,7 +679,7 @@ try {
   await page.getByRole('button', { name: 'Registrar cliente', exact: true }).click()
   await page.getByText('¿Es la misma persona?', { exact: true }).waitFor()
   await page.getByRole('link', { name: /Clienta de prueba/ }).waitFor()
-  await page.getByRole('button', { name: 'Registrar de todos modos', exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Registrar igual', exact: true }).waitFor()
   await page.getByLabel(/^Nombre/).first().fill('Persona distinta')
   assert.equal(await page.getByText('¿Es la misma persona?', { exact: true }).count(), 0, 'al cambiar el nombre el aviso desaparece')
   console.log('OK: Nuevo cliente avisa si ya existe alguien con ese nombre, sin bloquear.')
@@ -687,6 +692,19 @@ try {
   await page.getByRole('button', { name: 'Pagó todo', exact: true }).click()
   await page.getByText('Ya se lo llevó', { exact: false }).first().waitFor()
   console.log('OK: venta fiada en tienda no intenta marcarse entregada; pagada completa sí ofrece "Ya se lo llevó".')
+
+  // Venta de otro día: la fecha se abre a pedido, no admite el futuro y avisa el día elegido.
+  await page.getByRole('button', { name: '¿Fue otro día? Cambiar fecha', exact: true }).click()
+  const saleDate = page.getByLabel('Fecha de la venta')
+  assert.equal(await saleDate.inputValue(), today)
+  assert.equal(await saleDate.getAttribute('max'), today)
+  const yesterday = new Date(Date.parse(today + 'T12:00:00Z') - 86400e3).toISOString().slice(0, 10)
+  await saleDate.fill(yesterday)
+  await page.getByText(/Se anotará como venta del/).waitFor()
+  await page.getByRole('button', { name: 'Fue hoy', exact: true }).click()
+  await page.getByRole('button', { name: '¿Fue otro día? Cambiar fecha', exact: true }).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
+  console.log('OK: la venta puede anotarse con una fecha pasada, con tope en hoy.')
 
   Object.assign(businessProfile, {
     business_name: '', activity_description: null, template_key: null, template_version: null,

@@ -8,10 +8,16 @@ export function normalizeCustomerName(value) {
     .toLocaleLowerCase('es').replace(/\s+/g, ' ').trim()
 }
 
-// Compara los últimos 8 dígitos: "+505 8888-1234" y "88881234" son el mismo.
+// Número de Nicaragua de 8 dígitos, con o sin 505 delante: "+505 8888-1234" y
+// "88881234" son el mismo. Mientras se escribe (incompleto) no hay clave, para
+// no avisar por error con otra persona.
 export function phoneKey(value) {
-  const digits = String(value ?? '').replace(/\D/g, '')
-  return digits.length >= 7 ? digits.slice(-8) : ''
+  const raw = String(value ?? '').trim()
+  const digits = raw.replace(/\D/g, '')
+  if (digits.length === 11 && digits.startsWith('505')) return digits.slice(3)
+  // Con "+" se está escribiendo el código de país: solo vale el número completo.
+  if (raw.startsWith('+')) return ''
+  return digits.length === 8 ? digits : ''
 }
 
 export function findCustomerMatches(customers, { name, phone }, limit = 3) {
