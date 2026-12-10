@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Archive, ChevronDown, ChevronRight, FileUp, LoaderCircle, Plus, RotateCcw, Search, Shapes } from 'lucide-react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
@@ -8,6 +8,7 @@ import BarcodeScanButton from '../components/common/BarcodeScanner'
 import ProductImport from '../components/products/ProductImport'
 import { Card, Field, MoneyField } from '../components/sales/SaleFormParts'
 import { usePacaData } from '../context/PacaDataContext'
+import { useBusinessSetup } from '../hooks/useBusinessSetup'
 import { formatCurrency } from '../utils/currency'
 import { friendlyErrorMessage } from '../utils/errorMessages'
 import { buildVariantCombinations, MAX_PRODUCT_VARIANTS, parseVariantValues, productAttributeLabel, productAttributeOptions, variantKey, variantLabel } from '../utils/productVariants'
@@ -124,8 +125,45 @@ export default function ProductsPage() {
   )
 }
 
+const NEW_CATEGORY = '__new__'
+const sameName = (a, b) => a.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es') === b.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es')
+
 function ProductForm({ product, categories, onDone, saveProduct, archiveProduct, returnTo }) {
+  const { createCategory } = useBusinessSetup()
   const [form, setForm] = useState(() => formFromProduct(product))
+  const [newCategory, setNewCategory] = useState(null)
+  const [pendingCategory, setPendingCategory] = useState('')
+  const [isAddingCategory, setIsAddingCategory] = useState(false)
+
+  // Cuando la categoría nueva ya aparece en la lista, se elige sola.
+  useEffect(() => {
+    if (!pendingCategory) return
+    const created = categories.find((category) => sameName(category.name, pendingCategory))
+    if (created) {
+      setForm((current) => ({ ...current, categoryId: created.id }))
+      setPendingCategory('')
+      setNewCategory(null)
+    }
+  }, [categories, pendingCategory])
+
+  async function addCategory() {
+    const name = (newCategory ?? '').trim().replace(/\s+/g, ' ')
+    if (!name || name.length > 80) return setMessage('Escribe el nombre de la categoría (máximo 80 caracteres).')
+    const existing = categories.find((category) => sameName(category.name, name))
+    if (existing) { setForm((current) => ({ ...current, categoryId: existing.id })); setNewCategory(null); return }
+    setIsAddingCategory(true)
+    setMessage('')
+    try {
+      const created = await createCategory(name)
+      // La API devuelve la categoría creada; sin API se elige al refrescar la lista.
+      if (created?.id) { setForm((current) => ({ ...current, categoryId: created.id })); setNewCategory(null) }
+      else setPendingCategory(name)
+    } catch (error) {
+      setMessage(friendlyErrorMessage(error, 'No fue posible crear la categoría.'))
+    } finally {
+      setIsAddingCategory(false)
+    }
+  }
   const [message, setMessage] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const lockedAttributes = Boolean(product)
@@ -211,11 +249,26 @@ function ProductForm({ product, categories, onDone, saveProduct, archiveProduct,
               <Field label="Nombre"><input maxLength="80" value={form.name} onChange={(event) => update('name', event.target.value)} placeholder="Ej. Base líquida" className="auth-input" /></Field>
               <Field label="Marca (opcional)"><input maxLength="60" value={form.brand} onChange={(event) => update('brand', event.target.value)} className="auth-input" /></Field>
               <Field label="Categoría">
-                <select value={form.categoryId} onChange={(event) => update('categoryId', event.target.value)} className={`auth-input ${form.categoryId ? '' : 'text-cs-muted'}`}>
+                <select value={newCategory !== null ? NEW_CATEGORY : form.categoryId} onChange={(event) => {
+                  if (event.target.value === NEW_CATEGORY) { setNewCategory(''); setMessage(''); return }
+                  setNewCategory(null)
+                  update('categoryId', event.target.value)
+                }} className={`auth-input ${form.categoryId || newCategory !== null ? '' : 'text-cs-muted'}`}>
                   <option value="" disabled>Elige…</option>
                   {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+                  <option value={NEW_CATEGORY}>+ Nueva categoría…</option>
                 </select>
               </Field>
+              {newCategory !== null && (
+                <div className="flex items-end gap-2 sm:col-span-2">
+                  <div className="min-w-0 flex-1"><Field label="Nombre de la nueva categoría">
+                    <input autoFocus maxLength="80" value={newCategory} onChange={(event) => setNewCategory(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addCategory() } }} placeholder="Ej. Maquillaje" className="auth-input" />
+                  </Field></div>
+                  <button type="button" onClick={addCategory} disabled={isAddingCategory || Boolean(pendingCategory)} className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-cs-accent px-4 text-[15px] font-bold text-white hover:bg-cs-accent-hover disabled:opacity-60">
+                    {isAddingCategory || pendingCategory ? <LoaderCircle aria-hidden="true" className="animate-spin" size={17} /> : <Plus aria-hidden="true" size={17} />}Agregar
+                  </button>
+                </div>
+              )}
               <MoneyField label="Precio de venta" required value={form.salePrice} onChange={(value) => update('salePrice', value)} />
             </div>
           </Card>

@@ -23,6 +23,7 @@ import { useFieldError } from '../hooks/useFieldError'
 import { useFormDraft, useSavedDraft } from '../hooks/useFormDraft'
 import { useSaleActions } from '../hooks/useSaleActions'
 import { useSaleForm } from '../hooks/useSaleForm'
+import { useCustomerMatches } from '../hooks/useCustomers'
 import { isSaleDraft, saleHasContent } from '../lib/formDrafts'
 
 const paymentStatuses = [
@@ -150,6 +151,7 @@ function NewSalePage() {
   const balance = Math.max(0, total - firstPayment)
   const estimatedProfit = total - merchandiseCost - deliveryCost
   const hasPriceWarning = calculatedItems.some((item) => item.priceLines.some((line) => line.unitPrice > 0 && line.unitPrice < (item.inventory?.recommendedUnitPrice ?? 0)))
+  const customerMatches = useCustomerMatches(form.customerId === 'new' ? { name: form.newCustomerName, phone: form.newCustomerPhone } : { name: '', phone: '' })
   const selectedCustomer = source.customers ? source.customers.find((customer) => customer.id === form.customerId) : form.customerName && { name: form.customerName }
   const customerName = form.customerId === 'new' ? form.newCustomerName.trim() || 'Cliente nuevo' : selectedCustomer?.name || 'Venta de mostrador'
 
@@ -306,13 +308,15 @@ function NewSalePage() {
       window.scrollTo(0, 0)
       // Venta en tienda que el cliente ya se llevó: queda entregada, no "Por preparar".
       let deliveryNotice = ''
-      if (!hasDelivery && form.handedOver && createdSale?.id) {
+      // Solo una venta pagada completa puede quedar entregada (regla de la base).
+      const canHandOver = !hasDelivery && form.handedOver && form.paymentStatus === 'paid'
+      if (canHandOver && createdSale?.id) {
         try { await setDeliveryStatus(createdSale, 'delivered') }
         catch { deliveryNotice = 'La venta se guardó, pero no pudimos marcarla como entregada. Hazlo desde Pedidos.' }
       }
       setCompletedSale({
         deliveryNotice,
-        handedOver: !hasDelivery && form.handedOver && !deliveryNotice,
+        handedOver: canHandOver && !deliveryNotice,
         customerName, fulfillmentMethod: form.fulfillmentMethod, items: calculatedItems,
         quantity, total, firstPayment, balance,
         paymentMethod: paymentMethods.find((method) => method.id === form.paymentMethod)?.label,
@@ -401,6 +405,18 @@ function NewSalePage() {
                 )}
                 <FieldError>{textFor('customerId')}</FieldError>
                 {form.customerId === 'new' && <div className="mt-3 grid gap-3 sm:grid-cols-2"><Field label="Nombre completo" error={textFor('newCustomer.name')}><input {...fieldProps('newCustomer.name')} value={form.newCustomerName} onChange={(event) => update('newCustomerName', event.target.value)} className="auth-input" /></Field><Field label="Teléfono" error={textFor('newCustomer.phone')}><input {...fieldProps('newCustomer.phone')} type="tel" value={form.newCustomerPhone} onChange={(event) => update('newCustomerPhone', event.target.value)} className="auth-input" /></Field></div>}
+                {form.customerId === 'new' && customerMatches.length > 0 && (
+                  <div role="status" className="mt-3 rounded-2xl bg-amber-50 p-3 text-[13px] leading-5 text-amber-950 ring-1 ring-amber-200">
+                    <p className="font-bold">Ya tienes a alguien así. ¿Es la misma persona?</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {customerMatches.map((customer) => (
+                        <button key={customer.id} type="button" onClick={() => { setForm((current) => ({ ...current, customerId: customer.id, customerName: customer.name, newCustomerName: '', newCustomerPhone: '' })); clearError() }} className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-xl bg-white px-3 text-[14px] font-bold text-cs-ink ring-1 ring-amber-200 hover:bg-amber-100">
+                          <span className="truncate">Usar a {customer.name}</span>{customer.phone && <span className="shrink-0 font-medium text-cs-muted">· {customer.phone}</span>}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </Card>
 
               <Card title="¿Cómo pagó?">
@@ -417,11 +433,14 @@ function NewSalePage() {
 
               <Card title="Entrega">
                 <Segmented label="Forma de entrega" options={[{ id: 'pickup', label: 'Retira en tienda', icon: Store }, { id: 'delivery', label: 'Envío', icon: Truck }]} value={form.fulfillmentMethod} onChange={(value) => update('fulfillmentMethod', value)} />
-                {!hasDelivery && (
+                {!hasDelivery && form.paymentStatus === 'paid' && (
                   <label className="mt-4 flex min-h-12 items-center gap-3 rounded-2xl bg-cs-sunken px-4 text-[15px] font-semibold">
                     <input type="checkbox" checked={form.handedOver} onChange={(event) => update('handedOver', event.target.checked)} className="size-5 shrink-0 accent-cs-accent" />
                     <span>Ya se lo llevó <span className="block text-[13px] font-medium text-cs-muted">Desmárcalo si lo apartó y lo retira después.</span></span>
                   </label>
+                )}
+                {!hasDelivery && form.paymentStatus !== 'paid' && (
+                  <p className="mt-4 rounded-2xl bg-cs-sunken px-4 py-3 text-[13px] font-medium leading-5 text-cs-muted">Como queda debiendo, el pedido queda en Pedidos y lo marcas entregado cuando termine de pagar.</p>
                 )}
                 {hasDelivery && <div className="mt-4 grid gap-3 sm:grid-cols-2"><MoneyField inputProps={fieldProps('deliveryCost')} error={textFor('deliveryCost')} label="Costo real del delivery" min="1" value={form.deliveryCost} onChange={(value) => update('deliveryCost', value)} required /><MoneyField label="Cobro de delivery al cliente" value={form.deliveryCharge} onChange={(value) => update('deliveryCharge', value)} /></div>}
               </Card>

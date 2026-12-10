@@ -4,6 +4,7 @@ import { isApiConfigured } from '../lib/api'
 import { customerBody, fetchCustomer, fetchCustomers, fetchMore, fetchSales, PAGE_SIZE } from '../lib/apiResources'
 import { useApiQuery } from './useApiQuery'
 import { useApiWrite } from './useApiWrite'
+import { findCustomerMatches } from '../utils/customerMatches'
 
 const loadPage = (fetcher) => (api, filters, current) => fetcher(api, { ...filters, count: Math.max(PAGE_SIZE, current?.items.length ?? 0) })
 const loadCustomers = loadPage(fetchCustomers)
@@ -62,6 +63,21 @@ export function useCustomerSearch(text) {
   const query = useApiQuery('customerSearch', { q }, (api, params) => fetchCustomers(api, { ...params, count: 8 }), { enabled: Boolean(q), keepPrevious: true })
   return { customers: q && text.trim() ? query.data?.items ?? [] : [], isSearching: Boolean(text.trim()) && (q !== text.trim() || query.isFetching), error: query.error }
 }
+
+// ---- Posibles repetidos al crear un cliente ----
+
+function useContextCustomerMatches({ name, phone }) {
+  const { data } = usePacaData()
+  return useMemo(() => findCustomerMatches(data.customers, { name, phone }), [data.customers, name, phone])
+}
+
+function useApiCustomerMatches({ name, phone }) {
+  const byName = useCustomerSearch(name ?? '')
+  const byPhone = useCustomerSearch(String(phone ?? '').replace(/\D/g, '').slice(-8))
+  return useMemo(() => findCustomerMatches([...byPhone.customers, ...byName.customers], { name, phone }), [byName.customers, byPhone.customers, name, phone])
+}
+
+export const useCustomerMatches = isApiConfigured ? useApiCustomerMatches : useContextCustomerMatches
 
 // ---- Un cliente ----
 

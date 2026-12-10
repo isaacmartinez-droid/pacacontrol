@@ -165,7 +165,7 @@ try {
       for (const rule of body.p_rules) Object.assign(rule.category_id === 'category-1' ? categoryPrices : extraCategories.find((category) => category.category_id === rule.category_id), rule)
     }
     else if (table === 'categories') {
-      if (method === 'POST') extraCategories.push({ category_id: 'added-category', ...body })
+      if (method === 'POST') extraCategories.push({ category_id: extraCategories.some((item) => item.category_id === 'added-category') ? 'added-category-' + extraCategories.length : 'added-category', ...body })
       if (method === 'PATCH') Object.assign(extraCategories.find((item) => 'eq.' + item.category_id === url.searchParams.get('id')), body)
       result = extraCategories
     }
@@ -668,6 +668,26 @@ try {
   assert.deepEqual(errors, [])
   console.log('OK: Pagar mensualidad muestra monto, datos para transferir y el rechazo anterior, valida y envía el aviso una sola vez.')
 
+  // Cliente repetido: avisa una vez con la ficha existente; el segundo toque registra igual.
+  await page.goto(origin + '/clientes/nuevo')
+  await page.getByLabel(/^Nombre/).first().fill('  CLIENTA de prueba ')
+  await page.getByRole('button', { name: 'Registrar cliente', exact: true }).click()
+  await page.getByText('¿Es la misma persona?', { exact: true }).waitFor()
+  await page.getByRole('link', { name: /Clienta de prueba/ }).waitFor()
+  await page.getByRole('button', { name: 'Registrar de todos modos', exact: true }).waitFor()
+  await page.getByLabel(/^Nombre/).first().fill('Persona distinta')
+  assert.equal(await page.getByText('¿Es la misma persona?', { exact: true }).count(), 0, 'al cambiar el nombre el aviso desaparece')
+  console.log('OK: Nuevo cliente avisa si ya existe alguien con ese nombre, sin bloquear.')
+
+  // Venta que queda debiendo en tienda: no ofrece "Ya se lo llevó" (no se puede entregar sin pagar todo).
+  await page.goto(origin + '/ventas/nueva')
+  await page.getByRole('button', { name: 'Quedó debiendo', exact: true }).click()
+  assert.equal(await page.getByText('Ya se lo llevó', { exact: false }).count(), 0)
+  await page.getByText(/lo marcas entregado cuando termine de pagar/).waitFor()
+  await page.getByRole('button', { name: 'Pagó todo', exact: true }).click()
+  await page.getByText('Ya se lo llevó', { exact: false }).first().waitFor()
+  console.log('OK: venta fiada en tienda no intenta marcarse entregada; pagada completa sí ofrece "Ya se lo llevó".')
+
   Object.assign(businessProfile, {
     business_name: '', activity_description: null, template_key: null, template_version: null,
     inventory_mode: null, tracks_variants: false, sales_mode: null,
@@ -804,6 +824,14 @@ try {
   await page.getByRole('button', { name: /^Nuevo/ }).click()
   await page.waitForURL('**/productos/nuevo')
   await page.getByLabel('Nombre', { exact: true }).fill('Tenis deportivo')
+  // Categoría nueva sin salir del formulario: queda elegida sola.
+  await page.getByRole('combobox', { name: /^Categoría/ }).selectOption('__new__')
+  await page.getByLabel('Nombre de la nueva categoría').fill('Calzado deportivo')
+  await page.getByRole('button', { name: 'Agregar', exact: true }).click()
+  const categorySelect = page.getByRole('combobox', { name: /^Categoría/ })
+  for (let i = 0; i < 50 && await categorySelect.evaluate((el) => el.selectedOptions[0]?.textContent) !== 'Calzado deportivo'; i++) await page.waitForTimeout(100)
+  assert.equal(await categorySelect.evaluate((el) => el.selectedOptions[0]?.textContent), 'Calzado deportivo')
+  assert.ok(extraCategories.some((category) => category.name === 'Calzado deportivo'), 'se creó la categoría')
   await page.getByRole('combobox', { name: /^Categoría/ }).selectOption('category-1')
   await page.getByLabel('Precio de venta').fill('900')
   await page.getByRole('button', { name: 'Talla', exact: true }).click()

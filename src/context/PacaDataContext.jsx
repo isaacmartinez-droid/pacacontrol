@@ -23,6 +23,13 @@ const asNumber = (value) => Number(value) || 0
 const deliveryStatuses = ['to_prepare', 'ready', 'on_the_way', 'delivered']
 const paymentStatuses = ['pending', 'partial', 'paid']
 
+// Solo "la tabla no existe" (base sin migrar) cuenta como lista vacía.
+export function ignoreMissingTable(result) {
+  const code = result?.error?.code
+  if (code === '42P01' || code === 'PGRST205') return { data: [], error: null }
+  return result
+}
+
 async function loadAllRows(query) {
   const data = []
   for (let offset = 0; ; offset += 500) {
@@ -256,10 +263,11 @@ function AccountPacaDataProvider({ userId, children }) {
         supabase.from('business_profiles').select('*').maybeSingle(),
         loadAllRows(() => supabase.from('business_templates').select('*').eq('is_active', true).order('name').order('version', { ascending: false })),
         // Productos y variantes: si la base aún no tiene el modo por producto, la app sigue sin ellos.
-        loadAllRows(() => supabase.from('products').select('*').order('name').order('id')).then((result) => result.error ? { data: [], error: null } : result),
-        loadAllRows(() => supabase.from('product_variants').select('*').order('product_id').order('sort_order').order('id')).then((result) => result.error ? { data: [], error: null } : result),
+        // Cualquier otro error (red, tiempo agotado) se muestra: una lista vacía haría creer que se perdió el catálogo.
+        loadAllRows(() => supabase.from('products').select('*').order('name').order('id')).then(ignoreMissingTable),
+        loadAllRows(() => supabase.from('product_variants').select('*').order('product_id').order('sort_order').order('id')).then(ignoreMissingTable),
       ])
-      const failed = [categories, bales, sales, customers, expenses, damagedProducts, allocations, dailySummaries, baleInventory, businessSettings, monthlyExpenses, baleOtherExpenses, businessProfile, businessTemplates].find((result) => result.error)
+      const failed = [categories, bales, sales, customers, expenses, damagedProducts, allocations, dailySummaries, baleInventory, businessSettings, monthlyExpenses, baleOtherExpenses, businessProfile, businessTemplates, products, productVariants].find((result) => result.error)
       if (failed) throw failed.error
       if (requestId !== latestRequest.current) return
 

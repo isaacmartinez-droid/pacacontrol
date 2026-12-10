@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { CircleCheck, LoaderCircle, UserPlus } from 'lucide-react'
+import { CircleAlert, CircleCheck, LoaderCircle, UserPlus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
 import CustomerFormFields from '../components/customers/CustomerFormFields'
 import { Card, StickySubmit } from '../components/sales/SaleFormParts'
-import { useSaveCustomer } from '../hooks/useCustomers'
+import { useCustomerMatches, useSaveCustomer } from '../hooks/useCustomers'
 import { useFieldError } from '../hooks/useFieldError'
 import { friendlyErrorMessage } from '../utils/errorMessages'
 
@@ -14,9 +14,15 @@ function NewCustomerPage() {
   const [createdCustomer, setCreatedCustomer] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
   const formError = useFieldError({ paused: isSaving })
+  const matches = useCustomerMatches({ name: form.name, phone: form.phone })
+  // Si ya existe alguien igual, se avisa una vez; el segundo toque registra igual.
+  const [warnedFor, setWarnedFor] = useState(null)
+  const matchKey = matches.map((customer) => customer.id).join(',')
+  const showDuplicateWarning = warnedFor !== null && warnedFor === matchKey && matches.length > 0
 
   function updateForm(field, value) {
     setForm((current) => ({ ...current, [field]: value }))
+    setWarnedFor(null)
     formError.clear()
   }
 
@@ -26,6 +32,11 @@ function NewCustomerPage() {
 
     if (!name) {
       formError.fail('Escribe el nombre del cliente.', 'name')
+      return
+    }
+
+    if (matches.length && warnedFor !== matchKey) {
+      setWarnedFor(matchKey)
       return
     }
 
@@ -44,6 +55,7 @@ function NewCustomerPage() {
 
   function registerAnotherCustomer() {
     setCreatedCustomer(null)
+    setWarnedFor(null)
     setForm({ name: '', phone: '', isPriority: false })
   }
 
@@ -58,16 +70,37 @@ function NewCustomerPage() {
             <Card title="¿Quién es?">
               <CustomerFormFields form={form} onChange={updateForm} fieldProps={formError.fieldProps} />
             </Card>
+            {showDuplicateWarning && <DuplicateWarning matches={matches} />}
             {formError.message && <p role="alert" className="rounded-2xl bg-cs-danger-soft p-3 text-sm font-semibold text-cs-danger">{formError.message}</p>}
             <StickySubmit totalLabel="Cliente" total={form.name.trim() ? <span className="line-clamp-2 max-w-[11rem] break-words text-[15px] leading-5">{form.name.trim()}</span> : '—'}>
               <button type="submit" disabled={isSaving} className="auth-primary ml-auto inline-flex min-h-[3.25rem] flex-1 items-center whitespace-nowrap justify-center gap-2 rounded-2xl bg-cs-accent px-5 text-[15px] font-extrabold text-white hover:bg-cs-accent-hover disabled:opacity-60 lg:w-full">
-                {isSaving ? <LoaderCircle aria-hidden="true" className="animate-spin" size={18} /> : <UserPlus aria-hidden="true" size={18} />}{isSaving ? 'Guardando…' : 'Registrar cliente'}
+                {isSaving ? <LoaderCircle aria-hidden="true" className="animate-spin" size={18} /> : <UserPlus aria-hidden="true" size={18} />}{isSaving ? 'Guardando…' : showDuplicateWarning ? 'Registrar de todos modos' : 'Registrar cliente'}
               </button>
             </StickySubmit>
           </form>
         )}
       </div>
     </div>
+  )
+}
+
+function DuplicateWarning({ matches }) {
+  return (
+    <section role="alert" className="rounded-2xl bg-amber-50 p-4 text-amber-950 ring-1 ring-amber-200">
+      <p className="flex gap-2 text-[15px] font-bold"><CircleAlert aria-hidden="true" className="mt-0.5 shrink-0" size={18} />¿Es la misma persona?</p>
+      <p className="mt-1 text-[13px] leading-5">Ya tienes {matches.length === 1 ? 'un cliente' : 'clientes'} con ese {matches.some((customer) => customer.reason === 'phone') ? 'teléfono o nombre' : 'nombre'}. Si es la misma, usa su ficha para que su deuda no quede repartida.</p>
+      <ul className="mt-3 space-y-2">
+        {matches.map((customer) => (
+          <li key={customer.id}>
+            <Link to={`/clientes/${customer.id}`} className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-white px-3 text-[15px] font-bold text-cs-ink ring-1 ring-amber-200 hover:bg-amber-100">
+              <span className="min-w-0 truncate">{customer.name}</span>
+              <span className="shrink-0 text-[13px] font-medium text-cs-muted">{customer.phone || 'Ver ficha'}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-[13px] leading-5">Si es otra persona, toca <strong>Registrar de todos modos</strong>.</p>
+    </section>
   )
 }
 
