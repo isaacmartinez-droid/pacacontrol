@@ -2,6 +2,7 @@ import { CalendarClock, CheckCircle2, CircleDollarSign, CreditCard, FlaskConical
 import { useEffect, useMemo, useState } from 'react'
 import { formatAdminDate, EmptyPanel, ErrorPanel, LoadingPanel, MetricCard, PageHeading } from '../components/AdminUi'
 import { useAdminData } from '../AdminDataContext'
+import { PaymentReportsPanel, PaymentSettingsPanel } from '../components/PaymentReportsPanel'
 
 const planLabels = { standard_monthly: 'Mensualidad', founder_monthly: 'Fundador', demo: 'Demo' }
 const statusLabels = { trial: 'Prueba', active: 'Activa', grace: 'En gracia', suspended: 'Suspendida', closed: 'Cerrada' }
@@ -12,7 +13,7 @@ function money(cents, currency = 'NIO') {
 }
 
 function AdminBillingPage() {
-  const { commercialAccounts, commercialError, isLoading, error, reload, listBillingEntries, confirmPayment, applyCredit, extendPeriod } = useAdminData()
+  const { commercialAccounts, commercialError, isLoading, error, reload, listBillingEntries, confirmPayment, applyCredit, extendPeriod, paymentReports, paymentSettings, paymentsError, approvePaymentReport, rejectPaymentReport, savePaymentSettings } = useAdminData()
   const [selected, setSelected] = useState(null)
   const now = Date.now()
   const summary = useMemo(() => commercialAccounts.reduce((total, account) => {
@@ -29,6 +30,7 @@ function AdminBillingPage() {
       <PageHeading eyebrow="Operación comercial" title="Cobros y finanzas" description="Las fechas, pagos, créditos y extensiones se registran en un libro inmutable. No se almacenan datos sensibles de pago." />
       {error && <ErrorPanel message={error} onRetry={reload} />}
       {commercialError && <ErrorPanel message={`Falta preparar Cobros: ${commercialError}`} onRetry={reload} />}
+      {paymentsError && <ErrorPanel message={`Falta preparar los avisos de pago: ${paymentsError}`} onRetry={reload} />}
       {isLoading && commercialAccounts.length === 0 ? <LoadingPanel /> : (
         <>
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -38,6 +40,8 @@ function AdminBillingPage() {
             <MetricCard label="Suspendidas" value={summary.suspended} detail="No pueden realizar nuevas operaciones" icon={CircleDollarSign} tone="red" />
           </section>
 
+          {!paymentsError && <PaymentReportsPanel reports={paymentReports} onApprove={approvePaymentReport} onReject={rejectPaymentReport} />}
+
           <section className="rounded-2xl bg-white shadow-soft ring-1 ring-slate-100">
             <div className="border-b border-slate-100 p-5"><h2 className="text-lg font-extrabold text-slate-950">Cuentas comerciales</h2><p className="mt-1 text-sm font-medium text-slate-500">Selecciona una cuenta para registrar una operación o consultar su libro.</p></div>
             {ordered.length ? <div className="divide-y divide-slate-100">{ordered.map((account) => {
@@ -46,6 +50,8 @@ function AdminBillingPage() {
               return <button key={account.ownerId} type="button" onClick={() => setSelected(account)} className="grid w-full gap-2 p-4 text-left hover:bg-slate-50 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:px-5"><div><p className="font-extrabold text-slate-950">{account.displayName}</p><p className="mt-1 text-xs font-semibold text-slate-500">{planLabels[account.planCode] || account.planCode} · {money(account.monthlyAmountCents, account.currencyCode)}</p></div><span className={`w-fit rounded-full px-2.5 py-1 text-xs font-extrabold ${overdue ? 'bg-red-50 text-red-800' : account.billingStatus === 'grace' ? 'bg-amber-50 text-amber-800' : 'bg-brand-50 text-brand-800'}`}>{statusLabels[account.billingStatus] || account.billingStatus}</span><p className="text-sm font-bold text-slate-700 sm:min-w-44 sm:text-right">{due ? formatAdminDate(due) : 'Sin vencimiento'}</p></button>
             })}</div> : <div className="p-5"><EmptyPanel title="Sin cuentas comerciales" description="Las nuevas cuentas aparecerán aquí cuando completen su activación." /></div>}
           </section>
+
+          {!paymentsError && <PaymentSettingsPanel settings={paymentSettings} onSave={savePaymentSettings} />}
         </>
       )}
       {selected && <BillingDialog account={selected} onClose={() => setSelected(null)} listEntries={listBillingEntries} confirmPayment={confirmPayment} applyCredit={applyCredit} extendPeriod={extendPeriod} />}

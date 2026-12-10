@@ -28,6 +28,13 @@ const history = []
 const cashCounts = []
 const baleOtherExpenseItems = []
 let importBody = null
+let paymentReportBody = null
+const paymentStatus = {
+  plan_code: 'standard_monthly', amount_cents: 75000, currency_code: 'NIO', billing_status: 'grace', access_status: 'active',
+  due_at: '2026-12-01T18:00:00Z', grace_ends_at: '2099-12-04T18:00:00Z', can_report: true, blocked_reason: null,
+  bank: { bank_name: 'Banco de prueba', account_holder: 'Titular de prueba', account_number: '0000-1111-2222', account_currency: 'NIO', instructions: 'Pon el nombre de tu negocio en la descripción.' },
+  last_report: { id: 'r-old', status: 'rejected', bank_reference: 'VIEJA1', paid_on: '2026-11-30', amount_cents: 75000, review_note: 'No aparece en el banco', created_at: '2026-11-30T18:00:00Z' },
+}
 const productRows = []
 const variantRows = []
 let productPurchaseBody
@@ -103,6 +110,12 @@ try {
     if (table === 'activate-account') result = body?.action === 'preview' ? { invitation: { business_name: null, owner_name: 'Ana Pérez', username: 'ana.perez', legal_terms_version: LEGAL_TERMS_VERSION, privacy_version: PRIVACY_VERSION } } : { activated: true, username: 'ana.perez', ownerName: 'Ana Pérez' }
     else if (table === 'profiles') result = [{ id: owner, display_name: 'Isaac', account_role: accountRole, access_status: 'active', service_plan: accountRole === 'admin' ? 'internal' : 'trial', legal_terms_version: LEGAL_TERMS_VERSION, privacy_version: PRIVACY_VERSION, terms_accepted_at: soldAt, privacy_accepted_at: soldAt }]
     else if (table === 'business_profiles') result = [businessProfile]
+    else if (table === 'get_my_payment_status') result = paymentStatus
+    else if (table === 'submit_payment_report') {
+      paymentReportBody = body
+      Object.assign(paymentStatus, { can_report: false, blocked_reason: 'pending', last_report: { id: 'r-new', status: 'pending', bank_reference: body.p_bank_reference, paid_on: body.p_paid_on, amount_cents: 75000, trust_ends_at: '2099-12-07T18:00:00Z', created_at: new Date().toISOString() } })
+      result = { report_id: 'r-new', trust_granted: true, trust_ends_at: '2099-12-07T18:00:00Z' }
+    }
     else if (table === 'support_sessions') result = [{ id: 'support-1', reason: 'Revisamos un saldo reportado por el negocio', started_at: new Date(Date.now() - 3600000).toISOString() }]
     else if (table === 'business_templates') result = businessTemplates
     else if (table === 'update_business_profile') {
@@ -634,6 +647,26 @@ try {
   assert.equal(businessProfile.vocabulary.purchasePlural, 'Lotes')
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
   console.log('OK: Ajustes carga el perfil migrado y guarda identidad y vocabulario del negocio.')
+
+  // Pagar mensualidad: monto, datos para transferir, motivo del rechazo anterior y aviso.
+  await page.goto(origin + '/pagar')
+  await page.getByRole('heading', { name: 'Tu pago está vencido', exact: true }).waitFor()
+  await page.getByText('0000-1111-2222', { exact: true }).waitFor()
+  await page.getByText(/No aparece en el banco/).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
+  if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + '/pagar-' + page.viewportSize().width + '.png', fullPage: true })
+  await page.getByRole('button', { name: 'Avisar mi pago', exact: true }).click()
+  await page.getByText(/al menos 3 caracteres/).waitFor()
+  assert.equal(paymentReportBody, null, 'no envía con la referencia vacía')
+  await page.getByLabel('Número de comprobante o referencia').fill('  REF-2024  ')
+  await page.getByRole('button', { name: 'Avisar mi pago', exact: true }).click()
+  await page.getByText(/Recibimos tu aviso. Puedes seguir usando ControlShop hasta el/).waitFor()
+  assert.equal(paymentReportBody.p_bank_reference, 'REF-2024')
+  assert.equal(paymentReportBody.p_paid_on, today)
+  assert.equal(await page.getByRole('button', { name: 'Avisar mi pago', exact: true }).count(), 0, 'no se puede avisar dos veces')
+  if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + '/pagar-enviado-' + page.viewportSize().width + '.png', fullPage: true })
+  assert.deepEqual(errors, [])
+  console.log('OK: Pagar mensualidad muestra monto, datos para transferir y el rechazo anterior, valida y envía el aviso una sola vez.')
 
   Object.assign(businessProfile, {
     business_name: '', activity_description: null, template_key: null, template_version: null,

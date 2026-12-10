@@ -47,6 +47,7 @@ const LegacyExportPage = lazyPage(() => import('./pages/LegacyExportPage'))
 const GettingStartedPage = lazyPage(() => import('./pages/GettingStartedPage'))
 const ProductIntroductionPage = lazyPage(() => import('./pages/ProductIntroductionPage'))
 const ProductsPage = lazyPage(() => import('./pages/ProductsPage'))
+const PaymentPage = lazyPage(() => import('./pages/PaymentPage'))
 
 function StoreDataShell() {
   return (
@@ -114,6 +115,7 @@ function App() {
                 <Route path="primeros-pasos" element={<GettingStartedPage />} />
                 <Route path="preferencias" element={<BusinessPreferencesPage />} />
                 <Route path="ajustes" element={<SettingsPage />} />
+                <Route path="pagar" element={<PaymentPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Route>

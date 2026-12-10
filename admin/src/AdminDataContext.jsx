@@ -10,16 +10,29 @@ export function AdminDataProvider({ children }) {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
   const [commercialError, setCommercialError] = useState('')
+  const [paymentReports, setPaymentReports] = useState([])
+  const [paymentSettings, setPaymentSettings] = useState(null)
+  const [paymentsError, setPaymentsError] = useState('')
 
   const reload = useCallback(async () => {
     setIsLoading(true)
     setError('')
     try {
       const client = getSupabaseClient()
-      const [{ data, error: nextError }, commercialResult] = await Promise.all([
+      const [{ data, error: nextError }, commercialResult, reportsResult, settingsResult] = await Promise.all([
         client.rpc('admin_list_accounts'),
         client.rpc('admin_list_commercial_accounts'),
+        client.rpc('admin_list_payment_reports', { p_status: null }),
+        client.rpc('admin_get_payment_settings'),
       ])
+      // Avisos de pago: si la migración aún no está, Cobros lo explica.
+      if (reportsResult.error || settingsResult.error) {
+        setPaymentsError((reportsResult.error || settingsResult.error).message || 'No pudimos cargar los avisos de pago.')
+      } else {
+        setPaymentsError('')
+        setPaymentReports((reportsResult.data ?? []).map(mapPaymentReport))
+        setPaymentSettings(mapPaymentSettings(settingsResult.data?.[0]))
+      }
       if (nextError) throw nextError
       setAccounts((data ?? []).map(mapAccount))
       if (commercialResult.error) {
@@ -83,6 +96,36 @@ export function AdminDataProvider({ children }) {
     return data?.[0]
   }, [reload])
 
+  const approvePaymentReport = useCallback(async (reportId) => {
+    const { error: nextError } = await getSupabaseClient().rpc('admin_approve_payment_report', {
+      p_report_id: reportId,
+      p_request_id: crypto.randomUUID(),
+    })
+    if (nextError) throw nextError
+    await reload()
+  }, [reload])
+
+  const rejectPaymentReport = useCallback(async (reportId, reviewNote) => {
+    const { error: nextError } = await getSupabaseClient().rpc('admin_reject_payment_report', {
+      p_report_id: reportId,
+      p_review_note: reviewNote,
+    })
+    if (nextError) throw nextError
+    await reload()
+  }, [reload])
+
+  const savePaymentSettings = useCallback(async (draft) => {
+    const { error: nextError } = await getSupabaseClient().rpc('admin_save_payment_settings', {
+      p_bank_name: draft.bankName,
+      p_account_holder: draft.accountHolder,
+      p_account_number: draft.accountNumber,
+      p_account_currency: draft.accountCurrency,
+      p_instructions: draft.instructions || null,
+    })
+    if (nextError) throw nextError
+    await reload()
+  }, [reload])
+
   useEffect(() => {
     reload()
   }, [reload])
@@ -128,7 +171,13 @@ export function AdminDataProvider({ children }) {
     confirmPayment,
     applyCredit,
     extendPeriod,
-  }), [accounts, applyCredit, commercialAccounts, commercialError, confirmPayment, error, extendPeriod, isLoading, listBillingEntries, reload, updateAccount])
+    paymentReports,
+    paymentSettings,
+    paymentsError,
+    approvePaymentReport,
+    rejectPaymentReport,
+    savePaymentSettings,
+  }), [approvePaymentReport, paymentReports, paymentSettings, paymentsError, rejectPaymentReport, savePaymentSettings, accounts, applyCredit, commercialAccounts, commercialError, confirmPayment, error, extendPeriod, isLoading, listBillingEntries, reload, updateAccount])
 
   return <AdminDataContext.Provider value={value}>{children}</AdminDataContext.Provider>
 }
@@ -148,6 +197,38 @@ function mapCommercialAccount(row) {
     founderEndsAt: row.founder_ends_at || null,
     lastEntryType: row.last_entry_type || '',
     lastEntryAt: row.last_entry_at || null,
+  }
+}
+
+export function mapPaymentReport(row) {
+  return {
+    id: row.report_id,
+    ownerId: row.owner_id,
+    displayName: row.display_name || 'Cuenta sin nombre',
+    email: row.email || '',
+    planCode: row.pricing_plan_code,
+    amountCents: Number(row.amount_cents || 0),
+    bankReference: row.bank_reference,
+    paidOn: row.paid_on,
+    payerNote: row.payer_note || '',
+    status: row.status,
+    trustGranted: Boolean(row.trust_granted),
+    trustEndsAt: row.trust_ends_at || null,
+    reviewNote: row.review_note || '',
+    reviewedAt: row.reviewed_at || null,
+    createdAt: row.created_at,
+  }
+}
+
+export function mapPaymentSettings(row) {
+  if (!row) return null
+  return {
+    bankName: row.bank_name || '',
+    accountHolder: row.account_holder || '',
+    accountNumber: row.account_number || '',
+    accountCurrency: row.account_currency || 'NIO',
+    instructions: row.instructions || '',
+    updatedAt: row.updated_at || null,
   }
 }
 

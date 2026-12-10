@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BarChart3, Bell, ChevronRight, CircleAlert, Compass, FileText, History, LoaderCircle, MessageCircle, LogOut, PackageSearch, PackageX, ReceiptText, Shapes, SlidersHorizontal, Users, Wallet } from 'lucide-react'
+import { BarChart3, Bell, ChevronRight, CircleAlert, Compass, CreditCard, FileText, History, LoaderCircle, MessageCircle, LogOut, PackageSearch, PackageX, ReceiptText, Shapes, SlidersHorizontal, Users, Wallet } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import PageHeader from '../components/common/PageHeader'
 import { useAuth } from '../context/AuthContext'
@@ -40,6 +40,7 @@ const groups = (terms) => [
       { title: 'Alertas', description: 'Avisos y sus límites', to: '/alertas', icon: Bell, badge: 'alerts' },
       { title: 'Historial de cambios', description: `${terms.purchasePlural} en archivo y correcciones`, to: '/historial', icon: History },
       { title: 'Ajustes', description: 'Nombre, categorías y forma de trabajar', to: '/ajustes', icon: SlidersHorizontal },
+      { title: 'Pagar mensualidad', description: 'Monto, datos para transferir y aviso de pago', to: '/pagar', icon: CreditCard },
       { title: 'Ayuda por WhatsApp', description: `Escríbenos al ${SUPPORT_WHATSAPP_DISPLAY}`, href: whatsappUrl('Hola, necesito ayuda con ControlShop.'), icon: MessageCircle },
       { title: 'Primeros pasos', description: 'Guía para registrar, vender y controlar', to: '/primeros-pasos', icon: Compass },
       { title: 'Términos y privacidad', description: 'Condiciones de uso y tus datos', to: '/legal', icon: FileText },
@@ -167,6 +168,7 @@ function MorePage() {
           <div className="mt-5 flex items-center justify-between gap-4 border-t border-cs-line px-1 pt-4 text-sm">
             <div className="flex min-w-0 items-center gap-4">
               {!isDemoMode && <p className="min-w-0 truncate text-cs-muted">Sesión: <span className="font-bold text-cs-ink">{username}</span></p>}
+              {!isDemoMode && <Link to="/pagar" className="shrink-0 font-bold text-cs-ink underline-offset-4 hover:underline">Pagar mensualidad</Link>}
               {!isDemoMode && <Link to="/ajustes" className="shrink-0 font-bold text-cs-ink underline-offset-4 hover:underline">Descargar mis datos</Link>}
             </div>
             <div className="flex shrink-0 items-center gap-2">

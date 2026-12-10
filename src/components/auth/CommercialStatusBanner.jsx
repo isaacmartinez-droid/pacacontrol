@@ -1,11 +1,12 @@
-import { CircleAlert, MessageCircle } from 'lucide-react'
+import { CircleAlert, CreditCard, MessageCircle } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { MONTHLY_PRICE_LABEL, whatsappUrl } from '../../utils/support'
 
 const messages = {
   trial_7_days: `Tu prueba termina en 7 días. Para seguir usando ControlShop el plan cuesta ${MONTHLY_PRICE_LABEL}.`,
   trial_3_days: `Tu prueba termina en 3 días. Para seguir, el plan cuesta ${MONTHLY_PRICE_LABEL}.`,
-  trial_1_day: 'Tu prueba termina mañana. Escríbenos para continuar sin interrupciones.',
+  trial_1_day: 'Tu prueba termina mañana. Paga para continuar sin interrupciones.',
   trial_expired: 'Tu prueba terminó y tu cuenta está en periodo de gracia.',
   payment_7_days: 'Tu mensualidad vence en 7 días.',
   payment_3_days: 'Tu mensualidad vence en 3 días.',
@@ -21,8 +22,9 @@ const whatsappText = {
 
 function CommercialStatusBanner() {
   const { commercialNotices } = useAuth()
+  const { pathname } = useLocation()
   const notice = commercialNotices.find((item) => messages[item.notice_type])
-  if (!notice) return null
+  if (!notice || pathname === '/pagar') return null
   const text = notice.notice_type.startsWith('trial') ? whatsappText.trial : whatsappText.payment
 
   return (
@@ -32,9 +34,14 @@ function CommercialStatusBanner() {
           <CircleAlert className="mt-0.5 shrink-0" size={19} />
           <span>{messages[notice.notice_type]} {notice.notice_type === 'grace_started' && notice.due_at ? `Fecha límite: ${new Intl.DateTimeFormat('es-NI', { dateStyle: 'long', timeZone: 'America/Managua' }).format(new Date(notice.due_at))}.` : ''}</span>
         </p>
-        <a href={whatsappUrl(text)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-900 px-4 text-sm font-extrabold text-white hover:bg-amber-950">
-          <MessageCircle aria-hidden="true" size={18} />Escribir por WhatsApp
-        </a>
+        <div className="flex shrink-0 gap-2">
+          <Link to="/pagar" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-amber-900 px-4 text-sm font-extrabold text-white hover:bg-amber-950">
+            <CreditCard aria-hidden="true" size={18} />Pagar
+          </Link>
+          <a href={whatsappUrl(text)} target="_blank" rel="noreferrer" aria-label="Escribir por WhatsApp" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-extrabold text-amber-950 ring-1 ring-amber-300 hover:bg-amber-100">
+            <MessageCircle aria-hidden="true" size={18} /><span className="hidden sm:inline">WhatsApp</span>
+          </a>
+        </div>
       </div>
     </aside>
   )
